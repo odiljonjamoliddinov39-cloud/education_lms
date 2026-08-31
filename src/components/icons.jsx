@@ -1,0 +1,151 @@
+const base = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' };
+
+export function IconOrbit(props) {
+  return (
+    <svg viewBox="0 0 32 32" fill="none" {...props}>
+      <circle cx="16" cy="16" r="4.2" fill="currentColor" />
+      <ellipse cx="16" cy="16" rx="14" ry="5.5" stroke="currentColor" strokeWidth="1.6" transform="rotate(-24 16 16)" />
+      <ellipse cx="16" cy="16" rx="14" ry="5.5" stroke="currentColor" strokeWidth="1.6" opacity=".45" transform="rotate(24 16 16)" />
+    </svg>
+  );
+}
+export function IconGrid(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <rect x="2.5" y="2.5" width="6.5" height="6.5" rx="1.3" />
+      <rect x="11" y="2.5" width="6.5" height="6.5" rx="1.3" />
+      <rect x="2.5" y="11" width="6.5" height="6.5" rx="1.3" />
+      <rect x="11" y="11" width="6.5" height="6.5" rx="1.3" />
+    </svg>
+  );
+}
+export function IconUsers(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <circle cx="7.2" cy="6.5" r="2.7" />
+      <path d="M2 16c0-2.9 2.3-5.2 5.2-5.2S12.4 13.1 12.4 16" />
+      <circle cx="14.3" cy="7.2" r="2.1" />
+      <path d="M13.6 10.9c2.3.2 4.1 2.2 4.1 4.6" />
+    </svg>
+  );
+}
+export function IconCalendar(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <rect x="2.3" y="3.3" width="15.4" height="14" rx="1.8" />
+      <path d="M2.3 7.6h15.4M6.4 2v3M13.6 2v3" />
+    </svg>
+  );
+}
+export function IconChat(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M3 5.2c0-1 .8-1.8 1.8-1.8h10.4c1 0 1.8.8 1.8 1.8v6.4c0 1-.8 1.8-1.8 1.8H9.3L5.5 16.6v-3.2H4.8c-1 0-1.8-.8-1.8-1.8z" />
+    </svg>
+  );
+}
+export function IconBook(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M2.6 4.6c1.6-.9 3.6-.9 5.2 0v10.8c-1.6-.9-3.6-.9-5.2 0z" />
+      <path d="M17.4 4.6c-1.6-.9-3.6-.9-5.2 0v10.8c1.6-.9 3.6-.9 5.2 0z" />
+    </svg>
+  );
+}
+export function IconClipboard(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <rect x="4" y="3.4" width="12" height="14.2" rx="1.6" />
+      <path d="M7.4 2.6h5.2v2H7.4z" />
+      <path d="m6.8 10.4 1.8 1.8 3.6-3.8M6.8 14.2h6.4" />
+    </svg>
+  );
+}
+export function IconLogout(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M8 17H4.8A1.8 1.8 0 0 1 3 15.2V4.8A1.8 1.8 0 0 1 4.8 3H8" />
+      <path d="M13 13.5 17 10l-4-3.5M17 10H7.5" />
+    </svg>
+  );
+}
+export function IconSearch(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <circle cx="8.8" cy="8.8" r="5.6" />
+      <path d="m17 17-4.3-4.3" />
+    </svg>
+  );
+}
+export function IconBell(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M5 8a5 5 0 0 1 10 0c0 4 1.4 5 1.4 5H3.6S5 12 5 8Z" />
+      <path d="M8.2 16a1.8 1.8 0 0 0 3.6 0" />
+    </svg>
+  );
+}
+export function IconMessage(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M3 5.2c0-1 .8-1.8 1.8-1.8h10.4c1 0 1.8.8 1.8 1.8v6.4c0 1-.8 1.8-1.8 1.8H9.3L5.5 16.6v-3.2H4.8c-1 0-1.8-.8-1.8-1.8z" />
+    </svg>
+  );
+}
+export function IconPhone(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M4 3.4h2.8l1.2 3.4-1.8 1.4a9.6 9.6 0 0 0 4.2 4.2l1.4-1.8 3.4 1.2v2.8c0 1-.8 1.8-1.8 1.8C7.6 16.4 3.6 12.4 3 6.6c-.1-1 .7-1.8 1.7-1.8Z" />
+    </svg>
+  );
+}
+export function IconFile(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M5.6 2.6h6l3 3v11c0 .5-.4 1-1 1H5.6c-.6 0-1-.5-1-1v-13c0-.6.4-1 1-1Z" />
+      <path d="M11.6 2.6v3h3" />
+    </svg>
+  );
+}
+export function IconVideo(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <rect x="2.4" y="4.6" width="11.2" height="10.8" rx="1.6" />
+      <path d="m13.6 8.6 4-2.4v7.6l-4-2.4" />
+    </svg>
+  );
+}
+export function IconSlides(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <rect x="2.4" y="3.6" width="15.2" height="10" rx="1.4" />
+      <path d="M6.4 17h7.2" />
+    </svg>
+  );
+}
+export function IconWallet(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <rect x="2.3" y="5.2" width="15.4" height="10.6" rx="2" />
+      <path d="M2.3 8.6h15.4" />
+      <path d="M5 12.2h4" />
+    </svg>
+  );
+}
+export function IconAlertTriangle(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M10 2.6 18 16.4H2Z" />
+      <path d="M10 8.2v3.6" />
+      <circle cx="10" cy="13.7" r=".2" fill="currentColor" strokeWidth="1.4" />
+    </svg>
+  );
+}
+export function IconCheckCircle(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <rect x="4" y="3.4" width="12" height="14.2" rx="1.6" />
+      <path d="m6.8 10.4 1.8 1.8 3.6-3.8M6.8 14.2h6.4" />
+    </svg>
+  );
+}
