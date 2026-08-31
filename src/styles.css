@@ -251,10 +251,65 @@ tbody tr:hover { background: var(--surface-2); }
 .material-icon { width: 14px; height: 14px; display: flex; align-items: center; justify-content: center; }
 .chip-row { display: flex; gap: 6px; flex-wrap: wrap; }
 
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; justify-content: center;
+  padding: 10px 16px; border-radius: 10px; border: 1px solid transparent;
+  font: 600 13.5px 'IBM Plex Sans'; cursor: pointer;
+}
+.btn svg { width: 15px; height: 15px; }
+.btn--primary { background: var(--accent); color: var(--accent-ink); }
+.btn--primary:hover { filter: brightness(1.05); }
+.btn--primary:disabled { opacity: 0.6; cursor: default; }
+.btn--ghost { background: var(--surface); color: var(--muted); border-color: var(--line); }
+.btn--ghost:hover { color: var(--ink); }
+.btn--sm { padding: 8px 12px; font-size: 12.5px; }
+
+/* ---------- Form fields ---------- */
+.field { display: flex; flex-direction: column; gap: 6px; font: 600 12.5px 'IBM Plex Sans'; color: var(--ink); }
+.field span { color: var(--muted); font-weight: 600; }
+.field input, .field select, select {
+  font: 400 14px 'IBM Plex Sans'; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; outline: none;
+}
+.field input:focus, .field select:focus { border-color: var(--accent); }
+select { cursor: pointer; }
+.tag-btn { background: none; border: none; padding: 0; cursor: pointer; }
+.tag-btn:disabled { cursor: default; opacity: 0.7; }
+
+/* ---------- Login ---------- */
+.login { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--paper); padding: 24px; }
+.login__card {
+  width: 100%; max-width: 380px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: var(--shadow); padding: 32px; display: flex; flex-direction: column; gap: 16px;
+}
+.login__brand { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.login__mark { width: 30px; height: 30px; color: var(--accent); }
+.login__word { font: 800 14px/1.1 'Archivo'; letter-spacing: 0.02em; color: var(--ink); }
+.login__sub { font: 500 10px 'IBM Plex Mono'; letter-spacing: 0.09em; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
+.login__title { font: 700 22px 'Archivo'; }
+.login__note { font: 400 13px 'IBM Plex Sans'; color: var(--muted); margin-top: -10px; }
+.login__error { background: var(--bad-soft); color: var(--bad); font: 600 12.5px 'IBM Plex Sans'; padding: 10px 12px; border-radius: 10px; }
+.login__hint {
+  display: flex; align-items: center; gap: 8px; font: 400 11.5px 'IBM Plex Sans'; color: var(--muted);
+  border-top: 1px solid var(--line); padding-top: 14px; margin-top: 4px;
+}
+.login__hint svg { width: 14px; height: 14px; flex-shrink: 0; }
+.login__hint code { font: 500 11px 'IBM Plex Mono'; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
+
+/* ---------- Inline panel form (Team & Roles) ---------- */
+.panel-form {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow);
+  padding: 18px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 14px;
+}
+.panel-form__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.panel-form__actions { display: flex; justify-content: flex-end; gap: 8px; }
+
 @media (max-width: 980px) {
   .app { grid-template-columns: 1fr; }
   .rail { display: none; }
   .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .split { grid-template-columns: 1fr; }
   .card-grid { grid-template-columns: 1fr; }
+  .panel-form__grid { grid-template-columns: 1fr; }
 }

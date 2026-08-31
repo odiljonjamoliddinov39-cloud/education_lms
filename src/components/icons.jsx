@@ -149,3 +149,40 @@ export function IconCheckCircle(props) {
     </svg>
   );
 }
+export function IconShield(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M10 2.4 16.8 5v5.2c0 4-2.9 6.7-6.8 7.4-3.9-.7-6.8-3.4-6.8-7.4V5Z" />
+      <path d="m7.2 10 1.9 1.9 3.7-3.9" />
+    </svg>
+  );
+}
+export function IconPlus(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M10 4v12M4 10h12" />
+    </svg>
+  );
+}
+export function IconEdit(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M12.6 3.4a1.7 1.7 0 0 1 2.4 2.4L6 14.8l-3 .8.8-3Z" />
+    </svg>
+  );
+}
+export function IconTrash(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M4 6h12M8 6V4.4h4V6M6 6l.6 9.6a1 1 0 0 0 1 1h4.8a1 1 0 0 0 1-1L14 6" />
+    </svg>
+  );
+}
+export function IconLock(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <rect x="4" y="9" width="12" height="8" rx="1.8" />
+      <path d="M6.4 9V6.4a3.6 3.6 0 0 1 7.2 0V9" />
+    </svg>
+  );
+}
