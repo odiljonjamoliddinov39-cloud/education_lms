@@ -153,12 +153,18 @@ app.patch('/api/groups/:id', requireAuth, requireRole('administrator'), (req, re
 
 app.delete('/api/groups/:id', requireAuth, requireRole('administrator'), (req, res) => {
   if (!groups.get(req.params.id)) return res.status(404).json({ error: 'Group not found' });
-  const inUse =
-    students.list().some((s) => s.groupId === req.params.id) ||
-    lessons.list().some((l) => l.groupId === req.params.id) ||
-    homework.list().some((h) => h.groupId === req.params.id);
-  if (inUse) {
-    return res.status(400).json({ error: 'Cannot delete a group that still has students, lessons, or homework assigned to it' });
+
+  const counts = {
+    students: students.list().filter((s) => s.groupId === req.params.id).length,
+    lessons: lessons.list().filter((l) => l.groupId === req.params.id).length,
+    homework: homework.list().filter((h) => h.groupId === req.params.id).length,
+  };
+  if (counts.students || counts.lessons || counts.homework) {
+    const parts = [];
+    if (counts.students) parts.push(`${counts.students} student${counts.students === 1 ? '' : 's'}`);
+    if (counts.lessons) parts.push(`${counts.lessons} lesson${counts.lessons === 1 ? '' : 's'}`);
+    if (counts.homework) parts.push(`${counts.homework} homework assignment${counts.homework === 1 ? '' : 's'}`);
+    return res.status(400).json({ error: `Cannot delete: still has ${parts.join(', ')} assigned to it` });
   }
   groups.remove(req.params.id);
   res.status(204).end();
