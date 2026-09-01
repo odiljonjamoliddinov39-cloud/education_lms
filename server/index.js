@@ -5,9 +5,19 @@ import bcrypt from 'bcryptjs';
 import { requireAuth, requireRole, signToken } from './auth.js';
 import { ROLES, countAdmins, createUser, deleteUser, findByEmail, findById, listUsers, updateUser } from './store.js';
 import { groups, students, lessons, homework } from './entities.js';
-import { seedIfEmpty } from './seed.js';
+import { registerFileRoutes, UPLOAD_DIR } from './uploads.js';
+import { unlinkSync } from 'node:fs';
+import path from 'node:path';
 
-seedIfEmpty();
+function removeFilesFor(record, fieldName) {
+  for (const file of record?.[fieldName] || []) {
+    try {
+      unlinkSync(path.join(UPLOAD_DIR, file.storedName));
+    } catch {
+      // Already gone — nothing to clean up.
+    }
+  }
+}
 
 const PORT = process.env.PORT || 4000;
 const app = express();
@@ -20,7 +30,10 @@ function publicUser(u) {
 }
 
 // ---------- Seed a default administrator on first boot ----------
-const DEFAULT_ADMIN = { name: 'Dr. Aris Thorne', email: 'admin@launchdeck.local', password: 'admin123' };
+// This is the only account (and the only data) a fresh install ever gets —
+// no sample students, groups, lessons, or homework. Everything else is
+// created for real, by a real administrator, from an empty state.
+const DEFAULT_ADMIN = { name: 'Administrator', email: 'admin@launchdeck.local', password: 'admin123' };
 if (listUsers().length === 0) {
   const passwordHash = bcrypt.hashSync(DEFAULT_ADMIN.password, 10);
   createUser({ name: DEFAULT_ADMIN.name, email: DEFAULT_ADMIN.email, passwordHash, role: 'administrator' });
@@ -108,7 +121,6 @@ app.delete('/api/users/:id', requireAuth, requireRole('administrator'), (req, re
   res.status(204).end();
 });
 
-const MATERIAL_TYPES = ['pdf', 'video', 'slides'];
 const PAYMENT_STATUSES = ['paid', 'pending', 'overdue'];
 
 function requireGroup(groupId, res) {
@@ -225,17 +237,16 @@ app.get('/api/lessons', requireAuth, requireRole('administrator', 'teacher'), (r
 });
 
 app.post('/api/lessons', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
-  const { date, topic, groupId, materials, status } = req.body || {};
+  const { date, topic, groupId, status } = req.body || {};
   if (!date || !topic || !groupId) return res.status(400).json({ error: 'Date, topic, and group are required' });
   if (!requireGroup(groupId, res)) return;
-  const mats = Array.isArray(materials) ? materials.filter((m) => MATERIAL_TYPES.includes(m)) : [];
-  const row = lessons.create({ date, topic, groupId, materials: mats, status: status === 'published' ? 'published' : 'draft' });
+  const row = lessons.create({ date, topic, groupId, materials: [], status: status === 'published' ? 'published' : 'draft' });
   res.status(201).json({ item: row });
 });
 
 app.patch('/api/lessons/:id', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
   if (!lessons.get(req.params.id)) return res.status(404).json({ error: 'Lesson not found' });
-  const { date, topic, groupId, materials, status } = req.body || {};
+  const { date, topic, groupId, status } = req.body || {};
   const patch = {};
   if (date !== undefined) patch.date = date;
   if (topic !== undefined) patch.topic = topic;
@@ -243,16 +254,19 @@ app.patch('/api/lessons/:id', requireAuth, requireRole('administrator', 'teacher
     if (!requireGroup(groupId, res)) return;
     patch.groupId = groupId;
   }
-  if (materials !== undefined) patch.materials = Array.isArray(materials) ? materials.filter((m) => MATERIAL_TYPES.includes(m)) : [];
   if (status !== undefined) patch.status = status === 'published' ? 'published' : 'draft';
   res.json({ item: lessons.update(req.params.id, patch) });
 });
 
 app.delete('/api/lessons/:id', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
-  if (!lessons.get(req.params.id)) return res.status(404).json({ error: 'Lesson not found' });
+  const record = lessons.get(req.params.id);
+  if (!record) return res.status(404).json({ error: 'Lesson not found' });
+  removeFilesFor(record, 'materials');
   lessons.remove(req.params.id);
   res.status(204).end();
 });
+
+registerFileRoutes(app, { basePath: 'lessons', collection: lessons, fieldName: 'materials', roles: ['administrator', 'teacher'] });
 
 // ---------- Homework & submissions (read/write: administrator + teacher) ----------
 app.get('/api/homework', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
@@ -265,7 +279,7 @@ app.post('/api/homework', requireAuth, requireRole('administrator', 'teacher'), 
     return res.status(400).json({ error: 'Title, group, assigned date, and due date are required' });
   }
   if (!requireGroup(groupId, res)) return;
-  const row = homework.create({ title, groupId, assignedDate, dueDate, submissions: {} });
+  const row = homework.create({ title, groupId, assignedDate, dueDate, submissions: {}, attachments: [] });
   res.status(201).json({ item: row });
 });
 
@@ -284,7 +298,9 @@ app.patch('/api/homework/:id', requireAuth, requireRole('administrator', 'teache
 });
 
 app.delete('/api/homework/:id', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
-  if (!homework.get(req.params.id)) return res.status(404).json({ error: 'Assignment not found' });
+  const record = homework.get(req.params.id);
+  if (!record) return res.status(404).json({ error: 'Assignment not found' });
+  removeFilesFor(record, 'attachments');
   homework.remove(req.params.id);
   res.status(204).end();
 });
@@ -300,6 +316,8 @@ app.patch('/api/homework/:id/submissions/:studentId', requireAuth, requireRole('
 
   res.json({ item: homework.update(req.params.id, { submissions }) });
 });
+
+registerFileRoutes(app, { basePath: 'homework', collection: homework, fieldName: 'attachments', roles: ['administrator', 'teacher'] });
 
 app.listen(PORT, () => {
   console.log(`Launch Deck API listening on http://localhost:${PORT}`);

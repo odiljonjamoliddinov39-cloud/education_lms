@@ -178,6 +178,31 @@ export function IconTrash(props) {
     </svg>
   );
 }
+export function IconImage(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <rect x="2.4" y="3.6" width="15.2" height="12.8" rx="1.6" />
+      <circle cx="7" cy="8" r="1.6" />
+      <path d="m4 15 4.4-4.4a1.6 1.6 0 0 1 2.26 0L16 15" />
+    </svg>
+  );
+}
+export function IconUpload(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M10 13V3.5M10 3.5 6.2 7.3M10 3.5l3.8 3.8" />
+      <path d="M3.5 13v2.4c0 1 .8 1.8 1.8 1.8h9.4c1 0 1.8-.8 1.8-1.8V13" />
+    </svg>
+  );
+}
+export function IconDownload(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M10 3v9.5M10 12.5 6.2 8.7M10 12.5l3.8-3.8" />
+      <path d="M3.5 13v2.4c0 1 .8 1.8 1.8 1.8h9.4c1 0 1.8-.8 1.8-1.8V13" />
+    </svg>
+  );
+}
 export function IconLock(props) {
   return (
     <svg viewBox="0 0 20 20" {...base} {...props}>

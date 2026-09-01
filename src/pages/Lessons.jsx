@@ -1,20 +1,20 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { api, ApiError } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
+import { useAuth } from '../auth/AuthContext.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Tag from '../components/Tag.jsx';
-import { IconFile, IconVideo, IconSlides, IconPlus, IconEdit, IconTrash } from '../components/icons.jsx';
+import FileManager from '../components/FileManager.jsx';
+import { IconPlus, IconEdit, IconTrash } from '../components/icons.jsx';
 
-const MAT_ICON = { pdf: IconFile, video: IconVideo, slides: IconSlides };
-const MATERIAL_TYPES = ['pdf', 'video', 'slides'];
-
-const emptyForm = { date: '', topic: '', groupId: '', materials: [], status: 'draft' };
+const emptyForm = { date: '', topic: '', groupId: '', status: 'draft' };
 
 export default function Lessons() {
+  const { user } = useAuth();
+  const canEdit = user.role === 'administrator' || user.role === 'teacher';
   const { t, tr } = useLanguage();
   const le = tr.lessons;
   const fl = tr.fields;
-  const MAT_LABEL = { pdf: le.materialPdf, video: le.materialVideo, slides: le.materialSlides };
 
   const { items: lessons, loading, error, refresh } = useApiList('/lessons');
   const { items: groups } = useApiList('/groups');
@@ -25,6 +25,7 @@ export default function Lessons() {
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [expanded, setExpanded] = useState(() => new Set());
 
   function startCreate() {
     setEditingId(null);
@@ -34,15 +35,9 @@ export default function Lessons() {
   }
   function startEdit(l) {
     setEditingId(l.id);
-    setForm({ date: l.date, topic: l.topic, groupId: l.groupId, materials: l.materials || [], status: l.status });
+    setForm({ date: l.date, topic: l.topic, groupId: l.groupId, status: l.status });
     setFormError('');
     setShowForm(true);
-  }
-  function toggleMaterial(type) {
-    setForm((f) => ({
-      ...f,
-      materials: f.materials.includes(type) ? f.materials.filter((m) => m !== type) : [...f.materials, type],
-    }));
   }
 
   async function onSubmit(e) {
@@ -71,13 +66,23 @@ export default function Lessons() {
     }
   }
 
+  function toggleExpand(id) {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
+
   return (
     <div className="content">
       <div className="section__head">
         <span className="section__title">{le.title}</span>
-        <button className="btn btn--primary btn--sm" onClick={startCreate} disabled={groups.length === 0}>
-          <IconPlus /> {le.addLesson}
-        </button>
+        {canEdit && (
+          <button className="btn btn--primary btn--sm" onClick={startCreate} disabled={groups.length === 0}>
+            <IconPlus /> {le.addLesson}
+          </button>
+        )}
       </div>
 
       {showForm && (
@@ -98,18 +103,6 @@ export default function Lessons() {
                 {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select>
             </label>
-          </div>
-
-          <div className="field">
-            <span>{le.materials}</span>
-            <div className="checkbox-row">
-              {MATERIAL_TYPES.map((type) => (
-                <label key={type} className="checkbox-chip">
-                  <input type="checkbox" checked={form.materials.includes(type)} onChange={() => toggleMaterial(type)} />
-                  {MAT_LABEL[type]}
-                </label>
-              ))}
-            </div>
           </div>
 
           <div className="field">
@@ -147,33 +140,50 @@ export default function Lessons() {
             ) : lessons.length === 0 ? (
               <tr><td colSpan={6} style={{ color: 'var(--muted)' }}>{le.noLessons}</td></tr>
             ) : (
-              lessons.map((l) => (
-                <tr key={l.id}>
-                  <td className="date">{l.date}</td>
-                  <td className="who__name">{l.topic}</td>
-                  <td><Tag scheme="neutral">{groupName(l.groupId)}</Tag></td>
-                  <td>
-                    <div className="chip-row">
-                      {(l.materials || []).map((m) => {
-                        const MatIcon = MAT_ICON[m];
-                        return (
-                          <Tag scheme="accent" key={m}>
-                            <span className="material-icon"><MatIcon /></span>{MAT_LABEL[m]}
-                          </Tag>
-                        );
-                      })}
-                      {(!l.materials || l.materials.length === 0) && <span className="section__note">{t('common.none')}</span>}
-                    </div>
-                  </td>
-                  <td><Tag scheme={l.status === 'published' ? 'good' : 'neutral'}>{l.status === 'published' ? le.statusPublished : le.statusDraft}</Tag></td>
-                  <td>
-                    <div className="row-actions">
-                      <button className="iconbtn" title={t('common.edit')} onClick={() => startEdit(l)}><IconEdit /></button>
-                      <button className="iconbtn" title={t('common.delete')} onClick={() => onDelete(l)}><IconTrash /></button>
-                    </div>
-                  </td>
-                </tr>
-              ))
+              lessons.map((l) => {
+                const isOpen = expanded.has(l.id);
+                const fileCount = l.materials?.length || 0;
+                return (
+                  <Fragment key={l.id}>
+                    <tr>
+                      <td className="date">{l.date}</td>
+                      <td className="who__name">
+                        <button className="link-btn" onClick={() => toggleExpand(l.id)}>{l.topic}</button>
+                      </td>
+                      <td><Tag scheme="neutral">{groupName(l.groupId)}</Tag></td>
+                      <td>
+                        <button className="link-btn" onClick={() => toggleExpand(l.id)}>
+                          {tr.files.count(fileCount)}
+                        </button>
+                      </td>
+                      <td><Tag scheme={l.status === 'published' ? 'good' : 'neutral'}>{l.status === 'published' ? le.statusPublished : le.statusDraft}</Tag></td>
+                      <td>
+                        {canEdit && (
+                          <div className="row-actions">
+                            <button className="iconbtn" title={t('common.edit')} onClick={() => startEdit(l)}><IconEdit /></button>
+                            <button className="iconbtn" title={t('common.delete')} onClick={() => onDelete(l)}><IconTrash /></button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                    {isOpen && (
+                      <tr>
+                        <td colSpan={6} style={{ background: 'var(--surface-2)', padding: 0 }}>
+                          <FileManager
+                            basePath="lessons"
+                            recordId={l.id}
+                            fieldName="materials"
+                            files={l.materials || []}
+                            label={le.colMaterials}
+                            canEdit={canEdit}
+                            onChange={refresh}
+                          />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })
             )}
           </tbody>
         </table>

@@ -54,6 +54,14 @@ export const translations = {
       paid: 'Paid', overdue: 'Overdue', loading: 'Loading dashboard…',
       studentsSuffix: 'students',
     },
+    files: {
+      materials: 'Materials', attachments: 'Attachments',
+      upload: 'Upload file', uploading: 'Uploading…', noFiles: 'No files yet.',
+      download: 'Download', delete: 'Delete',
+      allowedHint: 'PDF, JPG/PNG, or MP4/WebM/MOV — up to 50MB',
+      confirmDelete: (name) => `Delete "${name}"? This can't be undone.`,
+      count: (n) => (n === 0 ? 'None' : `${n} file${n === 1 ? '' : 's'}`),
+    },
     fields: {
       fullName: 'Full name', group: 'Group', selectGroup: 'Select a group',
       paymentStatus: 'Payment status', amountDue: 'Amount due ($)', dueDate: 'Due date (free text)',
@@ -161,6 +169,14 @@ export const translations = {
       paid: 'Оплачено', overdue: 'Просрочено', loading: 'Загрузка панели…',
       studentsSuffix: 'студентов',
     },
+    files: {
+      materials: 'Материалы', attachments: 'Вложения',
+      upload: 'Загрузить файл', uploading: 'Загрузка…', noFiles: 'Файлов пока нет.',
+      download: 'Скачать', delete: 'Удалить',
+      allowedHint: 'PDF, JPG/PNG или MP4/WebM/MOV — до 50МБ',
+      confirmDelete: (name) => `Удалить «${name}»? Это действие необратимо.`,
+      count: (n) => (n === 0 ? 'Нет' : `Файлов: ${n}`),
+    },
     fields: {
       fullName: 'Полное имя', group: 'Группа', selectGroup: 'Выберите группу',
       paymentStatus: 'Статус оплаты', amountDue: 'Сумма долга ($)', dueDate: 'Срок оплаты (текст)',
@@ -267,6 +283,14 @@ export const translations = {
       recentPaymentActivity: "So'nggi to'lovlar", noPaidOverdue: "Hali to'langan yoki muddati o'tgan yo'q.",
       paid: "To'langan", overdue: "Muddati o'tgan", loading: 'Panel yuklanmoqda…',
       studentsSuffix: "o'quvchi",
+    },
+    files: {
+      materials: 'Materiallar', attachments: 'Ilovalar',
+      upload: 'Fayl yuklash', uploading: 'Yuklanmoqda…', noFiles: "Hali fayllar yo'q.",
+      download: 'Yuklab olish', delete: "O'chirish",
+      allowedHint: "PDF, JPG/PNG yoki MP4/WebM/MOV — 50MB gacha",
+      confirmDelete: (name) => `"${name}" o'chirilsinmi? Buni ortga qaytarib bo'lmaydi.`,
+      count: (n) => (n === 0 ? "Yo'q" : `${n} ta fayl`),
     },
     fields: {
       fullName: "To'liq ism", group: 'Guruh', selectGroup: 'Guruhni tanlang',

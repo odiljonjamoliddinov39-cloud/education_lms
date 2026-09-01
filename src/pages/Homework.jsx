@@ -3,8 +3,10 @@ import { api, ApiError } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
 import { computeProgress } from '../lib/progress.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
+import { useAuth } from '../auth/AuthContext.jsx';
 import Tag from '../components/Tag.jsx';
 import Avatar from '../components/Avatar.jsx';
+import FileManager from '../components/FileManager.jsx';
 import { IconPlus, IconEdit, IconTrash } from '../components/icons.jsx';
 
 const emptyForm = { title: '', groupId: '', assignedDate: '', dueDate: '' };
@@ -26,6 +28,8 @@ function statusFor(pct, hw) {
 }
 
 export default function Homework() {
+  const { user } = useAuth();
+  const canEdit = user.role === 'administrator' || user.role === 'teacher';
   const { t, tr } = useLanguage();
   const hw_ = tr.homework;
   const fl = tr.fields;
@@ -181,15 +185,26 @@ export default function Homework() {
                       </td>
                       <td><Tag scheme={scheme}>{label}</Tag></td>
                       <td>
-                        <div className="row-actions">
-                          <button className="iconbtn" title={t('common.edit')} onClick={() => startEdit(hw)}><IconEdit /></button>
-                          <button className="iconbtn" title={t('common.delete')} onClick={() => onDelete(hw)}><IconTrash /></button>
-                        </div>
+                        {canEdit && (
+                          <div className="row-actions">
+                            <button className="iconbtn" title={t('common.edit')} onClick={() => startEdit(hw)}><IconEdit /></button>
+                            <button className="iconbtn" title={t('common.delete')} onClick={() => onDelete(hw)}><IconTrash /></button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                     {isOpen && (
                       <tr>
                         <td colSpan={7} style={{ background: 'var(--surface-2)', padding: 0 }}>
+                          <FileManager
+                            basePath="homework"
+                            recordId={hw.id}
+                            fieldName="attachments"
+                            files={hw.attachments || []}
+                            label={tr.files.attachments}
+                            canEdit={canEdit}
+                            onChange={refresh}
+                          />
                           <div className="roster">
                             {rosterFor(hw.groupId).length === 0 && <div className="section__note">{hw_.noStudentsInGroup}</div>}
                             {rosterFor(hw.groupId).map((s) => {
