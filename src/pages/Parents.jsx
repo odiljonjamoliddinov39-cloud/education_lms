@@ -1,54 +1,128 @@
-import { parents } from '../data.js';
+import { useState } from 'react';
+import { api, ApiError } from '../api.js';
+import { useApiList } from '../hooks/useApiList.js';
 import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
-import { IconMessage, IconPhone } from '../components/icons.jsx';
+import { IconMessage, IconPhone, IconEdit } from '../components/icons.jsx';
+
+function initialsFor(name) {
+  return name.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
+}
+function tintFor(id) {
+  let hash = 0;
+  for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) % 4;
+  return hash + 1;
+}
 
 export default function Parents() {
+  const { items: students, loading, error, refresh } = useApiList('/students');
+  const { items: groups } = useApiList('/groups');
+  const groupName = (id) => groups.find((g) => g.id === id)?.name || 'Unassigned';
+
+  const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState({ parentName: '', parentRelation: '', parentPhone: '', parentEmail: '', lastContact: '' });
+  const [formError, setFormError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  function startEdit(s) {
+    setEditingId(s.id);
+    setForm({
+      parentName: s.parentName || '', parentRelation: s.parentRelation || '',
+      parentPhone: s.parentPhone || '', parentEmail: s.parentEmail || '', lastContact: s.lastContact || '',
+    });
+    setFormError('');
+  }
+
+  async function onSubmit(e) {
+    e.preventDefault();
+    setFormError('');
+    setBusy(true);
+    try {
+      await api(`/students/${editingId}`, { method: 'PATCH', body: form });
+      setEditingId(null);
+      await refresh();
+    } catch (err) {
+      setFormError(err instanceof ApiError ? err.message : 'Could not save this contact');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="content">
       <div className="section__head">
         <span className="section__title">Parent Directory</span>
         <span className="section__note">Linked via student roster</span>
       </div>
+
+      {editingId && (
+        <form className="panel-form" onSubmit={onSubmit}>
+          <div className="panel-form__grid">
+            <label className="field">
+              <span>Parent / guardian name</span>
+              <input value={form.parentName} onChange={(e) => setForm({ ...form, parentName: e.target.value })} required />
+            </label>
+            <label className="field">
+              <span>Relation</span>
+              <input value={form.parentRelation} onChange={(e) => setForm({ ...form, parentRelation: e.target.value })} placeholder="Mother / Father" />
+            </label>
+            <label className="field">
+              <span>Phone</span>
+              <input value={form.parentPhone} onChange={(e) => setForm({ ...form, parentPhone: e.target.value })} />
+            </label>
+            <label className="field">
+              <span>Email</span>
+              <input type="email" value={form.parentEmail} onChange={(e) => setForm({ ...form, parentEmail: e.target.value })} />
+            </label>
+            <label className="field">
+              <span>Last contact (free text)</span>
+              <input value={form.lastContact} onChange={(e) => setForm({ ...form, lastContact: e.target.value })} placeholder="Oct 30" />
+            </label>
+          </div>
+          {formError && <div className="login__error">{formError}</div>}
+          <div className="panel-form__actions">
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEditingId(null)}>Cancel</button>
+            <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>{busy ? 'Saving…' : 'Save Contact'}</button>
+          </div>
+        </form>
+      )}
+
+      {error && <div className="login__error" style={{ marginBottom: 14 }}>{error}</div>}
+
       <div className="table-wrap">
         <table>
           <thead>
-            <tr>
-              <th>Student</th>
-              <th>Parent / Guardian</th>
-              <th>Phone</th>
-              <th>Email</th>
-              <th>Last Contact</th>
-              <th></th>
-            </tr>
+            <tr><th>Student</th><th>Parent / Guardian</th><th>Phone</th><th>Email</th><th>Last Contact</th><th></th></tr>
           </thead>
           <tbody>
-            {parents.map((p) => (
-              <tr key={p.student}>
-                <td>
-                  <div className="who">
-                    <Avatar tint={p.tint} initials={p.init} />
-                    <div className="who__name">{p.student}</div>
-                  </div>
-                </td>
-                <td>
-                  {p.parent} <Tag scheme="neutral">{p.rel}</Tag>
-                </td>
-                <td className="mono">{p.phone}</td>
-                <td>{p.email}</td>
-                <td className="date">{p.last}</td>
-                <td>
-                  <div className="row-actions">
-                    <button className="iconbtn" title="Message">
-                      <IconMessage />
-                    </button>
-                    <button className="iconbtn" title="Call">
-                      <IconPhone />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+            {loading ? (
+              <tr><td colSpan={6} style={{ color: 'var(--muted)' }}>Loading…</td></tr>
+            ) : (
+              students.map((s) => (
+                <tr key={s.id}>
+                  <td>
+                    <div className="who">
+                      <Avatar tint={tintFor(s.id)} initials={initialsFor(s.name)} />
+                      <div>
+                        <div className="who__name">{s.name}</div>
+                        <Tag scheme="neutral">{groupName(s.groupId)}</Tag>
+                      </div>
+                    </div>
+                  </td>
+                  <td>{s.parentName || '—'} {s.parentRelation && <Tag scheme="neutral">{s.parentRelation}</Tag>}</td>
+                  <td className="mono">{s.parentPhone || '—'}</td>
+                  <td>{s.parentEmail || '—'}</td>
+                  <td className="date">{s.lastContact || '—'}</td>
+                  <td>
+                    <div className="row-actions">
+                      <button className="iconbtn" title="Edit contact" onClick={() => startEdit(s)}><IconEdit /></button>
+                      <button className="iconbtn" title="Message"><IconMessage /></button>
+                      <button className="iconbtn" title="Call"><IconPhone /></button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>

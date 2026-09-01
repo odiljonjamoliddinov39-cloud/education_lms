@@ -1,0 +1,64 @@
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DATA_DIR = path.join(__dirname, 'data');
+
+function ensureFile(file) {
+  if (!existsSync(DATA_DIR)) mkdirSync(DATA_DIR, { recursive: true });
+  if (!existsSync(file)) writeFileSync(file, '[]', 'utf8');
+}
+
+/**
+ * A tiny file-backed JSON collection. Good enough for a local/dev-scale
+ * app; the API surface (list/get/create/update/remove) is what would stay
+ * the same if this were later swapped for a real database.
+ */
+export function createCollection(name) {
+  const file = path.join(DATA_DIR, `${name}.json`);
+
+  function readAll() {
+    ensureFile(file);
+    try {
+      return JSON.parse(readFileSync(file, 'utf8'));
+    } catch {
+      return [];
+    }
+  }
+
+  function writeAll(rows) {
+    ensureFile(file);
+    writeFileSync(file, JSON.stringify(rows, null, 2), 'utf8');
+  }
+
+  return {
+    list: () => readAll(),
+    get: (id) => readAll().find((row) => row.id === id) ?? null,
+    create: (fields) => {
+      const rows = readAll();
+      const row = { id: randomUUID(), createdAt: new Date().toISOString(), ...fields };
+      rows.push(row);
+      writeAll(rows);
+      return row;
+    },
+    update: (id, patch) => {
+      const rows = readAll();
+      const idx = rows.findIndex((row) => row.id === id);
+      if (idx === -1) return null;
+      rows[idx] = { ...rows[idx], ...patch };
+      writeAll(rows);
+      return rows[idx];
+    },
+    remove: (id) => {
+      const rows = readAll();
+      const next = rows.filter((row) => row.id !== id);
+      writeAll(next);
+      return next.length !== rows.length;
+    },
+    // Escape hatch for callers (like users.json) that need bespoke queries.
+    _readAll: readAll,
+    _writeAll: writeAll,
+  };
+}

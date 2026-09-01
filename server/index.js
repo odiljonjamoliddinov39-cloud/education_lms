@@ -4,6 +4,10 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import { requireAuth, requireRole, signToken } from './auth.js';
 import { ROLES, countAdmins, createUser, deleteUser, findByEmail, findById, listUsers, updateUser } from './store.js';
+import { groups, students, lessons, homework } from './entities.js';
+import { seedIfEmpty } from './seed.js';
+
+seedIfEmpty();
 
 const PORT = process.env.PORT || 4000;
 const app = express();
@@ -102,6 +106,193 @@ app.delete('/api/users/:id', requireAuth, requireRole('administrator'), (req, re
   }
   deleteUser(req.params.id);
   res.status(204).end();
+});
+
+const MATERIAL_TYPES = ['pdf', 'video', 'slides'];
+const PAYMENT_STATUSES = ['paid', 'pending', 'overdue'];
+
+function requireGroup(groupId, res) {
+  if (!groupId) {
+    res.status(400).json({ error: 'groupId is required' });
+    return null;
+  }
+  const group = groups.get(groupId);
+  if (!group) {
+    res.status(400).json({ error: 'That group does not exist' });
+    return null;
+  }
+  return group;
+}
+
+function withStudentCount(group) {
+  return { ...group, studentCount: students.list().filter((s) => s.groupId === group.id).length };
+}
+
+// ---------- Groups (read: any signed-in role · write: administrator) ----------
+app.get('/api/groups', requireAuth, (req, res) => {
+  res.json({ items: groups.list().map(withStudentCount) });
+});
+
+app.post('/api/groups', requireAuth, requireRole('administrator'), (req, res) => {
+  const { name, level, instructor, sessions } = req.body || {};
+  if (!name || !level || !instructor) return res.status(400).json({ error: 'Name, level, and instructor are required' });
+  const row = groups.create({ name, level, instructor, sessions: Array.isArray(sessions) ? sessions : [] });
+  res.status(201).json({ item: withStudentCount(row) });
+});
+
+app.patch('/api/groups/:id', requireAuth, requireRole('administrator'), (req, res) => {
+  if (!groups.get(req.params.id)) return res.status(404).json({ error: 'Group not found' });
+  const { name, level, instructor, sessions } = req.body || {};
+  const patch = {};
+  if (name !== undefined) patch.name = name;
+  if (level !== undefined) patch.level = level;
+  if (instructor !== undefined) patch.instructor = instructor;
+  if (sessions !== undefined) patch.sessions = Array.isArray(sessions) ? sessions : [];
+  res.json({ item: withStudentCount(groups.update(req.params.id, patch)) });
+});
+
+app.delete('/api/groups/:id', requireAuth, requireRole('administrator'), (req, res) => {
+  if (!groups.get(req.params.id)) return res.status(404).json({ error: 'Group not found' });
+  const inUse =
+    students.list().some((s) => s.groupId === req.params.id) ||
+    lessons.list().some((l) => l.groupId === req.params.id) ||
+    homework.list().some((h) => h.groupId === req.params.id);
+  if (inUse) {
+    return res.status(400).json({ error: 'Cannot delete a group that still has students, lessons, or homework assigned to it' });
+  }
+  groups.remove(req.params.id);
+  res.status(204).end();
+});
+
+// ---------- Students & payments ----------
+// Read is open to any signed-in role — teachers need the roster to monitor
+// homework/lessons for their groups. Writes stay scoped to administrator +
+// sales_manager, since payment/enrollment data is their domain.
+app.get('/api/students', requireAuth, (req, res) => {
+  res.json({ items: students.list() });
+});
+
+app.post('/api/students', requireAuth, requireRole('administrator', 'sales_manager'), (req, res) => {
+  const { name, groupId, paymentStatus, amountDue, dueDate, parentName, parentRelation, parentPhone, parentEmail, lastContact } = req.body || {};
+  if (!name || !groupId) return res.status(400).json({ error: 'Name and group are required' });
+  if (!requireGroup(groupId, res)) return;
+  if (paymentStatus && !PAYMENT_STATUSES.includes(paymentStatus)) {
+    return res.status(400).json({ error: `paymentStatus must be one of: ${PAYMENT_STATUSES.join(', ')}` });
+  }
+  const row = students.create({
+    name,
+    groupId,
+    paymentStatus: paymentStatus || 'pending',
+    amountDue: Number(amountDue) || 0,
+    dueDate: dueDate || '',
+    parentName: parentName || '',
+    parentRelation: parentRelation || '',
+    parentPhone: parentPhone || '',
+    parentEmail: parentEmail || '',
+    lastContact: lastContact || '',
+  });
+  res.status(201).json({ item: row });
+});
+
+app.patch('/api/students/:id', requireAuth, requireRole('administrator', 'sales_manager'), (req, res) => {
+  if (!students.get(req.params.id)) return res.status(404).json({ error: 'Student not found' });
+  const fields = ['name', 'groupId', 'paymentStatus', 'amountDue', 'dueDate', 'parentName', 'parentRelation', 'parentPhone', 'parentEmail', 'lastContact'];
+  const patch = {};
+  for (const f of fields) if (req.body?.[f] !== undefined) patch[f] = req.body[f];
+  if (patch.groupId && !requireGroup(patch.groupId, res)) return;
+  if (patch.paymentStatus && !PAYMENT_STATUSES.includes(patch.paymentStatus)) {
+    return res.status(400).json({ error: `paymentStatus must be one of: ${PAYMENT_STATUSES.join(', ')}` });
+  }
+  if (patch.amountDue !== undefined) patch.amountDue = Number(patch.amountDue) || 0;
+  res.json({ item: students.update(req.params.id, patch) });
+});
+
+app.delete('/api/students/:id', requireAuth, requireRole('administrator', 'sales_manager'), (req, res) => {
+  if (!students.get(req.params.id)) return res.status(404).json({ error: 'Student not found' });
+  students.remove(req.params.id);
+  res.status(204).end();
+});
+
+// ---------- Lessons & materials (read/write: administrator + teacher) ----------
+app.get('/api/lessons', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
+  res.json({ items: lessons.list() });
+});
+
+app.post('/api/lessons', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
+  const { date, topic, groupId, materials, status } = req.body || {};
+  if (!date || !topic || !groupId) return res.status(400).json({ error: 'Date, topic, and group are required' });
+  if (!requireGroup(groupId, res)) return;
+  const mats = Array.isArray(materials) ? materials.filter((m) => MATERIAL_TYPES.includes(m)) : [];
+  const row = lessons.create({ date, topic, groupId, materials: mats, status: status === 'published' ? 'published' : 'draft' });
+  res.status(201).json({ item: row });
+});
+
+app.patch('/api/lessons/:id', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
+  if (!lessons.get(req.params.id)) return res.status(404).json({ error: 'Lesson not found' });
+  const { date, topic, groupId, materials, status } = req.body || {};
+  const patch = {};
+  if (date !== undefined) patch.date = date;
+  if (topic !== undefined) patch.topic = topic;
+  if (groupId !== undefined) {
+    if (!requireGroup(groupId, res)) return;
+    patch.groupId = groupId;
+  }
+  if (materials !== undefined) patch.materials = Array.isArray(materials) ? materials.filter((m) => MATERIAL_TYPES.includes(m)) : [];
+  if (status !== undefined) patch.status = status === 'published' ? 'published' : 'draft';
+  res.json({ item: lessons.update(req.params.id, patch) });
+});
+
+app.delete('/api/lessons/:id', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
+  if (!lessons.get(req.params.id)) return res.status(404).json({ error: 'Lesson not found' });
+  lessons.remove(req.params.id);
+  res.status(204).end();
+});
+
+// ---------- Homework & submissions (read/write: administrator + teacher) ----------
+app.get('/api/homework', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
+  res.json({ items: homework.list() });
+});
+
+app.post('/api/homework', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
+  const { title, groupId, assignedDate, dueDate } = req.body || {};
+  if (!title || !groupId || !assignedDate || !dueDate) {
+    return res.status(400).json({ error: 'Title, group, assigned date, and due date are required' });
+  }
+  if (!requireGroup(groupId, res)) return;
+  const row = homework.create({ title, groupId, assignedDate, dueDate, submissions: {} });
+  res.status(201).json({ item: row });
+});
+
+app.patch('/api/homework/:id', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
+  if (!homework.get(req.params.id)) return res.status(404).json({ error: 'Assignment not found' });
+  const { title, groupId, assignedDate, dueDate } = req.body || {};
+  const patch = {};
+  if (title !== undefined) patch.title = title;
+  if (assignedDate !== undefined) patch.assignedDate = assignedDate;
+  if (dueDate !== undefined) patch.dueDate = dueDate;
+  if (groupId !== undefined) {
+    if (!requireGroup(groupId, res)) return;
+    patch.groupId = groupId;
+  }
+  res.json({ item: homework.update(req.params.id, patch) });
+});
+
+app.delete('/api/homework/:id', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
+  if (!homework.get(req.params.id)) return res.status(404).json({ error: 'Assignment not found' });
+  homework.remove(req.params.id);
+  res.status(204).end();
+});
+
+app.patch('/api/homework/:id/submissions/:studentId', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
+  const hw = homework.get(req.params.id);
+  if (!hw) return res.status(404).json({ error: 'Assignment not found' });
+  if (!students.get(req.params.studentId)) return res.status(404).json({ error: 'Student not found' });
+
+  const submissions = { ...(hw.submissions || {}) };
+  const submitted = Boolean(req.body?.submitted);
+  submissions[req.params.studentId] = submitted ? { submitted: true, submittedAt: new Date().toISOString() } : { submitted: false, submittedAt: null };
+
+  res.json({ item: homework.update(req.params.id, { submissions }) });
 });
 
 app.listen(PORT, () => {
