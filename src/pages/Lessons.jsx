@@ -1,16 +1,21 @@
 import { useState } from 'react';
 import { api, ApiError } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
+import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Tag from '../components/Tag.jsx';
 import { IconFile, IconVideo, IconSlides, IconPlus, IconEdit, IconTrash } from '../components/icons.jsx';
 
 const MAT_ICON = { pdf: IconFile, video: IconVideo, slides: IconSlides };
-const MAT_LABEL = { pdf: 'PDF', video: 'Video', slides: 'Slides' };
 const MATERIAL_TYPES = ['pdf', 'video', 'slides'];
 
 const emptyForm = { date: '', topic: '', groupId: '', materials: [], status: 'draft' };
 
 export default function Lessons() {
+  const { t, tr } = useLanguage();
+  const le = tr.lessons;
+  const fl = tr.fields;
+  const MAT_LABEL = { pdf: le.materialPdf, video: le.materialVideo, slides: le.materialSlides };
+
   const { items: lessons, loading, error, refresh } = useApiList('/lessons');
   const { items: groups } = useApiList('/groups');
   const groupName = (id) => groups.find((g) => g.id === id)?.name || 'Unassigned';
@@ -50,14 +55,14 @@ export default function Lessons() {
       setShowForm(false);
       await refresh();
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : 'Could not save the lesson');
+      setFormError(err instanceof ApiError ? err.message : le.errorGeneric);
     } finally {
       setBusy(false);
     }
   }
 
   async function onDelete(l) {
-    if (!confirm(`Delete "${l.topic}"? This can't be undone.`)) return;
+    if (!confirm(le.confirmDelete(l.topic))) return;
     try {
       await api(`/lessons/${l.id}`, { method: 'DELETE' });
       await refresh();
@@ -69,9 +74,9 @@ export default function Lessons() {
   return (
     <div className="content">
       <div className="section__head">
-        <span className="section__title">Lesson Topics</span>
+        <span className="section__title">{le.title}</span>
         <button className="btn btn--primary btn--sm" onClick={startCreate} disabled={groups.length === 0}>
-          <IconPlus /> Add Lesson
+          <IconPlus /> {le.addLesson}
         </button>
       </div>
 
@@ -79,24 +84,24 @@ export default function Lessons() {
         <form className="panel-form" onSubmit={onSubmit}>
           <div className="panel-form__grid">
             <label className="field">
-              <span>Date (free text)</span>
-              <input value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} placeholder="Nov 4" required />
+              <span>{le.date}</span>
+              <input value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} placeholder={le.datePlaceholder} required />
             </label>
             <label className="field" style={{ gridColumn: 'span 2' }}>
-              <span>Topic</span>
+              <span>{le.topic}</span>
               <input value={form.topic} onChange={(e) => setForm({ ...form, topic: e.target.value })} required />
             </label>
             <label className="field">
-              <span>Group</span>
+              <span>{fl.group}</span>
               <select value={form.groupId} onChange={(e) => setForm({ ...form, groupId: e.target.value })} required>
-                <option value="" disabled>Select a group</option>
+                <option value="" disabled>{fl.selectGroup}</option>
                 {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select>
             </label>
           </div>
 
           <div className="field">
-            <span>Materials</span>
+            <span>{le.materials}</span>
             <div className="checkbox-row">
               {MATERIAL_TYPES.map((type) => (
                 <label key={type} className="checkbox-chip">
@@ -108,22 +113,22 @@ export default function Lessons() {
           </div>
 
           <div className="field">
-            <span>Status</span>
+            <span>{le.status}</span>
             <div className="checkbox-row">
               <label className="checkbox-chip">
-                <input type="radio" name="status" checked={form.status === 'draft'} onChange={() => setForm({ ...form, status: 'draft' })} /> Draft
+                <input type="radio" name="status" checked={form.status === 'draft'} onChange={() => setForm({ ...form, status: 'draft' })} /> {le.statusDraft}
               </label>
               <label className="checkbox-chip">
-                <input type="radio" name="status" checked={form.status === 'published'} onChange={() => setForm({ ...form, status: 'published' })} /> Published
+                <input type="radio" name="status" checked={form.status === 'published'} onChange={() => setForm({ ...form, status: 'published' })} /> {le.statusPublished}
               </label>
             </div>
           </div>
 
           {formError && <div className="login__error">{formError}</div>}
           <div className="panel-form__actions">
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowForm(false)}>Cancel</button>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowForm(false)}>{t('common.cancel')}</button>
             <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>
-              {busy ? 'Saving…' : editingId ? 'Save Changes' : 'Add Lesson'}
+              {busy ? t('common.saving') : editingId ? t('common.saveChanges') : le.addLesson}
             </button>
           </div>
         </form>
@@ -134,13 +139,13 @@ export default function Lessons() {
       <div className="table-wrap">
         <table>
           <thead>
-            <tr><th>Date</th><th>Topic</th><th>Group</th><th>Materials</th><th>Status</th><th></th></tr>
+            <tr><th>{le.colDate}</th><th>{le.colTopic}</th><th>{le.colGroup}</th><th>{le.colMaterials}</th><th>{le.colStatus}</th><th></th></tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={6} style={{ color: 'var(--muted)' }}>Loading…</td></tr>
+              <tr><td colSpan={6} style={{ color: 'var(--muted)' }}>{le.loading}</td></tr>
             ) : lessons.length === 0 ? (
-              <tr><td colSpan={6} style={{ color: 'var(--muted)' }}>No lessons yet.</td></tr>
+              <tr><td colSpan={6} style={{ color: 'var(--muted)' }}>{le.noLessons}</td></tr>
             ) : (
               lessons.map((l) => (
                 <tr key={l.id}>
@@ -157,14 +162,14 @@ export default function Lessons() {
                           </Tag>
                         );
                       })}
-                      {(!l.materials || l.materials.length === 0) && <span className="section__note">None</span>}
+                      {(!l.materials || l.materials.length === 0) && <span className="section__note">{t('common.none')}</span>}
                     </div>
                   </td>
-                  <td><Tag scheme={l.status === 'published' ? 'good' : 'neutral'}>{l.status === 'published' ? 'Published' : 'Draft'}</Tag></td>
+                  <td><Tag scheme={l.status === 'published' ? 'good' : 'neutral'}>{l.status === 'published' ? le.statusPublished : le.statusDraft}</Tag></td>
                   <td>
                     <div className="row-actions">
-                      <button className="iconbtn" title="Edit" onClick={() => startEdit(l)}><IconEdit /></button>
-                      <button className="iconbtn" title="Delete" onClick={() => onDelete(l)}><IconTrash /></button>
+                      <button className="iconbtn" title={t('common.edit')} onClick={() => startEdit(l)}><IconEdit /></button>
+                      <button className="iconbtn" title={t('common.delete')} onClick={() => onDelete(l)}><IconTrash /></button>
                     </div>
                   </td>
                 </tr>

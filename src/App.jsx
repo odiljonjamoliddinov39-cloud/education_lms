@@ -10,20 +10,22 @@ import Homework from './pages/Homework.jsx';
 import Team from './pages/Team.jsx';
 import Login from './pages/Login.jsx';
 import { useAuth } from './auth/AuthContext.jsx';
+import { useLanguage } from './i18n/LanguageContext.jsx';
 import { ROLE_PAGES, canAccess, defaultPageFor } from './roles.js';
 
 const PAGES = {
-  overview: { title: 'Overview', Component: Overview },
-  students: { title: 'Students & Payments', Component: Students },
-  groups: { title: 'Groups & Timetables', Component: Groups },
-  parents: { title: 'Parents', Component: Parents },
-  lessons: { title: 'Lessons & Materials', Component: Lessons },
-  homework: { title: 'Homework', Component: Homework },
-  team: { title: 'Team & Roles', Component: Team },
+  overview: { navKey: 'overview', Component: Overview },
+  students: { navKey: 'students', Component: Students },
+  groups: { navKey: 'groups', Component: Groups },
+  parents: { navKey: 'parents', Component: Parents },
+  lessons: { navKey: 'lessons', Component: Lessons },
+  homework: { navKey: 'homework', Component: Homework },
+  team: { navKey: 'team', Component: Team },
 };
 
 function Dashboard() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const allowedPages = ROLE_PAGES[user.role] ?? [];
   const [active, setActive] = useState(() => defaultPageFor(user.role));
 
@@ -32,13 +34,13 @@ function Dashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user.role]);
 
-  const { title, Component } = PAGES[active] ?? PAGES[defaultPageFor(user.role)];
+  const { navKey, Component } = PAGES[active] ?? PAGES[defaultPageFor(user.role)];
 
   return (
     <div className="app">
       <Sidebar active={active} onNavigate={setActive} allowedPages={allowedPages} />
       <div className="main">
-        <Topbar title={title} eyebrow="Monday, November 4" />
+        <Topbar title={t(`nav.${navKey}`)} />
         <Component />
       </div>
     </div>

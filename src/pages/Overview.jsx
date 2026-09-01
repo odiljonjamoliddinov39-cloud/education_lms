@@ -1,10 +1,13 @@
 import { useMemo } from 'react';
 import { useApiList } from '../hooks/useApiList.js';
 import { computeProgress } from '../lib/progress.js';
+import { useLanguage } from '../i18n/LanguageContext.jsx';
 import { IconUsers, IconWallet, IconAlertTriangle, IconGrid, IconCheckCircle } from '../components/icons.jsx';
 import Tag from '../components/Tag.jsx';
 
 export default function Overview() {
+  const { t, tr } = useLanguage();
+  const ov = tr.overview;
   const { items: students, loading: loadingStudents } = useApiList('/students');
   const { items: groups, loading: loadingGroups } = useApiList('/groups');
   const { items: homework, loading: loadingHomework } = useApiList('/homework');
@@ -40,15 +43,15 @@ export default function Overview() {
   const groupName = (id) => groups.find((g) => g.id === id)?.name || 'Unassigned';
 
   if (loading) {
-    return <div className="content"><p className="section__note">Loading dashboard…</p></div>;
+    return <div className="content"><p className="section__note">{ov.loading}</p></div>;
   }
 
   const STATS = [
-    { Icon: IconUsers, tone: 'accent', value: String(stats.totalStudents), label: 'Total Students', meta: `across ${stats.activeGroups} groups` },
-    { Icon: IconWallet, tone: 'accent', value: `$${stats.outstanding.toLocaleString()}`, label: 'Outstanding Balance', meta: 'pending + overdue' },
-    { Icon: IconAlertTriangle, tone: 'bad', value: `$${stats.overdueSum.toLocaleString()}`, label: `Overdue · ${stats.overdueCount} student${stats.overdueCount === 1 ? '' : 's'}`, meta: stats.overdueCount ? 'needs follow-up' : 'all clear' },
-    { Icon: IconGrid, tone: 'accent', value: String(stats.activeGroups), label: 'Active Groups', meta: `${students.length} students total` },
-    { Icon: IconCheckCircle, tone: 'good', value: `${stats.homeworkPct}%`, label: 'Homework Completion', meta: `${homework.length} assignment${homework.length === 1 ? '' : 's'}` },
+    { Icon: IconUsers, tone: 'accent', value: String(stats.totalStudents), label: ov.totalStudents, meta: ov.totalStudentsMeta(stats.activeGroups) },
+    { Icon: IconWallet, tone: 'accent', value: `$${stats.outstanding.toLocaleString()}`, label: ov.outstandingBalance, meta: ov.outstandingMeta },
+    { Icon: IconAlertTriangle, tone: 'bad', value: `$${stats.overdueSum.toLocaleString()}`, label: ov.overdueLabel(stats.overdueCount), meta: stats.overdueCount ? ov.overdueNeedsFollowup : ov.overdueAllClear },
+    { Icon: IconGrid, tone: 'accent', value: String(stats.activeGroups), label: ov.activeGroups, meta: ov.activeGroupsMeta(students.length) },
+    { Icon: IconCheckCircle, tone: 'good', value: `${stats.homeworkPct}%`, label: ov.homeworkCompletion, meta: ov.homeworkMeta(homework.length) },
   ];
 
   return (
@@ -69,17 +72,17 @@ export default function Overview() {
       <section className="split">
         <div className="card">
           <div className="card__head">
-            <span className="card__title">Monday Sessions</span>
-            <span className="section__note mono">across all groups</span>
+            <span className="card__title">{ov.mondaySessions}</span>
+            <span className="section__note mono">{ov.acrossAllGroups}</span>
           </div>
           <ul className="list">
-            {todaysSessions.length === 0 && <li className="section__note" style={{ padding: '12px 18px' }}>No Monday sessions scheduled.</li>}
+            {todaysSessions.length === 0 && <li className="section__note" style={{ padding: '12px 18px' }}>{ov.noMondaySessions}</li>}
             {todaysSessions.map((s, i) => (
               <li key={i}>
                 <span className="list__time mono">{s.time}</span>
                 <div className="list__main">
                   <div className="list__title">{s.group.name} — {s.group.level}</div>
-                  <div className="list__sub">{s.room} · {s.group.instructor} · {s.group.studentCount} students</div>
+                  <div className="list__sub">{s.room} · {s.group.instructor} · {s.group.studentCount} {ov.studentsSuffix}</div>
                 </div>
               </li>
             ))}
@@ -88,17 +91,17 @@ export default function Overview() {
 
         <div className="card">
           <div className="card__head">
-            <span className="card__title">Recent Payment Activity</span>
+            <span className="card__title">{ov.recentPaymentActivity}</span>
           </div>
           <ul className="list">
-            {recentActivity.length === 0 && <li className="section__note" style={{ padding: '12px 18px' }}>No paid or overdue students yet.</li>}
+            {recentActivity.length === 0 && <li className="section__note" style={{ padding: '12px 18px' }}>{ov.noPaidOverdue}</li>}
             {recentActivity.map((s) => (
               <li key={s.id}>
                 <div className="list__main">
                   <div className="list__title">{s.name}</div>
                   <div className="list__sub">{groupName(s.groupId)} · {s.dueDate}</div>
                 </div>
-                <Tag scheme={s.paymentStatus === 'paid' ? 'good' : 'bad'}>{s.paymentStatus === 'paid' ? 'Paid' : 'Overdue'}</Tag>
+                <Tag scheme={s.paymentStatus === 'paid' ? 'good' : 'bad'}>{s.paymentStatus === 'paid' ? ov.paid : ov.overdue}</Tag>
               </li>
             ))}
           </ul>

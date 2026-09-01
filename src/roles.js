@@ -1,9 +1,3 @@
-export const ROLE_LABELS = {
-  administrator: 'Administrator',
-  sales_manager: 'Sales Manager',
-  teacher: 'Teacher',
-};
-
 // Which sidebar pages each role can see, in display order.
 // 'team' (account management) only ever appears for administrators.
 export const ROLE_PAGES = {

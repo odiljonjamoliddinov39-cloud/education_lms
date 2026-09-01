@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react';
 import { api, ApiError } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
 import { computeProgress } from '../lib/progress.js';
+import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Tag from '../components/Tag.jsx';
 import Avatar from '../components/Avatar.jsx';
 import { IconPlus, IconEdit, IconTrash } from '../components/icons.jsx';
@@ -16,15 +17,18 @@ function fillColor(pct) {
   if (pct >= 40) return 'var(--warn)';
   return 'var(--bad)';
 }
-function statusFor(pct) {
-  if (pct === 100) return ['good', 'Complete'];
-  if (pct >= 80) return ['good', 'On Track'];
-  if (pct >= 40) return ['warn', 'Due Soon'];
-  if (pct > 0) return ['bad', 'Overdue'];
-  return ['neutral', 'Not Started'];
+function statusFor(pct, hw) {
+  if (pct === 100) return ['good', hw.statusComplete];
+  if (pct >= 80) return ['good', hw.statusOnTrack];
+  if (pct >= 40) return ['warn', hw.statusDueSoon];
+  if (pct > 0) return ['bad', hw.statusOverdue];
+  return ['neutral', hw.statusNotStarted];
 }
 
 export default function Homework() {
+  const { t, tr } = useLanguage();
+  const hw_ = tr.homework;
+  const fl = tr.fields;
   const { items: homework, loading, error, refresh } = useApiList('/homework');
   const { items: groups } = useApiList('/groups');
   const { items: students, refresh: refreshStudents } = useApiList('/students');
@@ -67,14 +71,14 @@ export default function Homework() {
       setShowForm(false);
       await refresh();
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : 'Could not save the assignment');
+      setFormError(err instanceof ApiError ? err.message : hw_.errorGeneric);
     } finally {
       setBusy(false);
     }
   }
 
   async function onDelete(hw) {
-    if (!confirm(`Delete "${hw.title}"? This can't be undone.`)) return;
+    if (!confirm(hw_.confirmDelete(hw.title))) return;
     try {
       await api(`/homework/${hw.id}`, { method: 'DELETE' });
       await refresh();
@@ -104,9 +108,9 @@ export default function Homework() {
   return (
     <div className="content">
       <div className="section__head">
-        <span className="section__title">Assignments</span>
+        <span className="section__title">{hw_.title}</span>
         <button className="btn btn--primary btn--sm" onClick={startCreate} disabled={groups.length === 0}>
-          <IconPlus /> New Assignment
+          <IconPlus /> {hw_.newAssignment}
         </button>
       </div>
 
@@ -114,30 +118,30 @@ export default function Homework() {
         <form className="panel-form" onSubmit={onSubmit}>
           <div className="panel-form__grid">
             <label className="field" style={{ gridColumn: 'span 2' }}>
-              <span>Title</span>
+              <span>{hw_.assignmentTitle}</span>
               <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
             </label>
             <label className="field">
-              <span>Group</span>
+              <span>{fl.group}</span>
               <select value={form.groupId} onChange={(e) => setForm({ ...form, groupId: e.target.value })} required>
-                <option value="" disabled>Select a group</option>
+                <option value="" disabled>{fl.selectGroup}</option>
                 {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select>
             </label>
             <label className="field">
-              <span>Assigned date</span>
+              <span>{hw_.assignedDate}</span>
               <input value={form.assignedDate} onChange={(e) => setForm({ ...form, assignedDate: e.target.value })} placeholder="Nov 1" required />
             </label>
             <label className="field">
-              <span>Due date</span>
+              <span>{hw_.dueDate}</span>
               <input value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} placeholder="Nov 8" required />
             </label>
           </div>
           {formError && <div className="login__error">{formError}</div>}
           <div className="panel-form__actions">
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowForm(false)}>Cancel</button>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowForm(false)}>{t('common.cancel')}</button>
             <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>
-              {busy ? 'Saving…' : editingId ? 'Save Changes' : 'Create Assignment'}
+              {busy ? t('common.saving') : editingId ? t('common.saveChanges') : hw_.newAssignment}
             </button>
           </div>
         </form>
@@ -148,17 +152,17 @@ export default function Homework() {
       <div className="table-wrap">
         <table>
           <thead>
-            <tr><th>Assignment</th><th>Group</th><th>Assigned</th><th>Due</th><th>Submitted</th><th>Status</th><th></th></tr>
+            <tr><th>{hw_.colAssignment}</th><th>{hw_.colGroup}</th><th>{hw_.colAssigned}</th><th>{hw_.colDue}</th><th>{hw_.colSubmitted}</th><th>{hw_.colStatus}</th><th></th></tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={7} style={{ color: 'var(--muted)' }}>Loading…</td></tr>
+              <tr><td colSpan={7} style={{ color: 'var(--muted)' }}>{hw_.loading}</td></tr>
             ) : homework.length === 0 ? (
-              <tr><td colSpan={7} style={{ color: 'var(--muted)' }}>No assignments yet.</td></tr>
+              <tr><td colSpan={7} style={{ color: 'var(--muted)' }}>{hw_.noAssignments}</td></tr>
             ) : (
               homework.map((hw) => {
                 const { done, total, pct } = progressFor(hw);
-                const [scheme, label] = statusFor(pct);
+                const [scheme, label] = statusFor(pct, hw_);
                 const isOpen = expanded.has(hw.id);
                 return (
                   <Fragment key={hw.id}>
@@ -178,8 +182,8 @@ export default function Homework() {
                       <td><Tag scheme={scheme}>{label}</Tag></td>
                       <td>
                         <div className="row-actions">
-                          <button className="iconbtn" title="Edit" onClick={() => startEdit(hw)}><IconEdit /></button>
-                          <button className="iconbtn" title="Delete" onClick={() => onDelete(hw)}><IconTrash /></button>
+                          <button className="iconbtn" title={t('common.edit')} onClick={() => startEdit(hw)}><IconEdit /></button>
+                          <button className="iconbtn" title={t('common.delete')} onClick={() => onDelete(hw)}><IconTrash /></button>
                         </div>
                       </td>
                     </tr>
@@ -187,7 +191,7 @@ export default function Homework() {
                       <tr>
                         <td colSpan={7} style={{ background: 'var(--surface-2)', padding: 0 }}>
                           <div className="roster">
-                            {rosterFor(hw.groupId).length === 0 && <div className="section__note">No students in this group yet.</div>}
+                            {rosterFor(hw.groupId).length === 0 && <div className="section__note">{hw_.noStudentsInGroup}</div>}
                             {rosterFor(hw.groupId).map((s) => {
                               const submitted = Boolean(hw.submissions?.[s.id]?.submitted);
                               return (
@@ -200,7 +204,7 @@ export default function Homework() {
                                     checked={submitted}
                                     onChange={(e) => toggleSubmission(hw, s.id, e.target.checked)}
                                   />
-                                  <span className="section__note">{submitted ? 'Submitted' : 'Not submitted'}</span>
+                                  <span className="section__note">{submitted ? hw_.submitted : hw_.notSubmitted}</span>
                                 </label>
                               );
                             })}

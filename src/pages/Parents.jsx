@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api, ApiError } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
+import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
 import { IconMessage, IconPhone, IconEdit } from '../components/icons.jsx';
@@ -15,6 +16,9 @@ function tintFor(id) {
 }
 
 export default function Parents() {
+  const { t, tr } = useLanguage();
+  const pa = tr.parents;
+  const fl = tr.fields;
   const { items: students, loading, error, refresh } = useApiList('/students');
   const { items: groups } = useApiList('/groups');
   const groupName = (id) => groups.find((g) => g.id === id)?.name || 'Unassigned';
@@ -42,7 +46,7 @@ export default function Parents() {
       setEditingId(null);
       await refresh();
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : 'Could not save this contact');
+      setFormError(err instanceof ApiError ? err.message : pa.errorGeneric);
     } finally {
       setBusy(false);
     }
@@ -51,38 +55,38 @@ export default function Parents() {
   return (
     <div className="content">
       <div className="section__head">
-        <span className="section__title">Parent Directory</span>
-        <span className="section__note">Linked via student roster</span>
+        <span className="section__title">{pa.title}</span>
+        <span className="section__note">{pa.subtitle}</span>
       </div>
 
       {editingId && (
         <form className="panel-form" onSubmit={onSubmit}>
           <div className="panel-form__grid">
             <label className="field">
-              <span>Parent / guardian name</span>
+              <span>{fl.parentName}</span>
               <input value={form.parentName} onChange={(e) => setForm({ ...form, parentName: e.target.value })} required />
             </label>
             <label className="field">
-              <span>Relation</span>
-              <input value={form.parentRelation} onChange={(e) => setForm({ ...form, parentRelation: e.target.value })} placeholder="Mother / Father" />
+              <span>{fl.relation}</span>
+              <input value={form.parentRelation} onChange={(e) => setForm({ ...form, parentRelation: e.target.value })} placeholder={fl.relationPlaceholder} />
             </label>
             <label className="field">
-              <span>Phone</span>
+              <span>{fl.parentPhone}</span>
               <input value={form.parentPhone} onChange={(e) => setForm({ ...form, parentPhone: e.target.value })} />
             </label>
             <label className="field">
-              <span>Email</span>
+              <span>{fl.parentEmail}</span>
               <input type="email" value={form.parentEmail} onChange={(e) => setForm({ ...form, parentEmail: e.target.value })} />
             </label>
             <label className="field">
-              <span>Last contact (free text)</span>
-              <input value={form.lastContact} onChange={(e) => setForm({ ...form, lastContact: e.target.value })} placeholder="Oct 30" />
+              <span>{fl.lastContact}</span>
+              <input value={form.lastContact} onChange={(e) => setForm({ ...form, lastContact: e.target.value })} placeholder={fl.lastContactPlaceholder} />
             </label>
           </div>
           {formError && <div className="login__error">{formError}</div>}
           <div className="panel-form__actions">
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEditingId(null)}>Cancel</button>
-            <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>{busy ? 'Saving…' : 'Save Contact'}</button>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEditingId(null)}>{t('common.cancel')}</button>
+            <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>{busy ? t('common.saving') : pa.saveContact}</button>
           </div>
         </form>
       )}
@@ -92,11 +96,11 @@ export default function Parents() {
       <div className="table-wrap">
         <table>
           <thead>
-            <tr><th>Student</th><th>Parent / Guardian</th><th>Phone</th><th>Email</th><th>Last Contact</th><th></th></tr>
+            <tr><th>{pa.colStudent}</th><th>{pa.colParent}</th><th>{pa.colPhone}</th><th>{pa.colEmail}</th><th>{pa.colLastContact}</th><th></th></tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={6} style={{ color: 'var(--muted)' }}>Loading…</td></tr>
+              <tr><td colSpan={6} style={{ color: 'var(--muted)' }}>{pa.loading}</td></tr>
             ) : (
               students.map((s) => (
                 <tr key={s.id}>
@@ -115,9 +119,9 @@ export default function Parents() {
                   <td className="date">{s.lastContact || '—'}</td>
                   <td>
                     <div className="row-actions">
-                      <button className="iconbtn" title="Edit contact" onClick={() => startEdit(s)}><IconEdit /></button>
-                      <button className="iconbtn" title="Message"><IconMessage /></button>
-                      <button className="iconbtn" title="Call"><IconPhone /></button>
+                      <button className="iconbtn" title={pa.editContact} onClick={() => startEdit(s)}><IconEdit /></button>
+                      <button className="iconbtn" title={pa.message}><IconMessage /></button>
+                      <button className="iconbtn" title={pa.call}><IconPhone /></button>
                     </div>
                   </td>
                 </tr>

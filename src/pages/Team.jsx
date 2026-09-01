@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { ROLE_LABELS } from '../roles.js';
+import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
 import { IconPlus, IconTrash } from '../components/icons.jsx';
 
 const ROLE_TINT = { administrator: 1, sales_manager: 2, teacher: 3 };
+const ROLE_VALUES = ['administrator', 'sales_manager', 'teacher'];
 
 function initialsFor(name) {
   return name
@@ -22,6 +23,8 @@ const emptyForm = { name: '', email: '', password: '', role: 'teacher' };
 
 export default function Team() {
   const { user: me } = useAuth();
+  const { t, tr } = useLanguage();
+  const tm = tr.team;
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -57,7 +60,7 @@ export default function Team() {
       setShowForm(false);
       await refresh();
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : 'Could not create the account');
+      setFormError(err instanceof ApiError ? err.message : tm.errorGeneric);
     } finally {
       setBusy(false);
     }
@@ -82,7 +85,7 @@ export default function Team() {
   }
 
   async function onDelete(u) {
-    if (!confirm(`Remove ${u.name}'s account? This can't be undone.`)) return;
+    if (!confirm(tm.confirmDelete(u.name))) return;
     try {
       await api(`/users/${u.id}`, { method: 'DELETE' });
       await refresh();
@@ -94,9 +97,9 @@ export default function Team() {
   return (
     <div className="content">
       <div className="section__head">
-        <span className="section__title">Team &amp; Roles</span>
+        <span className="section__title">{tm.title}</span>
         <button className="btn btn--primary btn--sm" onClick={() => setShowForm((s) => !s)}>
-          <IconPlus /> Create Account
+          <IconPlus /> {tm.createAccount}
         </button>
       </div>
 
@@ -104,7 +107,7 @@ export default function Team() {
         <form className="panel-form" onSubmit={onCreate}>
           <div className="panel-form__grid">
             <label className="field">
-              <span>Full name</span>
+              <span>{tm.fullName}</span>
               <input
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -113,7 +116,7 @@ export default function Team() {
               />
             </label>
             <label className="field">
-              <span>Email</span>
+              <span>{tm.email}</span>
               <input
                 type="email"
                 value={form.email}
@@ -123,23 +126,21 @@ export default function Team() {
               />
             </label>
             <label className="field">
-              <span>Temporary password</span>
+              <span>{tm.tempPassword}</span>
               <input
                 type="password"
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
-                placeholder="At least 8 characters"
+                placeholder="••••••••"
                 minLength={8}
                 required
               />
             </label>
             <label className="field">
-              <span>Role</span>
+              <span>{tm.role}</span>
               <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-                {Object.entries(ROLE_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
+                {ROLE_VALUES.map((value) => (
+                  <option key={value} value={value}>{t(`roles.${value}`)}</option>
                 ))}
               </select>
             </label>
@@ -147,10 +148,10 @@ export default function Team() {
           {formError && <div className="login__error">{formError}</div>}
           <div className="panel-form__actions">
             <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowForm(false)}>
-              Cancel
+              {t('common.cancel')}
             </button>
             <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>
-              {busy ? 'Creating…' : 'Create Account'}
+              {busy ? tm.creating : tm.createAccount}
             </button>
           </div>
         </form>
@@ -162,11 +163,11 @@ export default function Team() {
         <table>
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Email</th>
-              <th>Role</th>
-              <th>Status</th>
-              <th>Created</th>
+              <th>{tm.colName}</th>
+              <th>{tm.colEmail}</th>
+              <th>{tm.colRole}</th>
+              <th>{tm.colStatus}</th>
+              <th>{tm.colCreated}</th>
               <th></th>
             </tr>
           </thead>
@@ -174,7 +175,7 @@ export default function Team() {
             {loading ? (
               <tr>
                 <td colSpan={6} style={{ color: 'var(--muted)' }}>
-                  Loading accounts…
+                  {tm.loading}
                 </td>
               </tr>
             ) : (
@@ -184,17 +185,15 @@ export default function Team() {
                     <div className="who">
                       <Avatar tint={ROLE_TINT[u.role] ?? 4} initials={initialsFor(u.name)} />
                       <div className="who__name">
-                        {u.name} {u.id === me.id && <span className="section__note">(you)</span>}
+                        {u.name} {u.id === me.id && <span className="section__note">{t('common.you')}</span>}
                       </div>
                     </div>
                   </td>
                   <td>{u.email}</td>
                   <td>
                     <select value={u.role} onChange={(e) => onRoleChange(u, e.target.value)} disabled={u.id === me.id}>
-                      {Object.entries(ROLE_LABELS).map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
+                      {ROLE_VALUES.map((value) => (
+                        <option key={value} value={value}>{t(`roles.${value}`)}</option>
                       ))}
                     </select>
                   </td>
@@ -203,17 +202,17 @@ export default function Team() {
                       className="tag-btn"
                       onClick={() => onToggleActive(u)}
                       disabled={u.id === me.id}
-                      title={u.active ? 'Click to deactivate' : 'Click to reactivate'}
+                      title={u.active ? tm.clickToDeactivate : tm.clickToReactivate}
                     >
                       <Tag scheme={u.active ? 'good' : 'neutral'} dot>
-                        {u.active ? 'Active' : 'Inactive'}
+                        {u.active ? t('common.active') : t('common.inactive')}
                       </Tag>
                     </button>
                   </td>
                   <td className="date">{new Date(u.createdAt).toLocaleDateString()}</td>
                   <td>
                     <div className="row-actions">
-                      <button className="iconbtn" title="Remove account" onClick={() => onDelete(u)} disabled={u.id === me.id}>
+                      <button className="iconbtn" title={tm.removeAccount} onClick={() => onDelete(u)} disabled={u.id === me.id}>
                         <IconTrash />
                       </button>
                     </div>

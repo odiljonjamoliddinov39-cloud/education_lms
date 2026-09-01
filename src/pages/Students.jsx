@@ -1,17 +1,10 @@
 import { useMemo, useState } from 'react';
 import { api, ApiError } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
+import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
 import { IconPlus, IconEdit, IconTrash } from '../components/icons.jsx';
-
-const FILTERS = [
-  { key: 'all', label: 'All' },
-  { key: 'paid', label: 'Paid' },
-  { key: 'pending', label: 'Pending' },
-  { key: 'overdue', label: 'Overdue' },
-];
-const statusTag = { paid: ['good', 'Paid'], pending: ['warn', 'Pending'], overdue: ['bad', 'Overdue'] };
 
 function initialsFor(name) {
   return name.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
@@ -28,6 +21,17 @@ const emptyForm = {
 };
 
 export default function Students() {
+  const { t, tr } = useLanguage();
+  const st = tr.students;
+  const fl = tr.fields;
+  const statusTag = { paid: ['good', st.statusPaid], pending: ['warn', st.statusPending], overdue: ['bad', st.statusOverdue] };
+  const FILTERS = [
+    { key: 'all', label: st.filterAll },
+    { key: 'paid', label: st.filterPaid },
+    { key: 'pending', label: st.filterPending },
+    { key: 'overdue', label: st.filterOverdue },
+  ];
+
   const { items: students, loading, error, refresh } = useApiList('/students');
   const { items: groups } = useApiList('/groups');
   const [filter, setFilter] = useState('all');
@@ -72,14 +76,14 @@ export default function Students() {
       setShowForm(false);
       await refresh();
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : 'Could not save the student');
+      setFormError(err instanceof ApiError ? err.message : st.errorGeneric);
     } finally {
       setBusy(false);
     }
   }
 
   async function onDelete(s) {
-    if (!confirm(`Remove ${s.name}? This can't be undone.`)) return;
+    if (!confirm(st.confirmRemove(s.name))) return;
     try {
       await api(`/students/${s.id}`, { method: 'DELETE' });
       await refresh();
@@ -99,7 +103,7 @@ export default function Students() {
           ))}
         </div>
         <button className="btn btn--primary btn--sm" onClick={startCreate} disabled={groups.length === 0}>
-          <IconPlus /> Add Student
+          <IconPlus /> {st.addStudent}
         </button>
       </div>
 
@@ -107,58 +111,58 @@ export default function Students() {
         <form className="panel-form" onSubmit={onSubmit}>
           <div className="panel-form__grid">
             <label className="field">
-              <span>Full name</span>
+              <span>{fl.fullName}</span>
               <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
             </label>
             <label className="field">
-              <span>Group</span>
+              <span>{fl.group}</span>
               <select value={form.groupId} onChange={(e) => setForm({ ...form, groupId: e.target.value })} required>
-                <option value="" disabled>Select a group</option>
+                <option value="" disabled>{fl.selectGroup}</option>
                 {groups.map((g) => <option key={g.id} value={g.id}>{g.name} — {g.level}</option>)}
               </select>
             </label>
             <label className="field">
-              <span>Payment status</span>
+              <span>{fl.paymentStatus}</span>
               <select value={form.paymentStatus} onChange={(e) => setForm({ ...form, paymentStatus: e.target.value })}>
-                <option value="paid">Paid</option>
-                <option value="pending">Pending</option>
-                <option value="overdue">Overdue</option>
+                <option value="paid">{st.statusPaid}</option>
+                <option value="pending">{st.statusPending}</option>
+                <option value="overdue">{st.statusOverdue}</option>
               </select>
             </label>
             <label className="field">
-              <span>Amount due ($)</span>
+              <span>{fl.amountDue}</span>
               <input type="number" min="0" value={form.amountDue} onChange={(e) => setForm({ ...form, amountDue: e.target.value })} />
             </label>
             <label className="field">
-              <span>Due date (free text)</span>
-              <input value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} placeholder="Nov 5, or Paid Nov 1" />
+              <span>{fl.dueDate}</span>
+              <input value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} placeholder={fl.dueDatePlaceholder} />
             </label>
             <label className="field">
-              <span>Parent / guardian name</span>
+              <span>{fl.parentName}</span>
               <input value={form.parentName} onChange={(e) => setForm({ ...form, parentName: e.target.value })} />
             </label>
             <label className="field">
-              <span>Relation</span>
-              <input value={form.parentRelation} onChange={(e) => setForm({ ...form, parentRelation: e.target.value })} placeholder="Mother / Father" />
+              <span>{fl.relation}</span>
+              <input value={form.parentRelation} onChange={(e) => setForm({ ...form, parentRelation: e.target.value })} placeholder={fl.relationPlaceholder} />
             </label>
             <label className="field">
-              <span>Parent phone</span>
+              <span>{fl.parentPhone}</span>
               <input value={form.parentPhone} onChange={(e) => setForm({ ...form, parentPhone: e.target.value })} />
             </label>
             <label className="field">
-              <span>Parent email</span>
+              <span>{fl.parentEmail}</span>
               <input type="email" value={form.parentEmail} onChange={(e) => setForm({ ...form, parentEmail: e.target.value })} />
             </label>
             <label className="field">
-              <span>Last contact (free text)</span>
-              <input value={form.lastContact} onChange={(e) => setForm({ ...form, lastContact: e.target.value })} placeholder="Oct 30" />
+              <span>{fl.lastContact}</span>
+              <input value={form.lastContact} onChange={(e) => setForm({ ...form, lastContact: e.target.value })} placeholder={fl.lastContactPlaceholder} />
             </label>
           </div>
           {formError && <div className="login__error">{formError}</div>}
           <div className="panel-form__actions">
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowForm(false)}>Cancel</button>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowForm(false)}>{t('common.cancel')}</button>
             <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>
-              {busy ? 'Saving…' : editingId ? 'Save Changes' : 'Add Student'}
+              {busy ? t('common.saving') : editingId ? t('common.saveChanges') : st.addStudent}
             </button>
           </div>
         </form>
@@ -170,14 +174,14 @@ export default function Students() {
         <table>
           <thead>
             <tr>
-              <th>Student</th><th>Group / Level</th><th>Payment</th><th>Amount Due</th><th>Due Date</th><th>Parent</th><th></th>
+              <th>{st.colStudent}</th><th>{st.colGroupLevel}</th><th>{st.colPayment}</th><th>{st.colAmountDue}</th><th>{st.colDueDate}</th><th>{st.colParent}</th><th></th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={7} style={{ color: 'var(--muted)' }}>Loading students…</td></tr>
+              <tr><td colSpan={7} style={{ color: 'var(--muted)' }}>{st.loading}</td></tr>
             ) : rows.length === 0 ? (
-              <tr><td colSpan={7} style={{ color: 'var(--muted)' }}>No students yet.</td></tr>
+              <tr><td colSpan={7} style={{ color: 'var(--muted)' }}>{st.noStudents}</td></tr>
             ) : (
               rows.map((s) => {
                 const [scheme, label] = statusTag[s.paymentStatus] || statusTag.pending;
@@ -196,8 +200,8 @@ export default function Students() {
                     <td>{s.parentName}</td>
                     <td>
                       <div className="row-actions">
-                        <button className="iconbtn" title="Edit" onClick={() => startEdit(s)}><IconEdit /></button>
-                        <button className="iconbtn" title="Remove" onClick={() => onDelete(s)}><IconTrash /></button>
+                        <button className="iconbtn" title={t('common.edit')} onClick={() => startEdit(s)}><IconEdit /></button>
+                        <button className="iconbtn" title={t('common.remove')} onClick={() => onDelete(s)}><IconTrash /></button>
                       </div>
                     </td>
                   </tr>

@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { useLanguage } from '../i18n/LanguageContext.jsx';
 import { IconOrbit, IconLock } from '../components/icons.jsx';
+import LanguageSwitcher from '../components/LanguageSwitcher.jsx';
 
 export default function Login() {
   const { login } = useAuth();
+  const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -16,7 +19,7 @@ export default function Login() {
     try {
       await login(email, password);
     } catch (err) {
-      setError(err.message || 'Something went wrong. Try again.');
+      setError(err.message || t('login.errorGeneric'));
     } finally {
       setBusy(false);
     }
@@ -24,20 +27,23 @@ export default function Login() {
 
   return (
     <div className="login">
+      <div className="login__lang">
+        <LanguageSwitcher />
+      </div>
       <form className="login__card" onSubmit={onSubmit}>
         <div className="login__brand">
           <IconOrbit className="login__mark" />
           <div>
             <div className="login__word">LAUNCH DECK</div>
-            <div className="login__sub">Space Eng. Academy</div>
+            <div className="login__sub">{t('brand.sub')}</div>
           </div>
         </div>
 
-        <h1 className="login__title">Sign in</h1>
-        <p className="login__note">Use the account your administrator gave you.</p>
+        <h1 className="login__title">{t('login.title')}</h1>
+        <p className="login__note">{t('login.note')}</p>
 
         <label className="field">
-          <span>Email</span>
+          <span>{t('login.email')}</span>
           <input
             type="email"
             value={email}
@@ -48,7 +54,7 @@ export default function Login() {
           />
         </label>
         <label className="field">
-          <span>Password</span>
+          <span>{t('login.password')}</span>
           <input
             type="password"
             value={password}
@@ -61,12 +67,12 @@ export default function Login() {
         {error && <div className="login__error">{error}</div>}
 
         <button className="btn btn--primary" type="submit" disabled={busy}>
-          {busy ? 'Signing in…' : 'Sign in'}
+          {busy ? t('login.signingIn') : t('login.signIn')}
         </button>
 
         <div className="login__hint">
           <IconLock />
-          First time here? Default admin: <code>admin@launchdeck.local</code> / <code>admin123</code>
+          {t('login.hint')} <code>admin@launchdeck.local</code> / <code>admin123</code>
         </div>
       </form>
     </div>

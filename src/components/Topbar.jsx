@@ -1,17 +1,21 @@
 import { IconSearch, IconBell } from './icons.jsx';
+import { useLanguage } from '../i18n/LanguageContext.jsx';
+import LanguageSwitcher from './LanguageSwitcher.jsx';
 
-export default function Topbar({ title, eyebrow }) {
+export default function Topbar({ title }) {
+  const { t } = useLanguage();
   return (
     <header className="topbar">
       <div>
-        <p className="topbar__eyebrow">{eyebrow}</p>
+        <p className="topbar__eyebrow">{t('topbar.dateLabel')}</p>
         <h1 className="topbar__title">{title}</h1>
       </div>
       <div className="topbar__spacer" />
       <label className="search">
         <IconSearch />
-        <input type="text" placeholder="Search students, groups, lessons…" />
+        <input type="text" placeholder={t('topbar.searchPlaceholder')} />
       </label>
+      <LanguageSwitcher />
       <button className="iconbtn" aria-label="Notifications">
         <IconBell />
         <span className="iconbtn__dot" />

@@ -1,15 +1,15 @@
 import { IconOrbit, IconGrid, IconUsers, IconCalendar, IconChat, IconBook, IconClipboard, IconShield, IconLogout } from './icons.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { ROLE_LABELS } from '../roles.js';
+import { useLanguage } from '../i18n/LanguageContext.jsx';
 
 const ALL_NAV_ITEMS = [
-  { key: 'overview', label: 'Overview', Icon: IconGrid },
-  { key: 'students', label: 'Students & Payments', Icon: IconUsers },
-  { key: 'groups', label: 'Groups & Timetables', Icon: IconCalendar },
-  { key: 'parents', label: 'Parents', Icon: IconChat },
-  { key: 'lessons', label: 'Lessons & Materials', Icon: IconBook },
-  { key: 'homework', label: 'Homework', Icon: IconClipboard },
-  { key: 'team', label: 'Team & Roles', Icon: IconShield },
+  { key: 'overview', navKey: 'overview', Icon: IconGrid },
+  { key: 'students', navKey: 'students', Icon: IconUsers },
+  { key: 'groups', navKey: 'groups', Icon: IconCalendar },
+  { key: 'parents', navKey: 'parents', Icon: IconChat },
+  { key: 'lessons', navKey: 'lessons', Icon: IconBook },
+  { key: 'homework', navKey: 'homework', Icon: IconClipboard },
+  { key: 'team', navKey: 'team', Icon: IconShield },
 ];
 
 function initialsFor(name) {
@@ -24,6 +24,7 @@ function initialsFor(name) {
 
 export default function Sidebar({ active, onNavigate, allowedPages }) {
   const { user, logout } = useAuth();
+  const { t } = useLanguage();
   const items = ALL_NAV_ITEMS.filter((item) => allowedPages.includes(item.key));
 
   return (
@@ -32,12 +33,12 @@ export default function Sidebar({ active, onNavigate, allowedPages }) {
         <IconOrbit className="rail__mark" />
         <div>
           <div className="rail__word">LAUNCH DECK</div>
-          <div className="rail__sub">Space Eng. Academy</div>
+          <div className="rail__sub">{t('brand.sub')}</div>
         </div>
       </div>
 
       <ul className="rail__nav">
-        {items.map(({ key, label, Icon }) => (
+        {items.map(({ key, navKey, Icon }) => (
           <li key={key}>
             <button
               className="rail__item"
@@ -45,7 +46,7 @@ export default function Sidebar({ active, onNavigate, allowedPages }) {
               onClick={() => onNavigate(key)}
             >
               <Icon />
-              {label}
+              {t(`nav.${navKey}`)}
             </button>
           </li>
         ))}
@@ -57,9 +58,9 @@ export default function Sidebar({ active, onNavigate, allowedPages }) {
         <div className="rail__avatar">{initialsFor(user.name)}</div>
         <div className="rail__who">
           <div className="rail__name">{user.name}</div>
-          <div className="rail__role">{ROLE_LABELS[user.role]}</div>
+          <div className="rail__role">{t(`roles.${user.role}`)}</div>
         </div>
-        <button className="rail__logout" aria-label="Log out" title="Log out" onClick={logout}>
+        <button className="rail__logout" aria-label={t('common.logOut')} title={t('common.logOut')} onClick={logout}>
           <IconLogout />
         </button>
       </div>
