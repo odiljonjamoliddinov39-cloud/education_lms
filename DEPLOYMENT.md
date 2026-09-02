@@ -5,8 +5,8 @@ the backend's URL, and step 1 needs to be updated once you know steps 2 and
 3's URLs.
 
 1. **Backend (API + Telegram bot)** → Render
-2. **Admin dashboard** → Vercel
-3. **Telegram Mini App** → Railway
+2. **Admin dashboard** → Vercel (its own project)
+3. **Telegram Mini App** → Vercel (a second, separate project)
 4. Back to Render to fill in the two frontend URLs
 
 ## 1. Backend — Render
@@ -67,30 +67,36 @@ deploy changes.
 
 Deploy, then copy the resulting URL (e.g. `https://education-lms.vercel.app`).
 
-## 3. Mini App — Railway
+## 3. Mini App — Vercel (second project)
 
-- New Project → Deploy from GitHub repo, same repo
-- **Root directory: `telegram-app`** — this is the important part, it's a subfolder, not the repo root
-- Railway reads `telegram-app/railway.json` for the build/start commands
+Same repo, a second Vercel project, pointed at the `telegram-app` subfolder
+instead of the repo root:
+
+- New Project → import the same repo again
+- **Root Directory: `telegram-app`** — this is the important part; Vercel's
+  import screen has an "Edit" link next to Root Directory, set it there
+- Framework preset: Vite (auto-detected once it sees the subfolder)
 - Environment variable: `VITE_API_URL=<the same Render URL from step 1>`
-- Settings → Networking → Generate Domain, to get a public HTTPS URL
 
-Copy that URL (e.g. `https://telegram-app-production.up.railway.app`) — this
-is what Telegram will actually load, so it needs to be the Railway domain,
-not a Railway-internal one.
+Deploy, then copy that URL too (e.g. `https://education-lms-tg.vercel.app`)
+— this is what Telegram will actually load.
+
+(`telegram-app/railway.json` and its `serve` start script are left in the
+repo in case you ever want to deploy it to Railway instead — Vercel doesn't
+use them, so they're harmless either way.)
 
 ## 4. Back to Render — wire up the frontend URLs
 
 Update the backend's env vars:
-- `CORS_ORIGINS=<vercel-url>,<railway-url>` (comma-separated, no spaces)
-- `TELEGRAM_WEBAPP_URL=<railway-url>`
+- `CORS_ORIGINS=<dashboard-vercel-url>,<miniapp-vercel-url>` (comma-separated, no spaces)
+- `TELEGRAM_WEBAPP_URL=<miniapp-vercel-url>`
 
 Render redeploys automatically on env var changes. Check the logs for
 `Telegram bot is running via webhook at ...` to confirm it's live.
 
 ## 5. Test it for real
 
-1. Open the Vercel URL, sign in with `admin@launchdeck.local` / `admin123`,
+1. Open the dashboard's Vercel URL, sign in with `admin@launchdeck.local` / `admin123`,
    then immediately go to **Team & Roles** and change that password (or
    create your real admin account and remove the default one).
 2. Go to **Parents**, generate an invite code for a student.
