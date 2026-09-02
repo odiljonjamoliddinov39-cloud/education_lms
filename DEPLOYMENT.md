@@ -11,10 +11,18 @@ the backend's URL, and step 1 needs to be updated once you know steps 2 and
 
 ## 1. Backend — Render
 
-This app stores everything as JSON files on disk (no database), and the bot
-uses long-polling, so the service needs to (a) stay running and (b) keep a
-persistent disk across deploys. **Render's free tier can't attach a disk** —
-use at least the Starter plan.
+This app stores everything as JSON files on disk (no database), so the
+service needs a persistent disk across deploys. **Render's free tier can't
+attach a disk** — use at least the Starter plan.
+
+The bot runs on **webhooks, not long-polling**, specifically because
+long-polling doesn't survive a host that restarts or redeploys the process —
+Telegram rejects a second poller with a 409, which crashes an unhandled
+connection. That's the actual cause behind "the bot crashes on Render" —
+webhooks sidestep it entirely since there's no persistent connection to
+collide over. Render auto-provides `RENDER_EXTERNAL_URL`, which the bot
+picks up automatically, so no extra config is needed for this on Render
+specifically (see `TELEGRAM_WEBHOOK_URL` in `.env.example` for other hosts).
 
 Fastest path: **New → Blueprint**, point it at this repo. It reads
 `render.yaml` at the repo root and fills in the build/start commands, disk,
@@ -61,9 +69,7 @@ Update the backend's env vars:
 - `TELEGRAM_WEBAPP_URL=<railway-url>`
 
 Render redeploys automatically on env var changes. Check the logs for
-`Telegram bot is running (long polling)` — this sandbox's network couldn't
-reach Telegram at all, but Render's servers aren't blocked, so this is the
-first real confirmation the bot is live.
+`Telegram bot is running via webhook at ...` to confirm it's live.
 
 ## 5. Test it for real
 
@@ -84,4 +90,6 @@ first real confirmation the bot is live.
   only do this deliberately.
 - **Local dev is unaffected** by any of this: `npm run dev:all` still works
   exactly as before, since every new env var (`DATA_DIR`, `CORS_ORIGINS`,
-  `VITE_API_URL`) falls back to the original local-dev behavior when unset.
+  `VITE_API_URL`, `TELEGRAM_WEBHOOK_URL`) falls back to the original
+  local-dev behavior when unset — the bot falls back to long-polling locally,
+  which is fine since nothing is redeploying out from under it.

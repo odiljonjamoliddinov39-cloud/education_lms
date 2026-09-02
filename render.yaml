@@ -2,6 +2,10 @@
 # Render Disks (needed so student/lesson/homework data and uploaded files
 # survive a redeploy) require a paid instance type — the free plan cannot
 # attach a disk. See DEPLOYMENT.md for the full walkthrough.
+#
+# The bot runs on webhooks (not long-polling) using Render's own
+# RENDER_EXTERNAL_URL, which Render provides automatically — no
+# TELEGRAM_WEBHOOK_URL env var needed here.
 services:
   - type: web
     name: education-lms-api

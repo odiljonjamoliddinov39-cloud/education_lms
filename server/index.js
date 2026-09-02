@@ -356,7 +356,10 @@ registerFileRoutes(app, { basePath: 'homework', collection: homework, fieldName:
 
 registerTelegramRoutes(app);
 
+// Must run before app.listen so the webhook route (if the bot ends up in
+// webhook mode) exists before Telegram can hit it.
+startBot(app);
+
 app.listen(PORT, () => {
   console.log(`Launch Deck API listening on http://localhost:${PORT}`);
-  startBot();
 });
