@@ -315,6 +315,15 @@ select { cursor: pointer; }
 .panel-form__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .panel-form__actions { display: flex; justify-content: flex-end; gap: 8px; }
 
+/* ---------- Telegram invite-code panel (Parents) ---------- */
+.tg-role { display: flex; flex-direction: column; gap: 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.tg-role__head { display: flex; align-items: center; justify-content: space-between; }
+.tg-role__label { font: 600 13px 'IBM Plex Sans'; }
+.code-hint {
+  font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 600;
+  background: var(--surface); border: 1px dashed var(--line); border-radius: 8px; padding: 8px 10px; width: fit-content;
+}
+
 /* ---------- Repeatable session rows (Groups form) ---------- */
 .session-row { display: grid; grid-template-columns: 90px 1fr 1fr auto; gap: 8px; align-items: center; margin-top: 6px; }
 .session-row .iconbtn { width: 34px; height: 34px; }

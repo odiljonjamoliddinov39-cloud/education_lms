@@ -203,6 +203,13 @@ export function IconDownload(props) {
     </svg>
   );
 }
+export function IconSend(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M17.5 2.5 2 8.8l5.8 2.2M17.5 2.5 11.4 18l-3.6-7M17.5 2.5 7.8 11" />
+    </svg>
+  );
+}
 export function IconLock(props) {
   return (
     <svg viewBox="0 0 20 20" {...base} {...props}>
