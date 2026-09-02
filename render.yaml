@@ -1,0 +1,27 @@
+# Render Blueprint for the backend (API + Telegram bot).
+# Render Disks (needed so student/lesson/homework data and uploaded files
+# survive a redeploy) require a paid instance type — the free plan cannot
+# attach a disk. See DEPLOYMENT.md for the full walkthrough.
+services:
+  - type: web
+    name: education-lms-api
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: npm run server
+    healthCheckPath: /api/health
+    disk:
+      name: education-lms-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DATA_DIR
+        value: /var/data
+      - key: JWT_SECRET
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_WEBAPP_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false

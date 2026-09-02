@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import multer from 'multer';
 import { requireAuth, requireRole } from './auth.js';
+import { DATA_DIR } from './collection.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-export const UPLOAD_DIR = path.join(__dirname, 'data', 'uploads');
+export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 

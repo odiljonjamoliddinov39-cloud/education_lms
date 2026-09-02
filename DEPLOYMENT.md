@@ -1,0 +1,87 @@
+# Deployment
+
+Three services, three providers. Deploy in this order — steps 2 and 3 need
+the backend's URL, and step 1 needs to be updated once you know steps 2 and
+3's URLs.
+
+1. **Backend (API + Telegram bot)** → Render
+2. **Admin dashboard** → Vercel
+3. **Telegram Mini App** → Railway
+4. Back to Render to fill in the two frontend URLs
+
+## 1. Backend — Render
+
+This app stores everything as JSON files on disk (no database), and the bot
+uses long-polling, so the service needs to (a) stay running and (b) keep a
+persistent disk across deploys. **Render's free tier can't attach a disk** —
+use at least the Starter plan.
+
+Fastest path: **New → Blueprint**, point it at this repo. It reads
+`render.yaml` at the repo root and fills in the build/start commands, disk,
+and health check automatically. Otherwise, configure manually:
+
+- New → Web Service, connect this repo, root directory = repo root
+- Runtime: Node · Build: `npm install` · Start: `npm run server`
+- Health check path: `/api/health`
+- Add a Disk: mount path `/var/data`, 1GB is plenty to start
+- Environment variables:
+  - `DATA_DIR=/var/data`
+  - `JWT_SECRET=` — generate a long random string
+  - `TELEGRAM_BOT_TOKEN=` — from @BotFather
+  - `TELEGRAM_WEBAPP_URL=` — leave blank, fill in after step 3
+  - `CORS_ORIGINS=` — leave blank, fill in after steps 2–3
+
+Deploy, then copy the resulting URL (e.g. `https://education-lms-api.onrender.com`).
+
+## 2. Dashboard — Vercel
+
+- New Project → import this repo
+- Root directory: repo root (leave as-is — the dashboard's `package.json` lives there)
+- Framework preset: Vite (auto-detected, default build/output settings are fine)
+- Environment variable: `VITE_API_URL=<the Render URL from step 1>` (no trailing slash)
+
+Deploy, then copy the resulting URL (e.g. `https://education-lms.vercel.app`).
+
+## 3. Mini App — Railway
+
+- New Project → Deploy from GitHub repo, same repo
+- **Root directory: `telegram-app`** — this is the important part, it's a subfolder, not the repo root
+- Railway reads `telegram-app/railway.json` for the build/start commands
+- Environment variable: `VITE_API_URL=<the same Render URL from step 1>`
+- Settings → Networking → Generate Domain, to get a public HTTPS URL
+
+Copy that URL (e.g. `https://telegram-app-production.up.railway.app`) — this
+is what Telegram will actually load, so it needs to be the Railway domain,
+not a Railway-internal one.
+
+## 4. Back to Render — wire up the frontend URLs
+
+Update the backend's env vars:
+- `CORS_ORIGINS=<vercel-url>,<railway-url>` (comma-separated, no spaces)
+- `TELEGRAM_WEBAPP_URL=<railway-url>`
+
+Render redeploys automatically on env var changes. Check the logs for
+`Telegram bot is running (long polling)` — this sandbox's network couldn't
+reach Telegram at all, but Render's servers aren't blocked, so this is the
+first real confirmation the bot is live.
+
+## 5. Test it for real
+
+1. Open the Vercel URL, sign in with `admin@launchdeck.local` / `admin123`,
+   then immediately go to **Team & Roles** and change that password (or
+   create your real admin account and remove the default one).
+2. Go to **Parents**, generate an invite code for a student.
+3. On your phone, open your bot in Telegram, send `/start CODE`.
+4. The bot replies with an **Open Launch Deck** button — tap it and confirm
+   the Mini App loads real data from the deployed backend.
+
+## Notes
+
+- **Redeploys**: pushing to the dashboard or Mini App never touches the
+  backend's disk. Redeploying the backend is safe — the disk (and its data)
+  survives.
+- **Rotating `JWT_SECRET`** invalidates every existing login session —
+  only do this deliberately.
+- **Local dev is unaffected** by any of this: `npm run dev:all` still works
+  exactly as before, since every new env var (`DATA_DIR`, `CORS_ORIGINS`,
+  `VITE_API_URL`) falls back to the original local-dev behavior when unset.

@@ -24,8 +24,15 @@ function removeFilesFor(record, fieldName) {
 
 const PORT = process.env.PORT || 4000;
 const app = express();
-app.use(cors());
+
+// Comma-separated list of allowed origins in production (the dashboard on
+// Vercel, the Mini App on Railway). Left unset, everything is allowed —
+// convenient for local dev, but set this once the frontends are deployed.
+const allowedOrigins = (process.env.CORS_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean);
+app.use(cors(allowedOrigins.length ? { origin: allowedOrigins } : {}));
 app.use(express.json());
+
+app.get('/api/health', (req, res) => res.json({ ok: true }));
 
 function publicUser(u) {
   const { passwordHash, ...rest } = u;

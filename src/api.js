@@ -1,5 +1,11 @@
 const TOKEN_KEY = 'launchdeck.token';
 
+// In local dev the Vite proxy forwards /api to the backend, so a relative
+// path works. Deployed separately (dashboard on Vercel, API on Render),
+// VITE_API_URL points at the backend's own origin instead — set at build
+// time in the hosting provider's project settings.
+const API_BASE = import.meta.env.VITE_API_URL || '';
+
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY);
 }
@@ -20,7 +26,7 @@ export async function api(path, { method = 'GET', body } = {}) {
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`/api${path}`, {
+  const res = await fetch(`${API_BASE}/api${path}`, {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -43,7 +49,7 @@ export async function uploadFile(path, file) {
   const form = new FormData();
   form.append('file', file);
 
-  const res = await fetch(`/api${path}`, { method: 'POST', headers, body: form });
+  const res = await fetch(`${API_BASE}/api${path}`, { method: 'POST', headers, body: form });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
@@ -59,7 +65,7 @@ export async function downloadFile(path, filename) {
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`/api${path}`, { headers });
+  const res = await fetch(`${API_BASE}/api${path}`, { headers });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new ApiError(data.error || `Request failed (${res.status})`, res.status);

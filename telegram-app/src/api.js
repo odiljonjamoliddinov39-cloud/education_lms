@@ -1,5 +1,11 @@
 const TOKEN_KEY = 'launchdeck.tg.token';
 
+// In local dev the Vite proxy forwards /api to the backend, so a relative
+// path works. Deployed separately (Mini App on Railway, API on Render),
+// VITE_API_URL points at the backend's own origin instead — set at build
+// time in the hosting provider's project settings.
+const API_BASE = import.meta.env.VITE_API_URL || '';
+
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY);
 }
@@ -20,7 +26,7 @@ export async function api(path, { method = 'GET', body } = {}) {
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`/api${path}`, {
+  const res = await fetch(`${API_BASE}/api${path}`, {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
