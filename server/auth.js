@@ -7,6 +7,12 @@ export function signToken(user) {
   return jwt.sign({ sub: user.id, role: user.role }, JWT_SECRET, { expiresIn: TOKEN_TTL });
 }
 
+// Parent/student sessions aren't backed by the staff users collection —
+// the token's subject is the Telegram user id itself.
+export function signTelegramToken({ telegramId, role }) {
+  return jwt.sign({ sub: String(telegramId), role, telegramId: String(telegramId) }, JWT_SECRET, { expiresIn: TOKEN_TTL });
+}
+
 export function requireAuth(req, res, next) {
   const header = req.headers.authorization || '';
   const [scheme, token] = header.split(' ');

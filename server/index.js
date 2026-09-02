@@ -8,6 +8,9 @@ import { groups, students, lessons, homework } from './entities.js';
 import { registerFileRoutes, UPLOAD_DIR } from './uploads.js';
 import { unlinkSync } from 'node:fs';
 import path from 'node:path';
+import { createInvite, listInvitesFor } from './invites.js';
+import { registerTelegramRoutes } from './telegram/routes.js';
+import { startBot } from './telegram/bot.js';
 
 function removeFilesFor(record, fieldName) {
   for (const file of record?.[fieldName] || []) {
@@ -231,6 +234,19 @@ app.delete('/api/students/:id', requireAuth, requireRole('administrator', 'sales
   res.status(204).end();
 });
 
+// ---------- Telegram account-linking invites (administrator + sales_manager) ----------
+app.get('/api/students/:id/invites', requireAuth, requireRole('administrator', 'sales_manager'), (req, res) => {
+  if (!students.get(req.params.id)) return res.status(404).json({ error: 'Student not found' });
+  res.json({ items: listInvitesFor(req.params.id) });
+});
+
+app.post('/api/students/:id/invites', requireAuth, requireRole('administrator', 'sales_manager'), (req, res) => {
+  const { role } = req.body || {};
+  const result = createInvite(req.params.id, role);
+  if (!result.ok) return res.status(400).json({ error: result.error });
+  res.status(201).json({ invite: result.invite });
+});
+
 // ---------- Lessons & materials (read/write: administrator + teacher) ----------
 app.get('/api/lessons', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
   res.json({ items: lessons.list() });
@@ -240,7 +256,7 @@ app.post('/api/lessons', requireAuth, requireRole('administrator', 'teacher'), (
   const { date, topic, groupId, status } = req.body || {};
   if (!date || !topic || !groupId) return res.status(400).json({ error: 'Date, topic, and group are required' });
   if (!requireGroup(groupId, res)) return;
-  const row = lessons.create({ date, topic, groupId, materials: [], status: status === 'published' ? 'published' : 'draft' });
+  const row = lessons.create({ date, topic, groupId, materials: [], attendance: {}, status: status === 'published' ? 'published' : 'draft' });
   res.status(201).json({ item: row });
 });
 
@@ -267,6 +283,18 @@ app.delete('/api/lessons/:id', requireAuth, requireRole('administrator', 'teache
 });
 
 registerFileRoutes(app, { basePath: 'lessons', collection: lessons, fieldName: 'materials', roles: ['administrator', 'teacher'] });
+
+app.patch('/api/lessons/:id/attendance/:studentId', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
+  const lesson = lessons.get(req.params.id);
+  if (!lesson) return res.status(404).json({ error: 'Lesson not found' });
+  if (!students.get(req.params.studentId)) return res.status(404).json({ error: 'Student not found' });
+
+  const attendance = { ...(lesson.attendance || {}) };
+  const present = Boolean(req.body?.present);
+  attendance[req.params.studentId] = { present, markedAt: new Date().toISOString() };
+
+  res.json({ item: lessons.update(req.params.id, { attendance }) });
+});
 
 // ---------- Homework & submissions (read/write: administrator + teacher) ----------
 app.get('/api/homework', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
@@ -319,6 +347,9 @@ app.patch('/api/homework/:id/submissions/:studentId', requireAuth, requireRole('
 
 registerFileRoutes(app, { basePath: 'homework', collection: homework, fieldName: 'attachments', roles: ['administrator', 'teacher'] });
 
+registerTelegramRoutes(app);
+
 app.listen(PORT, () => {
   console.log(`Launch Deck API listening on http://localhost:${PORT}`);
+  startBot();
 });
