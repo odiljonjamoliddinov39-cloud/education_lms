@@ -11,9 +11,14 @@ the backend's URL, and step 1 needs to be updated once you know steps 2 and
 
 ## 1. Backend — Render
 
-This app stores everything as JSON files on disk (no database), so the
-service needs a persistent disk across deploys. **Render's free tier can't
-attach a disk** — use at least the Starter plan.
+This app stores everything as JSON files on disk (no database). Running on
+the **free plan** (no persistent disk):
+
+> ⚠️ **Data does not survive.** Every redeploy, and every spin-down after 15
+> minutes of inactivity (free services sleep, then restart on the next
+> request), wipes student/lesson/homework data and uploaded files. Fine for
+> testing the flow end to end; don't put real records in it. See "Making
+> data durable" below when you're ready to fix this for real.
 
 The bot runs on **webhooks, not long-polling**, specifically because
 long-polling doesn't survive a host that restarts or redeploys the process —
@@ -23,23 +28,35 @@ webhooks sidestep it entirely since there's no persistent connection to
 collide over. Render auto-provides `RENDER_EXTERNAL_URL`, which the bot
 picks up automatically, so no extra config is needed for this on Render
 specifically (see `TELEGRAM_WEBHOOK_URL` in `.env.example` for other hosts).
+One side effect of free-tier sleep: the first webhook delivery after an idle
+period can be slow (cold start), but Telegram retries, so it recovers on its
+own — no action needed.
 
 Fastest path: **New → Blueprint**, point it at this repo. It reads
-`render.yaml` at the repo root and fills in the build/start commands, disk,
-and health check automatically. Otherwise, configure manually:
+`render.yaml` at the repo root and fills in the build/start commands and
+health check automatically (free plan, no disk). Otherwise, configure
+manually:
 
 - New → Web Service, connect this repo, root directory = repo root
-- Runtime: Node · Build: `npm install` · Start: `npm run server`
+- Instance Type: **Free**
+- Build: `npm install` · Start: `npm run server`
 - Health check path: `/api/health`
-- Add a Disk: mount path `/var/data`, 1GB is plenty to start
 - Environment variables:
-  - `DATA_DIR=/var/data`
   - `JWT_SECRET=` — generate a long random string
   - `TELEGRAM_BOT_TOKEN=` — from @BotFather
   - `TELEGRAM_WEBAPP_URL=` — leave blank, fill in after step 3
   - `CORS_ORIGINS=` — leave blank, fill in after steps 2–3
+  - Do **not** set `DATA_DIR` — leave it unset so it falls back to local storage inside the app folder (there's no disk to point it at)
 
 Deploy, then copy the resulting URL (e.g. `https://education-lms-api.onrender.com`).
+
+### Making data durable (later, when you're ready)
+
+Upgrade the instance type to Starter ($7/mo — required, free plan can't
+attach a disk), add a **Disk** (Settings → Disks, mount path `/var/data`,
+1GB), and set `DATA_DIR=/var/data`. `render.yaml` has this setup commented
+in its history if you want to restore it wholesale. Nothing else about the
+deploy changes.
 
 ## 2. Dashboard — Vercel
 
@@ -83,9 +100,10 @@ Render redeploys automatically on env var changes. Check the logs for
 
 ## Notes
 
-- **Redeploys**: pushing to the dashboard or Mini App never touches the
-  backend's disk. Redeploying the backend is safe — the disk (and its data)
-  survives.
+- **Redeploys on free tier wipe backend data** (see the warning above) —
+  pushing to the dashboard or Mini App doesn't touch it, but redeploying the
+  backend itself, or it spinning down from inactivity, resets everything
+  including the admin account back to the seeded default.
 - **Rotating `JWT_SECRET`** invalidates every existing login session —
   only do this deliberately.
 - **Local dev is unaffected** by any of this: `npm run dev:all` still works

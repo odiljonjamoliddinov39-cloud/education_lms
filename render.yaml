@@ -1,7 +1,12 @@
 # Render Blueprint for the backend (API + Telegram bot).
-# Render Disks (needed so student/lesson/homework data and uploaded files
-# survive a redeploy) require a paid instance type — the free plan cannot
-# attach a disk. See DEPLOYMENT.md for the full walkthrough.
+#
+# Running on the free plan: no persistent disk, so data is stored inside
+# the app's own (ephemeral) filesystem. That means every redeploy AND every
+# spin-down-from-inactivity restart (free services sleep after 15 min idle)
+# wipes student/lesson/homework data and uploaded files. Fine for testing;
+# don't rely on it for real records. To make data durable, upgrade to a
+# paid instance type and add a Disk mounted at /var/data + DATA_DIR=/var/data
+# — see DEPLOYMENT.md.
 #
 # The bot runs on webhooks (not long-polling) using Render's own
 # RENDER_EXTERNAL_URL, which Render provides automatically — no
@@ -10,17 +15,11 @@ services:
   - type: web
     name: education-lms-api
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm install
     startCommand: npm run server
     healthCheckPath: /api/health
-    disk:
-      name: education-lms-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
-      - key: DATA_DIR
-        value: /var/data
       - key: JWT_SECRET
         sync: false
       - key: TELEGRAM_BOT_TOKEN
