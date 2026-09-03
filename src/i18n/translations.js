@@ -127,6 +127,9 @@ export const translations = {
       loading: 'Loading…',
       confirmDelete: (title) => `Delete "${title}"? This can't be undone.`,
       errorGeneric: 'Could not save the assignment',
+      viewSubmission: 'View submission', noSubmissionFiles: 'No files uploaded yet.',
+      comment: 'Feedback for the student', commentPlaceholder: 'Add a note the student and parent will see…',
+      saveComment: 'Save feedback',
     },
   },
 
@@ -252,6 +255,9 @@ export const translations = {
       loading: 'Загрузка…',
       confirmDelete: (title) => `Удалить «${title}»? Это действие необратимо.`,
       errorGeneric: 'Не удалось сохранить задание',
+      viewSubmission: 'Посмотреть работу', noSubmissionFiles: 'Файлы ещё не загружены.',
+      comment: 'Комментарий для студента', commentPlaceholder: 'Заметка, которую увидят студент и родитель…',
+      saveComment: 'Сохранить комментарий',
     },
   },
 
@@ -377,6 +383,9 @@ export const translations = {
       loading: 'Yuklanmoqda…',
       confirmDelete: (title) => `"${title}" o'chirilsinmi? Buni ortga qaytarib bo'lmaydi.`,
       errorGeneric: "Topshiriqni saqlab bo'lmadi",
+      viewSubmission: "Ishni ko'rish", noSubmissionFiles: "Hali fayl yuklanmagan.",
+      comment: "O'quvchi uchun izoh", commentPlaceholder: "O'quvchi va ota-ona ko'radigan izoh qoldiring…",
+      saveComment: 'Izohni saqlash',
     },
   },
 };

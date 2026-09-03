@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
-import { api, downloadFile } from '../api.js';
+import { useEffect, useRef, useState } from 'react';
+import { api, downloadFile, uploadFile } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
+
+const ACCEPTED_TYPES = '.pdf,image/jpeg,image/png,video/mp4,video/webm,video/quicktime';
 
 function formatSize(bytes) {
   if (!bytes) return '';
@@ -36,6 +38,38 @@ function FileList({ files, basePath, subPath }) {
   );
 }
 
+function UploadButton({ path, onUploaded, t }) {
+  const inputRef = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function handleChange(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await uploadFile(path, file);
+      onUploaded(res.item);
+    } catch (err) {
+      setError(err.message || t('homework.uploadError'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div>
+      <input ref={inputRef} type="file" accept={ACCEPTED_TYPES} style={{ display: 'none' }} onChange={handleChange} />
+      <button type="button" className="upload-btn" onClick={() => inputRef.current?.click()} disabled={busy}>
+        {busy ? t('homework.uploading') : `+ ${t('homework.addFile')}`}
+      </button>
+      {error && <div className="upload-error">{error}</div>}
+    </div>
+  );
+}
+
 function LessonRow({ lesson, lessonsPath, t }) {
   const status =
     lesson.attended === true ? { cls: 'good', label: t('lesson.attended') } :
@@ -56,7 +90,9 @@ function LessonRow({ lesson, lessonsPath, t }) {
   );
 }
 
-function HomeworkRow({ item, homeworkPath, t }) {
+function HomeworkRow({ item, homeworkPath, onSubmissionUpdate, t }) {
+  const basePath = `${homeworkPath}/${item.id}`;
+
   return (
     <div className="row-block">
       <div className="row">
@@ -68,7 +104,21 @@ function HomeworkRow({ item, homeworkPath, t }) {
           {item.submitted ? t('homework.submitted') : t('homework.notSubmitted')}
         </span>
       </div>
-      <FileList files={item.attachments} basePath={`${homeworkPath}/${item.id}`} subPath="attachments" />
+
+      <FileList files={item.attachments} basePath={basePath} subPath="attachments" />
+
+      {item.comment && (
+        <div className="teacher-note">
+          <div className="teacher-note-label">{t('homework.teacherNote')}</div>
+          <div>{item.comment}</div>
+        </div>
+      )}
+
+      <div className="submission-block">
+        <div className="submission-label">{t('homework.yourSubmission')}</div>
+        <FileList files={item.submissionFiles} basePath={basePath} subPath="files" />
+        <UploadButton path={`${basePath}/files`} onUploaded={(patch) => onSubmissionUpdate(item.id, patch)} t={t} />
+      </div>
     </div>
   );
 }
@@ -93,6 +143,10 @@ export default function ProgressPanel({ lessonsPath, homeworkPath }) {
     return () => { cancelled = true; };
   }, [lessonsPath, homeworkPath]);
 
+  function onSubmissionUpdate(homeworkId, patch) {
+    setHomework((prev) => prev.map((h) => (h.id === homeworkId ? { ...h, ...patch } : h)));
+  }
+
   return (
     <div>
       <div className="tabs">
@@ -112,7 +166,7 @@ export default function ProgressPanel({ lessonsPath, homeworkPath }) {
         {!error && tab === 'homework' && (
           homework == null ? <div className="empty-state">{t('common.loading')}</div> :
           homework.length === 0 ? <div className="empty-state">{t('homework.empty')}</div> :
-          homework.map((h) => <HomeworkRow key={h.id} item={h} homeworkPath={homeworkPath} t={t} />)
+          homework.map((h) => <HomeworkRow key={h.id} item={h} homeworkPath={homeworkPath} onSubmissionUpdate={onSubmissionUpdate} t={t} />)
         )}
       </div>
     </div>

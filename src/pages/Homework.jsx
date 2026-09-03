@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react';
-import { api, ApiError } from '../api.js';
+import { api, ApiError, downloadFile } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
 import { computeProgress } from '../lib/progress.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
@@ -7,9 +7,66 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import Tag from '../components/Tag.jsx';
 import Avatar from '../components/Avatar.jsx';
 import FileManager from '../components/FileManager.jsx';
-import { IconPlus, IconEdit, IconTrash } from '../components/icons.jsx';
+import { IconPlus, IconEdit, IconTrash, IconDownload } from '../components/icons.jsx';
 
 const emptyForm = { title: '', groupId: '', assignedDate: '', dueDate: '' };
+
+function SubmissionDetail({ hw, student, submission, onSaved }) {
+  const { t, tr } = useLanguage();
+  const hw_ = tr.homework;
+  const fl = tr.files;
+  const [comment, setComment] = useState(submission.comment || '');
+  const [busy, setBusy] = useState(false);
+  const files = submission.files || [];
+
+  async function onDownload(f) {
+    try {
+      await downloadFile(`/homework/${hw.id}/submissions/${student.id}/files/${f.id}`, f.originalName);
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function saveComment() {
+    setBusy(true);
+    try {
+      const { item } = await api(`/homework/${hw.id}/submissions/${student.id}`, { method: 'PATCH', body: { comment } });
+      onSaved(item);
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="submission-detail">
+      {files.length === 0 ? (
+        <div className="section__note">{hw_.noSubmissionFiles}</div>
+      ) : (
+        <ul className="file-list">
+          {files.map((f) => (
+            <li key={f.id} className="file-list__row">
+              <span className="file-list__name">{f.originalName}</span>
+              <button type="button" className="iconbtn" title={fl.download} onClick={() => onDownload(f)}>
+                <IconDownload />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <label className="field">
+        <span>{hw_.comment}</span>
+        <textarea rows={2} value={comment} onChange={(e) => setComment(e.target.value)} placeholder={hw_.commentPlaceholder} />
+      </label>
+      <div className="panel-form__actions">
+        <button type="button" className="btn btn--primary btn--sm" onClick={saveComment} disabled={busy}>
+          {busy ? t('common.saving') : hw_.saveComment}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function initialsFor(name) {
   return name.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
@@ -44,6 +101,7 @@ export default function Homework() {
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(() => new Set());
+  const [expandedSubmissions, setExpandedSubmissions] = useState(() => new Set());
 
   function rosterFor(groupId) {
     return students.filter((s) => s.groupId === groupId);
@@ -95,6 +153,15 @@ export default function Homework() {
     setExpanded((prev) => {
       const next = new Set(prev);
       next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
+
+  function toggleSubmissionDetail(hwId, studentId) {
+    const key = `${hwId}:${studentId}`;
+    setExpandedSubmissions((prev) => {
+      const next = new Set(prev);
+      next.has(key) ? next.delete(key) : next.add(key);
       return next;
     });
   }
@@ -208,19 +275,42 @@ export default function Homework() {
                           <div className="roster">
                             {rosterFor(hw.groupId).length === 0 && <div className="section__note">{hw_.noStudentsInGroup}</div>}
                             {rosterFor(hw.groupId).map((s) => {
-                              const submitted = Boolean(hw.submissions?.[s.id]?.submitted);
+                              const submission = hw.submissions?.[s.id] || {};
+                              const submitted = Boolean(submission.submitted);
+                              const fileCount = submission.files?.length || 0;
+                              const detailKey = `${hw.id}:${s.id}`;
+                              const detailOpen = expandedSubmissions.has(detailKey);
                               return (
-                                <label key={s.id} className="roster__row">
-                                  <Avatar tint={1} initials={initialsFor(s.name)} />
-                                  <span className="roster__name">{s.name}</span>
-                                  <span style={{ flex: 1 }} />
-                                  <input
-                                    type="checkbox"
-                                    checked={submitted}
-                                    onChange={(e) => toggleSubmission(hw, s.id, e.target.checked)}
-                                  />
-                                  <span className="section__note">{submitted ? hw_.submitted : hw_.notSubmitted}</span>
-                                </label>
+                                <Fragment key={s.id}>
+                                  <label className="roster__row">
+                                    <Avatar tint={1} initials={initialsFor(s.name)} />
+                                    <span className="roster__name">{s.name}</span>
+                                    <span style={{ flex: 1 }} />
+                                    {fileCount > 0 && (
+                                      <button
+                                        type="button"
+                                        className="btn btn--ghost btn--sm"
+                                        onClick={() => toggleSubmissionDetail(hw.id, s.id)}
+                                      >
+                                        {hw_.viewSubmission} ({fileCount})
+                                      </button>
+                                    )}
+                                    <input
+                                      type="checkbox"
+                                      checked={submitted}
+                                      onChange={(e) => toggleSubmission(hw, s.id, e.target.checked)}
+                                    />
+                                    <span className="section__note">{submitted ? hw_.submitted : hw_.notSubmitted}</span>
+                                  </label>
+                                  {detailOpen && (
+                                    <SubmissionDetail
+                                      hw={hw}
+                                      student={s}
+                                      submission={submission}
+                                      onSaved={refresh}
+                                    />
+                                  )}
+                                </Fragment>
                               );
                             })}
                           </div>

@@ -45,6 +45,22 @@ export async function authenticate(initData) {
   return api('/telegram/auth', { method: 'POST', body: { initData } });
 }
 
+export async function uploadFile(path, file) {
+  const headers = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const form = new FormData();
+  form.append('file', file);
+
+  const res = await fetch(`${API_BASE}/api${path}`, { method: 'POST', headers, body: form });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
+  }
+  return data;
+}
+
 // Plain <a href> can't carry the Authorization header, so downloads are
 // fetched as a blob and handed to the browser as a synthetic click.
 export async function downloadFile(path, filename) {

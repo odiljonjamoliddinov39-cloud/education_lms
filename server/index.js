@@ -346,10 +346,29 @@ app.patch('/api/homework/:id/submissions/:studentId', requireAuth, requireRole('
   if (!students.get(req.params.studentId)) return res.status(404).json({ error: 'Student not found' });
 
   const submissions = { ...(hw.submissions || {}) };
-  const submitted = Boolean(req.body?.submitted);
-  submissions[req.params.studentId] = submitted ? { submitted: true, submittedAt: new Date().toISOString() } : { submitted: false, submittedAt: null };
+  const current = submissions[req.params.studentId] || { submitted: false, submittedAt: null, files: [], comment: '', commentedAt: null };
+  const next = { ...current };
 
+  if (req.body?.submitted !== undefined) {
+    const submitted = Boolean(req.body.submitted);
+    next.submitted = submitted;
+    next.submittedAt = submitted ? (current.submittedAt || new Date().toISOString()) : null;
+  }
+  if (req.body?.comment !== undefined) {
+    next.comment = String(req.body.comment);
+    next.commentedAt = new Date().toISOString();
+  }
+
+  submissions[req.params.studentId] = next;
   res.json({ item: homework.update(req.params.id, { submissions }) });
+});
+
+// Download a file the student/parent uploaded for their submission (teacher review).
+app.get('/api/homework/:id/submissions/:studentId/files/:fileId', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
+  const hw = homework.get(req.params.id);
+  const file = hw?.submissions?.[req.params.studentId]?.files?.find((f) => f.id === req.params.fileId);
+  if (!file) return res.status(404).json({ error: 'File not found' });
+  res.download(path.join(UPLOAD_DIR, file.storedName), file.originalName);
 });
 
 registerFileRoutes(app, { basePath: 'homework', collection: homework, fieldName: 'attachments', roles: ['administrator', 'teacher'] });

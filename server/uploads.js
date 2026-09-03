@@ -30,7 +30,7 @@ const storage = multer.diskStorage({
   filename: (req, file, cb) => cb(null, `${randomUUID()}${path.extname(file.originalname)}`),
 });
 
-const upload = multer({
+export const upload = multer({
   storage,
   limits: { fileSize: MAX_FILE_SIZE },
   fileFilter: (req, file, cb) => {
@@ -41,12 +41,32 @@ const upload = multer({
   },
 });
 
-function handleUploadError(err, req, res, next) {
+export function handleUploadError(err, req, res, next) {
   if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
     return res.status(400).json({ error: 'File is too large — the limit is 50MB' });
   }
   if (err) return res.status(400).json({ error: err.message || 'Could not upload that file' });
   next();
+}
+
+export function buildFileMeta(file) {
+  return {
+    id: randomUUID(),
+    originalName: file.originalname,
+    storedName: file.filename,
+    mimeType: file.mimetype,
+    kind: classifyFile(file.mimetype),
+    size: file.size,
+    uploadedAt: new Date().toISOString(),
+  };
+}
+
+export function deleteStoredFile(storedName) {
+  try {
+    unlinkSync(path.join(UPLOAD_DIR, storedName));
+  } catch {
+    // Already gone — nothing to clean up.
+  }
 }
 
 /**
@@ -64,16 +84,7 @@ export function registerFileRoutes(app, { basePath, collection, fieldName, roles
     if (!record) return res.status(404).json({ error: 'Not found' });
     if (!req.file) return res.status(400).json({ error: 'No file was uploaded' });
 
-    const fileMeta = {
-      id: randomUUID(),
-      originalName: req.file.originalname,
-      storedName: req.file.filename,
-      mimeType: req.file.mimetype,
-      kind: classifyFile(req.file.mimetype),
-      size: req.file.size,
-      uploadedAt: new Date().toISOString(),
-    };
-    const files = [...(record[fieldName] || []), fileMeta];
+    const files = [...(record[fieldName] || []), buildFileMeta(req.file)];
     const updated = collection.update(req.params.id, { [fieldName]: files });
     res.status(201).json({ item: updated });
   });
@@ -93,11 +104,7 @@ export function registerFileRoutes(app, { basePath, collection, fieldName, roles
 
     const remaining = record[fieldName].filter((f) => f.id !== req.params.fileId);
     const updated = collection.update(req.params.id, { [fieldName]: remaining });
-    try {
-      unlinkSync(path.join(UPLOAD_DIR, file.storedName));
-    } catch {
-      // File already gone from disk — the metadata removal above is what matters.
-    }
+    deleteStoredFile(file.storedName);
     res.json({ item: updated });
   });
 }
