@@ -1,34 +1,74 @@
 import { useEffect, useState } from 'react';
-import { api } from '../api.js';
+import { api, downloadFile } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 
-function LessonRow({ lesson, t }) {
+function formatSize(bytes) {
+  if (!bytes) return '';
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function FileList({ files, basePath, subPath }) {
+  const [busyId, setBusyId] = useState(null);
+
+  async function handleDownload(file) {
+    setBusyId(file.id);
+    try {
+      await downloadFile(`${basePath}/${subPath}/${file.id}`, file.name);
+    } catch {
+      // Best-effort — nothing useful to show inline here beyond leaving the row tappable again.
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  if (!files || files.length === 0) return null;
+
+  return (
+    <div className="file-list">
+      {files.map((f) => (
+        <button key={f.id} className="file-row" onClick={() => handleDownload(f)} disabled={busyId === f.id}>
+          <span className="file-row-name">{f.name}</span>
+          <span className="file-row-meta">{busyId === f.id ? '…' : `⬇ ${formatSize(f.size)}`}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function LessonRow({ lesson, lessonsPath, t }) {
   const status =
     lesson.attended === true ? { cls: 'good', label: t('lesson.attended') } :
     lesson.attended === false ? { cls: 'bad', label: t('lesson.missed') } :
     { cls: 'warn', label: t('lesson.pending') };
 
   return (
-    <div className="row">
-      <div className="row-main">
-        <span className="row-title">{lesson.topic}</span>
-        <span className="row-sub">{lesson.date}{lesson.materialCount > 0 ? ` · ${t('lesson.materials')(lesson.materialCount)}` : ''}</span>
+    <div className="row-block">
+      <div className="row">
+        <div className="row-main">
+          <span className="row-title">{lesson.topic}</span>
+          <span className="row-sub">{lesson.date}</span>
+        </div>
+        <span className={`pill ${status.cls}`}>{status.label}</span>
       </div>
-      <span className={`pill ${status.cls}`}>{status.label}</span>
+      <FileList files={lesson.materials} basePath={`${lessonsPath}/${lesson.id}`} subPath="materials" />
     </div>
   );
 }
 
-function HomeworkRow({ item, t }) {
+function HomeworkRow({ item, homeworkPath, t }) {
   return (
-    <div className="row">
-      <div className="row-main">
-        <span className="row-title">{item.title}</span>
-        <span className="row-sub">{t('homework.due')}: {item.dueDate}</span>
+    <div className="row-block">
+      <div className="row">
+        <div className="row-main">
+          <span className="row-title">{item.title}</span>
+          <span className="row-sub">{t('homework.due')}: {item.dueDate}</span>
+        </div>
+        <span className={`pill ${item.submitted ? 'good' : 'bad'}`}>
+          {item.submitted ? t('homework.submitted') : t('homework.notSubmitted')}
+        </span>
       </div>
-      <span className={`pill ${item.submitted ? 'good' : 'bad'}`}>
-        {item.submitted ? t('homework.submitted') : t('homework.notSubmitted')}
-      </span>
+      <FileList files={item.attachments} basePath={`${homeworkPath}/${item.id}`} subPath="attachments" />
     </div>
   );
 }
@@ -66,13 +106,13 @@ export default function ProgressPanel({ lessonsPath, homeworkPath }) {
         {!error && tab === 'lessons' && (
           lessons == null ? <div className="empty-state">{t('common.loading')}</div> :
           lessons.length === 0 ? <div className="empty-state">{t('lesson.empty')}</div> :
-          lessons.map((l) => <LessonRow key={l.id} lesson={l} t={t} />)
+          lessons.map((l) => <LessonRow key={l.id} lesson={l} lessonsPath={lessonsPath} t={t} />)
         )}
 
         {!error && tab === 'homework' && (
           homework == null ? <div className="empty-state">{t('common.loading')}</div> :
           homework.length === 0 ? <div className="empty-state">{t('homework.empty')}</div> :
-          homework.map((h) => <HomeworkRow key={h.id} item={h} t={t} />)
+          homework.map((h) => <HomeworkRow key={h.id} item={h} homeworkPath={homeworkPath} t={t} />)
         )}
       </div>
     </div>

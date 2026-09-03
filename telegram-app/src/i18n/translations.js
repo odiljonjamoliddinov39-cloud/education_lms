@@ -14,7 +14,6 @@ export const translations = {
       attended: 'Attended',
       missed: 'Missed',
       pending: 'Not marked yet',
-      materials: (n) => `${n} file${n === 1 ? '' : 's'}`,
       empty: 'No lessons yet.',
     },
     homework: {
@@ -56,7 +55,6 @@ export const translations = {
       attended: 'Присутствовал(а)',
       missed: 'Пропустил(а)',
       pending: 'Ещё не отмечено',
-      materials: (n) => `${n} файл(ов)`,
       empty: 'Занятий пока нет.',
     },
     homework: {
@@ -98,7 +96,6 @@ export const translations = {
       attended: 'Qatnashdi',
       missed: 'Qatnashmadi',
       pending: 'Hali belgilanmagan',
-      materials: (n) => `${n} ta fayl`,
       empty: 'Hozircha darslar yoʻq.',
     },
     homework: {

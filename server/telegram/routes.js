@@ -1,7 +1,9 @@
+import path from 'node:path';
 import { requireAuth, requireRole, signTelegramToken } from '../auth.js';
 import { groups, lessons, homework } from '../entities.js';
 import { findStudentByTelegramId, findStudentsByParentTelegramId } from '../invites.js';
 import { validateInitData } from './validateInitData.js';
+import { UPLOAD_DIR } from '../uploads.js';
 
 function publicStudent(s) {
   const group = groups.get(s.groupId);
@@ -17,6 +19,10 @@ function publicStudent(s) {
   };
 }
 
+function publicFile(f) {
+  return { id: f.id, name: f.originalName, kind: f.kind, size: f.size };
+}
+
 function lessonsForStudent(student) {
   return lessons
     .list()
@@ -26,7 +32,7 @@ function lessonsForStudent(student) {
       date: l.date,
       topic: l.topic,
       status: l.status,
-      materialCount: l.materials?.length || 0,
+      materials: (l.materials || []).map(publicFile),
       attended: l.attendance?.[student.id]?.present ?? null, // null = not marked yet
     }));
 }
@@ -40,9 +46,15 @@ function homeworkForStudent(student) {
       title: h.title,
       assignedDate: h.assignedDate,
       dueDate: h.dueDate,
+      attachments: (h.attachments || []).map(publicFile),
       submitted: Boolean(h.submissions?.[student.id]?.submitted),
       submittedAt: h.submissions?.[student.id]?.submittedAt || null,
     }));
+}
+
+function sendFile(res, file) {
+  if (!file) return res.status(404).json({ error: 'File not found' });
+  res.download(path.join(UPLOAD_DIR, file.storedName), file.originalName);
 }
 
 export function registerTelegramRoutes(app) {
@@ -98,6 +110,22 @@ export function registerTelegramRoutes(app) {
     res.json({ items: homeworkForStudent(child) });
   });
 
+  app.get('/api/telegram/parent/children/:studentId/lessons/:lessonId/materials/:fileId', requireAuth, requireRole('parent'), (req, res) => {
+    const child = ownedChild(req, res);
+    if (!child) return;
+    const lesson = lessons.get(req.params.lessonId);
+    if (!lesson || lesson.groupId !== child.groupId) return res.status(404).json({ error: 'Not found' });
+    sendFile(res, lesson.materials?.find((f) => f.id === req.params.fileId));
+  });
+
+  app.get('/api/telegram/parent/children/:studentId/homework/:homeworkId/attachments/:fileId', requireAuth, requireRole('parent'), (req, res) => {
+    const child = ownedChild(req, res);
+    if (!child) return;
+    const hw = homework.get(req.params.homeworkId);
+    if (!hw || hw.groupId !== child.groupId) return res.status(404).json({ error: 'Not found' });
+    sendFile(res, hw.attachments?.find((f) => f.id === req.params.fileId));
+  });
+
   // ---------- Student ----------
   function selfStudent(req, res) {
     const student = findStudentByTelegramId(req.auth.telegramId);
@@ -124,5 +152,21 @@ export function registerTelegramRoutes(app) {
     const student = selfStudent(req, res);
     if (!student) return;
     res.json({ items: homeworkForStudent(student) });
+  });
+
+  app.get('/api/telegram/student/lessons/:lessonId/materials/:fileId', requireAuth, requireRole('student'), (req, res) => {
+    const student = selfStudent(req, res);
+    if (!student) return;
+    const lesson = lessons.get(req.params.lessonId);
+    if (!lesson || lesson.groupId !== student.groupId) return res.status(404).json({ error: 'Not found' });
+    sendFile(res, lesson.materials?.find((f) => f.id === req.params.fileId));
+  });
+
+  app.get('/api/telegram/student/homework/:homeworkId/attachments/:fileId', requireAuth, requireRole('student'), (req, res) => {
+    const student = selfStudent(req, res);
+    if (!student) return;
+    const hw = homework.get(req.params.homeworkId);
+    if (!hw || hw.groupId !== student.groupId) return res.status(404).json({ error: 'Not found' });
+    sendFile(res, hw.attachments?.find((f) => f.id === req.params.fileId));
   });
 }
