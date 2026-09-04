@@ -195,7 +195,7 @@ export default function Students() {
                     </td>
                     <td>{groupName(s.groupId)} <Tag scheme="neutral">{groupLevel(s.groupId)}</Tag></td>
                     <td><Tag scheme={scheme} dot>{label}</Tag></td>
-                    <td className="amt">{s.amountDue ? `$${s.amountDue}` : '—'}</td>
+                    <td className="amt">{s.amountDue ? s.amountDue.toLocaleString() : '—'}</td>
                     <td className="date">{s.dueDate}</td>
                     <td>{s.parentName}</td>
                     <td>

@@ -60,8 +60,8 @@ export default function Overview() {
   const STATS = [
     { Icon: IconUsers, tone: 'accent', value: String(stats.totalStudents), label: ov.totalStudents, meta: ov.totalStudentsMeta(stats.activeGroups) },
     ...(canSeeBilling ? [
-      { Icon: IconWallet, tone: 'accent', value: `$${stats.outstanding.toLocaleString()}`, label: ov.outstandingBalance, meta: ov.outstandingMeta },
-      { Icon: IconAlertTriangle, tone: 'bad', value: `$${stats.overdueSum.toLocaleString()}`, label: ov.overdueLabel(stats.overdueCount), meta: stats.overdueCount ? ov.overdueNeedsFollowup : ov.overdueAllClear },
+      { Icon: IconWallet, tone: 'accent', value: stats.outstanding.toLocaleString(), label: ov.outstandingBalance, meta: ov.outstandingMeta },
+      { Icon: IconAlertTriangle, tone: 'bad', value: stats.overdueSum.toLocaleString(), label: ov.overdueLabel(stats.overdueCount), meta: stats.overdueCount ? ov.overdueNeedsFollowup : ov.overdueAllClear },
     ] : []),
     { Icon: IconGrid, tone: 'accent', value: String(stats.activeGroups), label: ov.activeGroups, meta: ov.activeGroupsMeta(students.length) },
     { Icon: IconCheckCircle, tone: 'good', value: `${stats.homeworkPct}%`, label: ov.homeworkCompletion, meta: ov.homeworkMeta(homework.length) },

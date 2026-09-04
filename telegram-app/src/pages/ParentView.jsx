@@ -16,7 +16,7 @@ function PaymentCard({ child, t }) {
       <div className="payment-grid">
         <div>
           <div className="k">{t('parent.payment.amountDue')}</div>
-          <div className="v">${child.amountDue ?? 0}</div>
+          <div className="v">{(child.amountDue ?? 0).toLocaleString()}</div>
         </div>
         <div>
           <div className="k">{t('parent.payment.dueDate')}</div>
