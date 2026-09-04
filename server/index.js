@@ -237,7 +237,7 @@ app.delete('/api/groups/:id', requireAuth, requirePermission('groups'), (req, re
 // Payment and parent-contact fields are only for roles with the students
 // permission — someone without it (e.g. a teacher) still needs the roster
 // (name/group) to run their own pages, but not billing or contact details.
-const SENSITIVE_STUDENT_FIELDS = ['paymentStatus', 'amountDue', 'dueDate', 'parentName', 'parentRelation', 'parentPhone', 'parentEmail', 'lastContact'];
+const SENSITIVE_STUDENT_FIELDS = ['paymentStatus', 'amountDue', 'dueDate', 'parentName', 'parentRelation', 'parentPhone', 'parentEmail', 'lastContact', 'parentTelegramId', 'studentTelegramId'];
 function redactStudent(s) {
   const copy = { ...s };
   for (const field of SENSITIVE_STUDENT_FIELDS) delete copy[field];
@@ -358,12 +358,28 @@ app.patch('/api/lessons/:id/attendance/:studentId', requireAuth, requirePermissi
   res.json({ item: lessons.update(req.params.id, { attendance }) });
 });
 
+// Overview's completion stat only ever needs submitted/submittedAt per
+// student — a submission's uploaded files and the teacher's comment on it
+// are homework-section content and shouldn't leak to a role without that
+// permission just because they can see the dashboard. Teacher-provided
+// reference attachments are stripped the same way.
+function redactHomework(h) {
+  const submissions = {};
+  for (const [studentId, sub] of Object.entries(h.submissions || {})) {
+    submissions[studentId] = { submitted: Boolean(sub.submitted), submittedAt: sub.submittedAt || null };
+  }
+  return { ...h, submissions, attachments: [] };
+}
+
 // ---------- Homework & submissions ----------
 // Read is open to any signed-in role — the Overview dashboard's homework
-// completion stat needs this regardless of who's looking. Writes are
-// gated by the homework permission.
+// completion stat needs this regardless of who's looking — but submission
+// detail (files/comments) and attachments are redacted unless the
+// requester's role has the homework permission. Writes stay fully gated.
 app.get('/api/homework', requireAuth, (req, res) => {
-  res.json({ items: homework.list() });
+  const canSeeHomework = hasPermission(req.auth.role, 'homework');
+  const items = homework.list();
+  res.json({ items: canSeeHomework ? items : items.map(redactHomework) });
 });
 
 app.post('/api/homework', requireAuth, requirePermission('homework'), (req, res) => {
