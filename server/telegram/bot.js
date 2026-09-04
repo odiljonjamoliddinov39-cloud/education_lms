@@ -8,7 +8,7 @@ let bot = null;
 
 function openAppKeyboard(webAppUrl) {
   if (!webAppUrl) return undefined;
-  return Markup.inlineKeyboard([[Markup.button.webApp('Open Launch Deck', webAppUrl)]]);
+  return Markup.inlineKeyboard([[Markup.button.webApp('Open Toshqondiy Academy', webAppUrl)]]);
 }
 
 function isLinked(telegramId) {

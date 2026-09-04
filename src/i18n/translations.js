@@ -6,7 +6,6 @@ export const LANGUAGES = [
 
 export const translations = {
   en: {
-    brand: { sub: 'Space Eng. Academy' },
     nav: {
       overview: 'Overview',
       students: 'Students & Payments',
@@ -141,7 +140,6 @@ export const translations = {
   },
 
   ru: {
-    brand: { sub: 'Космич. Академия' },
     nav: {
       overview: 'Обзор',
       students: 'Студенты и оплата',
@@ -276,7 +274,6 @@ export const translations = {
   },
 
   uz: {
-    brand: { sub: "Fazo Muhandisligi Akademiyasi" },
     nav: {
       overview: 'Bosh sahifa',
       students: "O'quvchilar va to'lovlar",

@@ -1,4 +1,4 @@
-import { IconOrbit, IconGrid, IconUsers, IconCalendar, IconChat, IconBook, IconClipboard, IconShield, IconLogout, IconX } from './icons.jsx';
+import { IconGrid, IconUsers, IconCalendar, IconChat, IconBook, IconClipboard, IconShield, IconLogout, IconX } from './icons.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 
@@ -32,11 +32,8 @@ export default function Sidebar({ active, onNavigate, allowedPages, open, onClos
       <div className="rail__backdrop" data-open={open} onClick={onClose} />
       <nav className="rail" aria-label="Primary" data-open={open}>
         <div className="rail__brand">
-          <IconOrbit className="rail__mark" />
-          <div>
-            <div className="rail__word">LAUNCH DECK</div>
-            <div className="rail__sub">{t('brand.sub')}</div>
-          </div>
+          <img src="/logo.jpg" alt="" className="rail__mark" />
+          <div className="rail__word">TOSHQONDIY ACADEMY</div>
           <button className="rail__close" aria-label={t('common.close')} onClick={onClose}>
             <IconX />
           </button>

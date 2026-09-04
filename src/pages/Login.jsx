@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
-import { IconOrbit, IconLock } from '../components/icons.jsx';
+import { IconLock } from '../components/icons.jsx';
 import LanguageSwitcher from '../components/LanguageSwitcher.jsx';
 
 export default function Login() {
@@ -32,11 +32,8 @@ export default function Login() {
       </div>
       <form className="login__card" onSubmit={onSubmit}>
         <div className="login__brand">
-          <IconOrbit className="login__mark" />
-          <div>
-            <div className="login__word">LAUNCH DECK</div>
-            <div className="login__sub">{t('brand.sub')}</div>
-          </div>
+          <img src="/logo.jpg" alt="" className="login__mark" />
+          <div className="login__word">TOSHQONDIY ACADEMY</div>
         </div>
 
         <h1 className="login__title">{t('login.title')}</h1>

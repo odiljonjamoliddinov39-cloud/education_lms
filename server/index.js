@@ -454,5 +454,5 @@ registerTelegramRoutes(app);
 startBot(app);
 
 app.listen(PORT, () => {
-  console.log(`Launch Deck API listening on http://localhost:${PORT}`);
+  console.log(`Toshqondiy Academy API listening on http://localhost:${PORT}`);
 });

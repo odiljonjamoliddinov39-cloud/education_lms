@@ -146,7 +146,7 @@ h1, h2, h3 { font-family: 'Archivo', sans-serif; text-wrap: balance; margin: 0; 
 .rail__close:hover { color: var(--rail-ink); background: var(--rail-active); }
 .rail__close svg { width: 18px; height: 18px; display: block; }
 .rail__backdrop { display: none; }
-.rail__mark { width: 30px; height: 30px; flex-shrink: 0; color: var(--rail-accent); }
+.rail__mark { width: 30px; height: 30px; flex-shrink: 0; border-radius: 50%; object-fit: cover; color: var(--rail-accent); }
 .rail__word { font: 800 15px/1.1 'Archivo', sans-serif; letter-spacing: 0.02em; }
 .rail__sub { font: 500 10px/1.4 'IBM Plex Mono', monospace; letter-spacing: 0.09em; color: var(--rail-muted); text-transform: uppercase; margin-top: 2px; }
 .rail__nav { list-style: none; margin: 6px 0 0; padding: 6px 12px; display: flex; flex-direction: column; gap: 2px; }
@@ -355,7 +355,7 @@ select { cursor: pointer; }
   box-shadow: var(--shadow); padding: 32px; display: flex; flex-direction: column; gap: 16px;
 }
 .login__brand { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
-.login__mark { width: 30px; height: 30px; color: var(--accent); }
+.login__mark { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; color: var(--accent); }
 .login__word { font: 800 14px/1.1 'Archivo'; letter-spacing: 0.02em; color: var(--ink); }
 .login__sub { font: 500 10px 'IBM Plex Mono'; letter-spacing: 0.09em; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
 .login__title { font: 700 22px 'Archivo'; }

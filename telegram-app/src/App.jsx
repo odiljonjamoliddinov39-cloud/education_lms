@@ -43,7 +43,7 @@ export default function App() {
   return (
     <div className="app">
       <div className="topbar">
-        <span className="brand">Launch Deck</span>
+        <span className="brand">Toshqondiy Academy</span>
         <LangToggle />
       </div>
 
@@ -53,7 +53,7 @@ export default function App() {
 
       {state.status === 'no-init-data' && (
         <div className="center-screen">
-          <h2>Launch Deck</h2>
+          <h2>Toshqondiy Academy</h2>
           <p className="muted" style={{ margin: 0, maxWidth: 320 }}>{t('common.openInTelegram')}</p>
         </div>
       )}

@@ -1,14 +1,5 @@
 const base = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' };
 
-export function IconOrbit(props) {
-  return (
-    <svg viewBox="0 0 32 32" fill="none" {...props}>
-      <circle cx="16" cy="16" r="4.2" fill="currentColor" />
-      <ellipse cx="16" cy="16" rx="14" ry="5.5" stroke="currentColor" strokeWidth="1.6" transform="rotate(-24 16 16)" />
-      <ellipse cx="16" cy="16" rx="14" ry="5.5" stroke="currentColor" strokeWidth="1.6" opacity=".45" transform="rotate(24 16 16)" />
-    </svg>
-  );
-}
 export function IconGrid(props) {
   return (
     <svg viewBox="0 0 20 20" {...base} {...props}>
