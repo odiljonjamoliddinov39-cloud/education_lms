@@ -9,7 +9,7 @@ import { seedDefaultRoles, listRoles, getRole, createRole, updateRole, deleteRol
 import { registerFileRoutes, UPLOAD_DIR } from './uploads.js';
 import { unlinkSync } from 'node:fs';
 import path from 'node:path';
-import { createInvite, listInvitesFor } from './invites.js';
+import { createOrLinkParentAccount, resetParentPassword, parentAccountForStudent, generatePassword } from './parentAccounts.js';
 import { registerTelegramRoutes } from './telegram/routes.js';
 import { startBot } from './telegram/bot.js';
 
@@ -237,11 +237,21 @@ app.delete('/api/groups/:id', requireAuth, requirePermission('groups'), (req, re
 // Payment and parent-contact fields are only for roles with the students
 // permission — someone without it (e.g. a teacher) still needs the roster
 // (name/group) to run their own pages, but not billing or contact details.
-const SENSITIVE_STUDENT_FIELDS = ['paymentStatus', 'amountDue', 'dueDate', 'parentName', 'parentRelation', 'parentPhone', 'parentEmail', 'lastContact', 'parentTelegramId', 'studentTelegramId'];
+// studentPasswordHash never goes out at all, regardless of permission —
+// stripped in publicStudentRecord below, not in this list.
+const SENSITIVE_STUDENT_FIELDS = ['paymentStatus', 'amountDue', 'dueDate', 'parentName', 'parentRelation', 'parentPhone', 'parentEmail', 'lastContact', 'studentEmail', 'parentLoginEmail'];
 function redactStudent(s) {
   const copy = { ...s };
   for (const field of SENSITIVE_STUDENT_FIELDS) delete copy[field];
   return copy;
+}
+
+// students.update() returns the full stored row, password hash included —
+// every response that hands a student record back to a client goes
+// through here first so that hash never actually leaves the server.
+function publicStudentRecord(s) {
+  const { studentPasswordHash, ...rest } = s;
+  return { ...rest, parentLoginEmail: parentAccountForStudent(s.id)?.email || null };
 }
 
 // ---------- Students & payments ----------
@@ -251,7 +261,7 @@ function redactStudent(s) {
 // Writes stay fully gated by that permission.
 app.get('/api/students', requireAuth, (req, res) => {
   const canSeeBilling = hasPermission(req.auth.role, 'students');
-  const items = students.list();
+  const items = students.list().map(publicStudentRecord);
   res.json({ items: canSeeBilling ? items : items.map(redactStudent) });
 });
 
@@ -274,7 +284,7 @@ app.post('/api/students', requireAuth, requirePermission('students'), (req, res)
     parentEmail: parentEmail || '',
     lastContact: lastContact || '',
   });
-  res.status(201).json({ item: row });
+  res.status(201).json({ item: publicStudentRecord(row) });
 });
 
 app.patch('/api/students/:id', requireAuth, requirePermission('students'), (req, res) => {
@@ -287,7 +297,7 @@ app.patch('/api/students/:id', requireAuth, requirePermission('students'), (req,
     return res.status(400).json({ error: `paymentStatus must be one of: ${PAYMENT_STATUSES.join(', ')}` });
   }
   if (patch.amountDue !== undefined) patch.amountDue = Number(patch.amountDue) || 0;
-  res.json({ item: students.update(req.params.id, patch) });
+  res.json({ item: publicStudentRecord(students.update(req.params.id, patch)) });
 });
 
 app.delete('/api/students/:id', requireAuth, requirePermission('students'), (req, res) => {
@@ -296,17 +306,40 @@ app.delete('/api/students/:id', requireAuth, requirePermission('students'), (req
   res.status(204).end();
 });
 
-// ---------- Telegram account-linking invites (students permission) ----------
-app.get('/api/students/:id/invites', requireAuth, requirePermission('students'), (req, res) => {
-  if (!students.get(req.params.id)) return res.status(404).json({ error: 'Student not found' });
-  res.json({ items: listInvitesFor(req.params.id) });
+// ---------- Parent & student portal logins (students permission) ----------
+// Replaces the old Telegram invite-code linking flow: staff generate a
+// password directly instead of a code the parent/student redeems inside
+// the bot. A parent with more than one child enrolled shares one login —
+// see createOrLinkParentAccount for why a second child never regenerates
+// the first child's password.
+app.post('/api/students/:id/parent-login', requireAuth, requirePermission('students'), (req, res) => {
+  const { email } = req.body || {};
+  const result = createOrLinkParentAccount(req.params.id, email);
+  if (!result.ok) return res.status(400).json({ error: result.error });
+  res.status(201).json({ email: result.account.email, password: result.password, alreadyLinked: Boolean(result.alreadyLinked) });
 });
 
-app.post('/api/students/:id/invites', requireAuth, requirePermission('students'), (req, res) => {
-  const { role } = req.body || {};
-  const result = createInvite(req.params.id, role);
-  if (!result.ok) return res.status(400).json({ error: result.error });
-  res.status(201).json({ invite: result.invite });
+app.post('/api/students/:id/parent-login/reset', requireAuth, requirePermission('students'), (req, res) => {
+  const student = students.get(req.params.id);
+  if (!student) return res.status(404).json({ error: 'Student not found' });
+  const account = parentAccountForStudent(student.id);
+  if (!account) return res.status(404).json({ error: 'No parent login exists for this student yet' });
+  const { password } = resetParentPassword(account.id);
+  res.json({ email: account.email, password });
+});
+
+app.post('/api/students/:id/student-login', requireAuth, requirePermission('students'), (req, res) => {
+  const { email } = req.body || {};
+  const student = students.get(req.params.id);
+  if (!student) return res.status(404).json({ error: 'Student not found' });
+  if (!email || !email.includes('@')) return res.status(400).json({ error: 'A valid email is required' });
+  const taken = students.list().some((s) => s.id !== student.id && s.studentEmail?.toLowerCase() === email.toLowerCase());
+  if (taken) return res.status(400).json({ error: 'That email is already used for another student login' });
+
+  const password = generatePassword();
+  const studentPasswordHash = bcrypt.hashSync(password, 10);
+  students.update(student.id, { studentEmail: email, studentPasswordHash });
+  res.status(201).json({ email, password });
 });
 
 // ---------- Lessons & materials (read/write: lessons permission) ----------

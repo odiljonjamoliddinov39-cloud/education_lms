@@ -41,8 +41,12 @@ export async function api(path, { method = 'GET', body } = {}) {
   return data;
 }
 
-export async function authenticate(initData) {
-  return api('/telegram/auth', { method: 'POST', body: { initData } });
+export async function login(email, password) {
+  return api('/telegram/login', { method: 'POST', body: { email, password } });
+}
+
+export async function whoami() {
+  return api('/telegram/me');
 }
 
 export async function uploadFile(path, file) {

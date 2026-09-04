@@ -9,9 +9,11 @@ export function signToken(user) {
 }
 
 // Parent/student sessions aren't backed by the staff users collection —
-// the token's subject is the Telegram user id itself.
-export function signTelegramToken({ telegramId, role }) {
-  return jwt.sign({ sub: String(telegramId), role, telegramId: String(telegramId) }, JWT_SECRET, { expiresIn: TOKEN_TTL });
+// the token's subject is the parent account id or student record id
+// directly, since login is email+password rather than a Telegram
+// identity lookup.
+export function signPortalToken({ id, role }) {
+  return jwt.sign({ sub: id, role }, JWT_SECRET, { expiresIn: TOKEN_TTL });
 }
 
 export function requireAuth(req, res, next) {

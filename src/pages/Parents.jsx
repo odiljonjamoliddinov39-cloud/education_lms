@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { api, ApiError } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
@@ -6,80 +6,131 @@ import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
 import { IconMessage, IconPhone, IconEdit, IconSend } from '../components/icons.jsx';
 
-function TelegramLinkPanel({ student, tr, onClose, onRefresh }) {
-  const tg = tr.parents.telegram;
-  const [invites, setInvites] = useState(null);
-  const [busyRole, setBusyRole] = useState(null);
+function ParentLoginRow({ student, lg, onDone }) {
+  const linkedEmail = student.parentLoginEmail;
+  const [email, setEmail] = useState(linkedEmail || student.parentEmail || '');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
   const [error, setError] = useState('');
 
-  async function loadInvites() {
-    try {
-      const res = await api(`/students/${student.id}/invites`);
-      setInvites(res.items);
-    } catch {
-      setInvites([]);
-    }
-  }
-
-  useEffect(() => { loadInvites(); }, [student.id]);
-
-  async function generate(role) {
+  async function create() {
     setError('');
-    setBusyRole(role);
+    setBusy(true);
+    setResult(null);
     try {
-      const res = await api(`/students/${student.id}/invites`, { method: 'POST', body: { role } });
-      setInvites((prev) => [...(prev || []), res.invite]);
+      const res = await api(`/students/${student.id}/parent-login`, { method: 'POST', body: { email } });
+      setResult(res);
+      await onDone();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : tg.errorGeneric);
+      setError(err instanceof ApiError ? err.message : lg.errorGeneric);
     } finally {
-      setBusyRole(null);
+      setBusy(false);
     }
   }
 
-  function pendingCodeFor(role) {
-    if (!invites) return null;
-    const candidates = invites.filter((i) => i.role === role && !i.used);
-    return candidates[candidates.length - 1] || null;
-  }
-
-  function RoleRow({ role, label, linked }) {
-    const pending = pendingCodeFor(role);
-    return (
-      <div className="tg-role">
-        <div className="tg-role__head">
-          <span className="tg-role__label">{label}</span>
-          <Tag scheme={linked ? 'good' : 'neutral'}>{linked ? tg.linked : tg.notLinked}</Tag>
-        </div>
-        {!linked && (
-          pending ? (
-            <>
-              <div className="section__note">{tg.codeHint}</div>
-              <div className="code-hint mono">/start {pending.code}</div>
-            </>
-          ) : (
-            <button type="button" className="btn btn--ghost btn--sm" disabled={busyRole === role} onClick={() => generate(role)}>
-              {busyRole === role ? tg.generating : tg.generateCode}
-            </button>
-          )
-        )}
-      </div>
-    );
+  async function reset() {
+    setError('');
+    setBusy(true);
+    setResult(null);
+    try {
+      const res = await api(`/students/${student.id}/parent-login/reset`, { method: 'POST' });
+      setResult(res);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : lg.errorGeneric);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
+    <div className="tg-role">
+      <div className="tg-role__head">
+        <span className="tg-role__label">{lg.parentRole}</span>
+        <Tag scheme={linkedEmail ? 'good' : 'neutral'}>{linkedEmail ? lg.linked : lg.notLinked}</Tag>
+      </div>
+      {linkedEmail ? (
+        <div className="section__note mono">{linkedEmail}</div>
+      ) : (
+        <label className="field">
+          <span>{lg.emailLabel}</span>
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={lg.emailPlaceholder} required />
+        </label>
+      )}
+      {result?.alreadyLinked && <div className="section__note">{lg.alreadyLinkedNote}</div>}
+      {result?.password && (
+        <>
+          <div className="code-hint mono">{result.email} — {result.password}</div>
+          <div className="section__note">{lg.passwordHint}</div>
+        </>
+      )}
+      {error && <div className="login__error">{error}</div>}
+      <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={linkedEmail ? reset : create}>
+        {busy ? (linkedEmail ? lg.resetting : lg.creating) : (linkedEmail ? lg.resetPassword : lg.createLogin)}
+      </button>
+    </div>
+  );
+}
+
+function StudentLoginRow({ student, lg, onDone }) {
+  const linkedEmail = student.studentEmail;
+  const [email, setEmail] = useState(linkedEmail || '');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState('');
+
+  async function submit() {
+    setError('');
+    setBusy(true);
+    setResult(null);
+    try {
+      const res = await api(`/students/${student.id}/student-login`, { method: 'POST', body: { email } });
+      setResult(res);
+      await onDone();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : lg.errorGeneric);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="tg-role">
+      <div className="tg-role__head">
+        <span className="tg-role__label">{lg.studentRole}</span>
+        <Tag scheme={linkedEmail ? 'good' : 'neutral'}>{linkedEmail ? lg.linked : lg.notLinked}</Tag>
+      </div>
+      <label className="field">
+        <span>{lg.emailLabel}</span>
+        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={lg.emailPlaceholder} required />
+      </label>
+      {result?.password && (
+        <>
+          <div className="code-hint mono">{result.email} — {result.password}</div>
+          <div className="section__note">{lg.passwordHint}</div>
+        </>
+      )}
+      {error && <div className="login__error">{error}</div>}
+      <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={submit}>
+        {busy ? lg.creating : (linkedEmail ? lg.resetPassword : lg.createLogin)}
+      </button>
+    </div>
+  );
+}
+
+function LoginPanel({ student, tr, onClose, onRefresh }) {
+  const lg = tr.parents.login;
+  return (
     <div className="panel-form">
       <div>
-        <div className="who__name">{tg.title} — {student.name}</div>
-        <div className="section__note">{tg.subtitle}</div>
+        <div className="who__name">{lg.title} — {student.name}</div>
+        <div className="section__note">{lg.subtitle}</div>
       </div>
       <div className="panel-form__grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
-        <RoleRow role="parent" label={tg.parentRole} linked={Boolean(student.parentTelegramId)} />
-        <RoleRow role="student" label={tg.studentRole} linked={Boolean(student.studentTelegramId)} />
+        <ParentLoginRow student={student} lg={lg} onDone={onRefresh} />
+        <StudentLoginRow student={student} lg={lg} onDone={onRefresh} />
       </div>
-      {error && <div className="login__error">{error}</div>}
       <div className="panel-form__actions">
-        <button type="button" className="btn btn--ghost btn--sm" onClick={() => { loadInvites(); onRefresh(); }}>{tg.refresh}</button>
-        <button type="button" className="btn btn--primary btn--sm" onClick={onClose}>{tg.close}</button>
+        <button type="button" className="btn btn--primary btn--sm" onClick={onClose}>{lg.close}</button>
       </div>
     </div>
   );
@@ -106,10 +157,10 @@ export default function Parents() {
   const [form, setForm] = useState({ parentName: '', parentRelation: '', parentPhone: '', parentEmail: '', lastContact: '' });
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [tgPanelId, setTgPanelId] = useState(null);
+  const [loginPanelId, setLoginPanelId] = useState(null);
 
   function startEdit(s) {
-    setTgPanelId(null);
+    setLoginPanelId(null);
     setEditingId(s.id);
     setForm({
       parentName: s.parentName || '', parentRelation: s.parentRelation || '',
@@ -118,9 +169,9 @@ export default function Parents() {
     setFormError('');
   }
 
-  function toggleTelegramPanel(s) {
+  function toggleLoginPanel(s) {
     setEditingId(null);
-    setTgPanelId((current) => (current === s.id ? null : s.id));
+    setLoginPanelId((current) => (current === s.id ? null : s.id));
   }
 
   async function onSubmit(e) {
@@ -177,11 +228,11 @@ export default function Parents() {
         </form>
       )}
 
-      {tgPanelId && students.find((s) => s.id === tgPanelId) && (
-        <TelegramLinkPanel
-          student={students.find((s) => s.id === tgPanelId)}
+      {loginPanelId && students.find((s) => s.id === loginPanelId) && (
+        <LoginPanel
+          student={students.find((s) => s.id === loginPanelId)}
           tr={tr}
-          onClose={() => setTgPanelId(null)}
+          onClose={() => setLoginPanelId(null)}
           onRefresh={refresh}
         />
       )}
@@ -215,7 +266,7 @@ export default function Parents() {
                   <td>
                     <div className="row-actions">
                       <button className="iconbtn" title={pa.editContact} onClick={() => startEdit(s)}><IconEdit /></button>
-                      <button className="iconbtn" title={pa.telegram.openPanel} onClick={() => toggleTelegramPanel(s)}><IconSend /></button>
+                      <button className="iconbtn" title={pa.login.openPanel} onClick={() => toggleLoginPanel(s)}><IconSend /></button>
                       <button className="iconbtn" title={pa.message}><IconMessage /></button>
                       <button className="iconbtn" title={pa.call}><IconPhone /></button>
                     </div>

@@ -99,10 +99,12 @@ Render redeploys automatically on env var changes. Check the logs for
 1. Open the dashboard's Vercel URL, sign in with `admin@launchdeck.local` / `admin123`,
    then immediately go to **Team & Roles** and change that password (or
    create your real admin account and remove the default one).
-2. Go to **Parents**, generate an invite code for a student.
-3. On your phone, open your bot in Telegram, send `/start CODE`.
-4. The bot replies with an **Open Launch Deck** button — tap it and confirm
-   the Mini App loads real data from the deployed backend.
+2. Go to **Parents**, open a student's login panel, and create a parent
+   and/or student login — note the generated password (shown once).
+3. On your phone, open your bot in Telegram, send `/start`.
+4. The bot replies with an **Open Toshqondiy Academy** button — tap it,
+   sign in with the email/password from step 2, and confirm the Mini App
+   loads real data from the deployed backend.
 
 ## Notes
 

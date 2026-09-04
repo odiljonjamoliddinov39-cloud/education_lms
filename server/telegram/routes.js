@@ -1,9 +1,16 @@
 import path from 'node:path';
-import { requireAuth, requireRole, signTelegramToken } from '../auth.js';
-import { groups, lessons, homework } from '../entities.js';
-import { findStudentByTelegramId, findStudentsByParentTelegramId } from '../invites.js';
-import { validateInitData } from './validateInitData.js';
+import bcrypt from 'bcryptjs';
+import { requireAuth, requireRole, signPortalToken } from '../auth.js';
+import { groups, students, lessons, homework } from '../entities.js';
+import { getParentAccount, studentsForParent, verifyParentLogin } from '../parentAccounts.js';
 import { UPLOAD_DIR, upload, handleUploadError, buildFileMeta } from '../uploads.js';
+
+function verifyStudentLogin(email, password) {
+  const student = students.list().find((s) => s.studentEmail && s.studentEmail.toLowerCase() === email.toLowerCase());
+  if (!student) return null;
+  if (!student.studentPasswordHash || !bcrypt.compareSync(password, student.studentPasswordHash)) return null;
+  return student;
+}
 
 function publicStudent(s) {
   const group = groups.get(s.groupId);
@@ -88,38 +95,50 @@ function addSubmissionFile(hw, studentId, file) {
 }
 
 export function registerTelegramRoutes(app) {
-  // ---------- Auth: exchange Telegram Mini App initData for our own JWT ----------
-  app.post('/api/telegram/auth', (req, res) => {
-    const { initData } = req.body || {};
-    const result = validateInitData(initData, process.env.TELEGRAM_BOT_TOKEN);
-    if (!result.ok) return res.status(401).json({ error: result.error });
+  // ---------- Auth: email + password, for both parents and students ----------
+  app.post('/api/telegram/login', (req, res) => {
+    const { email, password } = req.body || {};
+    if (!email || !password) return res.status(400).json({ error: 'Email and password are required' });
 
-    const telegramId = String(result.user.id);
-    const asStudent = findStudentByTelegramId(telegramId);
-    if (asStudent) {
-      const token = signTelegramToken({ telegramId, role: 'student' });
-      return res.json({ token, role: 'student', profile: publicStudent(asStudent) });
+    const parent = verifyParentLogin(email, password);
+    if (parent) {
+      const token = signPortalToken({ id: parent.id, role: 'parent' });
+      return res.json({ token, role: 'parent', profile: { childCount: parent.studentIds.length } });
     }
 
-    const children = findStudentsByParentTelegramId(telegramId);
-    if (children.length > 0) {
-      const token = signTelegramToken({ telegramId, role: 'parent' });
-      return res.json({ token, role: 'parent', profile: { childCount: children.length } });
+    const student = verifyStudentLogin(email, password);
+    if (student) {
+      const token = signPortalToken({ id: student.id, role: 'student' });
+      return res.json({ token, role: 'student', profile: publicStudent(student) });
     }
 
-    res.status(404).json({
-      error: 'This Telegram account is not linked yet. Ask your academy for an invite code, then send /start CODE to the bot.',
-    });
+    res.status(401).json({ error: 'Incorrect email or password' });
+  });
+
+  // Restores a session on app reopen without asking for the password
+  // again, as long as the saved token is still valid.
+  app.get('/api/telegram/me', requireAuth, (req, res) => {
+    if (req.auth.role === 'parent') {
+      const account = getParentAccount(req.auth.sub);
+      if (!account) return res.status(401).json({ error: 'Session invalid' });
+      return res.json({ role: 'parent', profile: { childCount: account.studentIds.length } });
+    }
+    if (req.auth.role === 'student') {
+      const student = students.get(req.auth.sub);
+      if (!student) return res.status(401).json({ error: 'Session invalid' });
+      return res.json({ role: 'student', profile: publicStudent(student) });
+    }
+    res.status(401).json({ error: 'Session invalid' });
   });
 
   // ---------- Parent ----------
   app.get('/api/telegram/parent/children', requireAuth, requireRole('parent'), (req, res) => {
-    const kids = findStudentsByParentTelegramId(req.auth.telegramId).map(publicStudent);
+    const kids = studentsForParent(req.auth.sub).map(publicStudent);
     res.json({ items: kids });
   });
 
   function ownedChild(req, res) {
-    const kids = findStudentsByParentTelegramId(req.auth.telegramId);
+    const kids = studentsForParent(req.auth.sub);
     const child = kids.find((s) => s.id === req.params.studentId);
     if (!child) {
       res.status(404).json({ error: 'Not found' });
@@ -179,7 +198,7 @@ export function registerTelegramRoutes(app) {
 
   // ---------- Student ----------
   function selfStudent(req, res) {
-    const student = findStudentByTelegramId(req.auth.telegramId);
+    const student = students.get(req.auth.sub);
     if (!student) {
       res.status(404).json({ error: 'Not found' });
       return null;

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { initWebApp, getInitData } from './telegram.js';
-import { authenticate, setToken } from './api.js';
+import { initWebApp } from './telegram.js';
+import { whoami, setToken, getToken } from './api.js';
 import { useLanguage } from './i18n/LanguageContext.jsx';
 import LangToggle from './components/LangToggle.jsx';
-import Unlinked from './pages/Unlinked.jsx';
+import Login from './pages/Login.jsx';
 import ParentView from './pages/ParentView.jsx';
 import StudentView from './pages/StudentView.jsx';
 
@@ -11,61 +11,52 @@ export default function App() {
   const { t } = useLanguage();
   const [state, setState] = useState({ status: 'loading', role: null });
 
-  function signIn() {
+  function restoreSession() {
     setState({ status: 'loading', role: null });
     initWebApp();
-    const initData = getInitData();
-
-    if (!initData) {
-      setState({ status: 'no-init-data', role: null });
+    if (!getToken()) {
+      setState({ status: 'login', role: null });
       return;
     }
-
-    authenticate(initData)
-      .then((res) => {
-        setToken(res.token);
-        setState({ status: 'ready', role: res.role });
-      })
-      .catch((err) => {
+    whoami()
+      .then((res) => setState({ status: 'ready', role: res.role }))
+      .catch(() => {
         setToken(null);
-        if (err.status === 404) {
-          setState({ status: 'unlinked', role: null });
-        } else {
-          setState({ status: 'error', role: null, message: err.message });
-        }
+        setState({ status: 'login', role: null });
       });
   }
 
   useEffect(() => {
-    signIn();
+    restoreSession();
   }, []);
+
+  function handleLoginSuccess(res) {
+    setToken(res.token);
+    setState({ status: 'ready', role: res.role });
+  }
+
+  function logOut() {
+    setToken(null);
+    setState({ status: 'login', role: null });
+  }
 
   return (
     <div className="app">
       <div className="topbar">
         <span className="brand">Toshqondiy Academy</span>
-        <LangToggle />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          <LangToggle />
+          {state.status === 'ready' && (
+            <button className="logout-btn" onClick={logOut}>{t('common.logOut')}</button>
+          )}
+        </div>
       </div>
 
       {state.status === 'loading' && (
         <div className="center-screen"><p className="muted">{t('common.loading')}</p></div>
       )}
 
-      {state.status === 'no-init-data' && (
-        <div className="center-screen">
-          <h2>Toshqondiy Academy</h2>
-          <p className="muted" style={{ margin: 0, maxWidth: 320 }}>{t('common.openInTelegram')}</p>
-        </div>
-      )}
-
-      {state.status === 'unlinked' && <Unlinked />}
-
-      {state.status === 'error' && (
-        <div className="center-screen">
-          <p className="muted">{state.message || t('common.errorGeneric')}</p>
-          <button className="retry" onClick={signIn}>{t('common.retry')}</button>
-        </div>
-      )}
+      {state.status === 'login' && <Login onSuccess={handleLoginSuccess} />}
 
       {state.status === 'ready' && state.role === 'parent' && <ParentView />}
       {state.status === 'ready' && state.role === 'student' && <StudentView />}
