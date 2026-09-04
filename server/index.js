@@ -5,7 +5,7 @@ import bcrypt from 'bcryptjs';
 import { requireAuth, requirePermission, signToken } from './auth.js';
 import { countAdmins, createUser, deleteUser, findByEmail, findById, listUsers, updateUser } from './store.js';
 import { groups, students, lessons, homework } from './entities.js';
-import { seedDefaultRoles, listRoles, getRole, createRole, updateRole, deleteRole, normalizePermissions } from './roles.js';
+import { seedDefaultRoles, listRoles, getRole, createRole, updateRole, deleteRole, normalizePermissions, hasPermission } from './roles.js';
 import { registerFileRoutes, UPLOAD_DIR } from './uploads.js';
 import { unlinkSync } from 'node:fs';
 import path from 'node:path';
@@ -234,12 +234,25 @@ app.delete('/api/groups/:id', requireAuth, requirePermission('groups'), (req, re
   res.status(204).end();
 });
 
+// Payment and parent-contact fields are only for roles with the students
+// permission — someone without it (e.g. a teacher) still needs the roster
+// (name/group) to run their own pages, but not billing or contact details.
+const SENSITIVE_STUDENT_FIELDS = ['paymentStatus', 'amountDue', 'dueDate', 'parentName', 'parentRelation', 'parentPhone', 'parentEmail', 'lastContact'];
+function redactStudent(s) {
+  const copy = { ...s };
+  for (const field of SENSITIVE_STUDENT_FIELDS) delete copy[field];
+  return copy;
+}
+
 // ---------- Students & payments ----------
 // Read is open to any signed-in role — teachers need the roster to monitor
-// homework/lessons for their groups. Writes are gated by the students
-// permission, since payment/enrollment data is that section's domain.
+// homework/lessons for their groups — but only the fields above are
+// redacted unless the requester's role has the students permission.
+// Writes stay fully gated by that permission.
 app.get('/api/students', requireAuth, (req, res) => {
-  res.json({ items: students.list() });
+  const canSeeBilling = hasPermission(req.auth.role, 'students');
+  const items = students.list();
+  res.json({ items: canSeeBilling ? items : items.map(redactStudent) });
 });
 
 app.post('/api/students', requireAuth, requirePermission('students'), (req, res) => {

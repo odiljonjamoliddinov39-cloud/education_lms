@@ -1,11 +1,14 @@
 import { useMemo } from 'react';
 import { useApiList } from '../hooks/useApiList.js';
+import { useAuth } from '../auth/AuthContext.jsx';
 import { computeProgress } from '../lib/progress.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import { IconUsers, IconWallet, IconAlertTriangle, IconGrid, IconCheckCircle } from '../components/icons.jsx';
 import Tag from '../components/Tag.jsx';
 
 export default function Overview() {
+  const { role } = useAuth();
+  const canSeeBilling = Boolean(role?.permissions?.students);
   const { t, tr } = useLanguage();
   const ov = tr.overview;
   const { items: students, loading: loadingStudents } = useApiList('/students');
@@ -36,9 +39,12 @@ export default function Overview() {
     [groups]
   );
 
+  // Payment fields are stripped from /students for roles without the
+  // students permission, so this list (and the two billing stat tiles
+  // below) would be misleading rather than merely empty — skip them.
   const recentActivity = useMemo(
-    () => students.filter((s) => s.paymentStatus !== 'pending').slice(0, 5),
-    [students]
+    () => (canSeeBilling ? students.filter((s) => s.paymentStatus !== 'pending').slice(0, 5) : []),
+    [students, canSeeBilling]
   );
   const groupName = (id) => groups.find((g) => g.id === id)?.name || 'Unassigned';
 
@@ -48,8 +54,10 @@ export default function Overview() {
 
   const STATS = [
     { Icon: IconUsers, tone: 'accent', value: String(stats.totalStudents), label: ov.totalStudents, meta: ov.totalStudentsMeta(stats.activeGroups) },
-    { Icon: IconWallet, tone: 'accent', value: `$${stats.outstanding.toLocaleString()}`, label: ov.outstandingBalance, meta: ov.outstandingMeta },
-    { Icon: IconAlertTriangle, tone: 'bad', value: `$${stats.overdueSum.toLocaleString()}`, label: ov.overdueLabel(stats.overdueCount), meta: stats.overdueCount ? ov.overdueNeedsFollowup : ov.overdueAllClear },
+    ...(canSeeBilling ? [
+      { Icon: IconWallet, tone: 'accent', value: `$${stats.outstanding.toLocaleString()}`, label: ov.outstandingBalance, meta: ov.outstandingMeta },
+      { Icon: IconAlertTriangle, tone: 'bad', value: `$${stats.overdueSum.toLocaleString()}`, label: ov.overdueLabel(stats.overdueCount), meta: stats.overdueCount ? ov.overdueNeedsFollowup : ov.overdueAllClear },
+    ] : []),
     { Icon: IconGrid, tone: 'accent', value: String(stats.activeGroups), label: ov.activeGroups, meta: ov.activeGroupsMeta(students.length) },
     { Icon: IconCheckCircle, tone: 'good', value: `${stats.homeworkPct}%`, label: ov.homeworkCompletion, meta: ov.homeworkMeta(homework.length) },
   ];
@@ -69,7 +77,7 @@ export default function Overview() {
         ))}
       </div>
 
-      <section className="split">
+      <section className={canSeeBilling ? 'split' : undefined}>
         <div className="card">
           <div className="card__head">
             <span className="card__title">{ov.mondaySessions}</span>
@@ -89,23 +97,25 @@ export default function Overview() {
           </ul>
         </div>
 
-        <div className="card">
-          <div className="card__head">
-            <span className="card__title">{ov.recentPaymentActivity}</span>
+        {canSeeBilling && (
+          <div className="card">
+            <div className="card__head">
+              <span className="card__title">{ov.recentPaymentActivity}</span>
+            </div>
+            <ul className="list">
+              {recentActivity.length === 0 && <li className="section__note" style={{ padding: '12px 18px' }}>{ov.noPaidOverdue}</li>}
+              {recentActivity.map((s) => (
+                <li key={s.id}>
+                  <div className="list__main">
+                    <div className="list__title">{s.name}</div>
+                    <div className="list__sub">{groupName(s.groupId)} · {s.dueDate}</div>
+                  </div>
+                  <Tag scheme={s.paymentStatus === 'paid' ? 'good' : 'bad'}>{s.paymentStatus === 'paid' ? ov.paid : ov.overdue}</Tag>
+                </li>
+              ))}
+            </ul>
           </div>
-          <ul className="list">
-            {recentActivity.length === 0 && <li className="section__note" style={{ padding: '12px 18px' }}>{ov.noPaidOverdue}</li>}
-            {recentActivity.map((s) => (
-              <li key={s.id}>
-                <div className="list__main">
-                  <div className="list__title">{s.name}</div>
-                  <div className="list__sub">{groupName(s.groupId)} · {s.dueDate}</div>
-                </div>
-                <Tag scheme={s.paymentStatus === 'paid' ? 'good' : 'bad'}>{s.paymentStatus === 'paid' ? ov.paid : ov.overdue}</Tag>
-              </li>
-            ))}
-          </ul>
-        </div>
+        )}
       </section>
     </div>
   );
