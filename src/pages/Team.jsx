@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api.js';
+import { useApiList } from '../hooks/useApiList.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
-import { IconPlus, IconTrash } from '../components/icons.jsx';
+import { IconPlus, IconTrash, IconEdit, IconLock } from '../components/icons.jsx';
 
-const ROLE_TINT = { administrator: 1, sales_manager: 2, teacher: 3 };
-const ROLE_VALUES = ['administrator', 'sales_manager', 'teacher'];
+const SECTIONS = ['students', 'groups', 'lessons', 'homework', 'team'];
 
 function initialsFor(name) {
   return name
@@ -19,17 +19,159 @@ function initialsFor(name) {
     .toUpperCase();
 }
 
-const emptyForm = { name: '', email: '', password: '', role: 'teacher' };
+function tintFor(id) {
+  let hash = 0;
+  for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) % 4;
+  return hash + 1;
+}
+
+const emptyAccountForm = { name: '', email: '', password: '', role: '' };
+const emptyRoleForm = () => ({ name: '', permissions: Object.fromEntries(SECTIONS.map((s) => [s, false])) });
+
+function RoleForm({ initial, onCancel, onSaved, tm, t }) {
+  const [form, setForm] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const isEdit = Boolean(initial.id);
+
+  function toggleSection(section) {
+    setForm((f) => ({ ...f, permissions: { ...f.permissions, [section]: !f.permissions[section] } }));
+  }
+
+  async function onSubmit(e) {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      if (isEdit) await api(`/roles/${initial.id}`, { method: 'PATCH', body: { name: form.name, permissions: form.permissions } });
+      else await api('/roles', { method: 'POST', body: { name: form.name, permissions: form.permissions } });
+      onSaved();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : tm.errorRoleGeneric);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="panel-form" onSubmit={onSubmit}>
+      <div className="panel-form__grid">
+        <label className="field" style={{ gridColumn: 'span 2' }}>
+          <span>{tm.roleName}</span>
+          <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Curriculum Lead" required />
+        </label>
+      </div>
+      <div>
+        <div className="section__note" style={{ marginBottom: 8 }}>{tm.permissions}</div>
+        <div className="checkbox-row">
+          {SECTIONS.map((section) => (
+            <label key={section} className="checkbox-chip">
+              <input type="checkbox" checked={form.permissions[section]} onChange={() => toggleSection(section)} />
+              {t(`nav.${section}`)}
+            </label>
+          ))}
+        </div>
+      </div>
+      {error && <div className="login__error">{error}</div>}
+      <div className="panel-form__actions">
+        <button type="button" className="btn btn--ghost btn--sm" onClick={onCancel}>{t('common.cancel')}</button>
+        <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>
+          {busy ? tm.savingRole : tm.saveRole}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function RolesPanel({ tm, t, roles, loading, error, refresh }) {
+  const [formMode, setFormMode] = useState(null); // null | 'new' | roleId being edited
+
+  async function onDelete(role) {
+    if (!confirm(tm.confirmDeleteRole(role.name))) return;
+    try {
+      await api(`/roles/${role.id}`, { method: 'DELETE' });
+      await refresh();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  return (
+    <div className="content" style={{ marginTop: 28 }}>
+      <div className="section__head">
+        <span className="section__title">{tm.rolesTitle}</span>
+        <span className="section__note">{tm.rolesSubtitle}</span>
+        <button className="btn btn--primary btn--sm" onClick={() => setFormMode(formMode === 'new' ? null : 'new')}>
+          <IconPlus /> {tm.newRole}
+        </button>
+      </div>
+
+      {formMode === 'new' && (
+        <RoleForm
+          initial={emptyRoleForm()}
+          tm={tm}
+          t={t}
+          onCancel={() => setFormMode(null)}
+          onSaved={() => { setFormMode(null); refresh(); }}
+        />
+      )}
+
+      {error && <div className="login__error" style={{ marginBottom: 14 }}>{error}</div>}
+
+      <div className="card-grid">
+        {!loading && roles.map((role) => (
+          <div key={role.id} className="card" style={{ padding: 16 }}>
+            {formMode === role.id ? (
+              <RoleForm
+                initial={{ id: role.id, name: role.name, permissions: { ...role.permissions } }}
+                tm={tm}
+                t={t}
+                onCancel={() => setFormMode(null)}
+                onSaved={() => { setFormMode(null); refresh(); }}
+              />
+            ) : (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div className="who">
+                    <Avatar tint={tintFor(role.id)} initials={initialsFor(role.name)} />
+                    <div className="who__name">{role.name}</div>
+                  </div>
+                  {role.locked ? (
+                    <Tag scheme="neutral" title={tm.lockedRoleHint}><IconLock style={{ width: 12, height: 12 }} /> {tm.lockedRole}</Tag>
+                  ) : (
+                    <div className="row-actions">
+                      <button className="iconbtn" title={tm.editRole} onClick={() => setFormMode(role.id)}><IconEdit /></button>
+                      <button className="iconbtn" title={tm.deleteRole} onClick={() => onDelete(role)}><IconTrash /></button>
+                    </div>
+                  )}
+                </div>
+                <div className="checkbox-row" style={{ marginTop: 12 }}>
+                  {SECTIONS.filter((s) => role.permissions?.[s]).map((s) => (
+                    <Tag key={s} scheme="accent">{t(`nav.${s}`)}</Tag>
+                  ))}
+                  {SECTIONS.every((s) => !role.permissions?.[s]) && <span className="section__note">—</span>}
+                </div>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function Team() {
   const { user: me } = useAuth();
   const { t, tr } = useLanguage();
   const tm = tr.team;
+  const { items: roles, loading: rolesLoading, error: rolesError, refresh: refreshRoles } = useApiList('/roles');
+  const roleName = (id) => roles.find((r) => r.id === id)?.name || id;
+
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState(emptyAccountForm);
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -50,13 +192,18 @@ export default function Team() {
     refresh();
   }, []);
 
+  function startCreate() {
+    setForm({ ...emptyAccountForm, role: roles[0]?.id || '' });
+    setShowForm(true);
+  }
+
   async function onCreate(e) {
     e.preventDefault();
     setFormError('');
     setBusy(true);
     try {
       await api('/users', { method: 'POST', body: form });
-      setForm(emptyForm);
+      setForm(emptyAccountForm);
       setShowForm(false);
       await refresh();
     } catch (err) {
@@ -98,7 +245,7 @@ export default function Team() {
     <div className="content">
       <div className="section__head">
         <span className="section__title">{tm.title}</span>
-        <button className="btn btn--primary btn--sm" onClick={() => setShowForm((s) => !s)}>
+        <button className="btn btn--primary btn--sm" onClick={() => (showForm ? setShowForm(false) : startCreate())}>
           <IconPlus /> {tm.createAccount}
         </button>
       </div>
@@ -139,8 +286,8 @@ export default function Team() {
             <label className="field">
               <span>{tm.role}</span>
               <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-                {ROLE_VALUES.map((value) => (
-                  <option key={value} value={value}>{t(`roles.${value}`)}</option>
+                {roles.map((r) => (
+                  <option key={r.id} value={r.id}>{r.name}</option>
                 ))}
               </select>
             </label>
@@ -183,7 +330,7 @@ export default function Team() {
                 <tr key={u.id}>
                   <td>
                     <div className="who">
-                      <Avatar tint={ROLE_TINT[u.role] ?? 4} initials={initialsFor(u.name)} />
+                      <Avatar tint={tintFor(u.role)} initials={initialsFor(u.name)} />
                       <div className="who__name">
                         {u.name} {u.id === me.id && <span className="section__note">{t('common.you')}</span>}
                       </div>
@@ -192,9 +339,10 @@ export default function Team() {
                   <td>{u.email}</td>
                   <td>
                     <select value={u.role} onChange={(e) => onRoleChange(u, e.target.value)} disabled={u.id === me.id}>
-                      {ROLE_VALUES.map((value) => (
-                        <option key={value} value={value}>{t(`roles.${value}`)}</option>
+                      {roles.map((r) => (
+                        <option key={r.id} value={r.id}>{r.name}</option>
                       ))}
+                      {!roles.some((r) => r.id === u.role) && <option value={u.role}>{roleName(u.role)}</option>}
                     </select>
                   </td>
                   <td>
@@ -223,6 +371,8 @@ export default function Team() {
           </tbody>
         </table>
       </div>
+
+      <RolesPanel tm={tm} t={t} roles={roles} loading={rolesLoading} error={rolesError} refresh={refreshRoles} />
     </div>
   );
 }

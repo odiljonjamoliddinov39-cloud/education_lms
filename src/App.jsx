@@ -11,7 +11,7 @@ import Team from './pages/Team.jsx';
 import Login from './pages/Login.jsx';
 import { useAuth } from './auth/AuthContext.jsx';
 import { useLanguage } from './i18n/LanguageContext.jsx';
-import { ROLE_PAGES, canAccess, defaultPageFor } from './roles.js';
+import { pagesFor, canAccess, defaultPageFor } from './roles.js';
 
 const PAGES = {
   overview: { navKey: 'overview', Component: Overview },
@@ -24,17 +24,17 @@ const PAGES = {
 };
 
 function Dashboard() {
-  const { user } = useAuth();
+  const { role } = useAuth();
   const { t } = useLanguage();
-  const allowedPages = ROLE_PAGES[user.role] ?? [];
-  const [active, setActive] = useState(() => defaultPageFor(user.role));
+  const allowedPages = pagesFor(role);
+  const [active, setActive] = useState(() => defaultPageFor(role));
 
   useEffect(() => {
-    if (!canAccess(user.role, active)) setActive(defaultPageFor(user.role));
+    if (!canAccess(role, active)) setActive(defaultPageFor(role));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user.role]);
+  }, [role]);
 
-  const { navKey, Component } = PAGES[active] ?? PAGES[defaultPageFor(user.role)];
+  const { navKey, Component } = PAGES[active] ?? PAGES[defaultPageFor(role)];
 
   return (
     <div className="app">

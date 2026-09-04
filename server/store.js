@@ -1,7 +1,5 @@
 import { createCollection } from './collection.js';
 
-export const ROLES = ['administrator', 'sales_manager', 'teacher'];
-
 const users = createCollection('users');
 
 export function listUsers() {

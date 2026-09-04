@@ -2,9 +2,10 @@ import 'dotenv/config';
 import cors from 'cors';
 import express from 'express';
 import bcrypt from 'bcryptjs';
-import { requireAuth, requireRole, signToken } from './auth.js';
-import { ROLES, countAdmins, createUser, deleteUser, findByEmail, findById, listUsers, updateUser } from './store.js';
+import { requireAuth, requirePermission, signToken } from './auth.js';
+import { countAdmins, createUser, deleteUser, findByEmail, findById, listUsers, updateUser } from './store.js';
 import { groups, students, lessons, homework } from './entities.js';
+import { seedDefaultRoles, listRoles, getRole, createRole, updateRole, deleteRole, normalizePermissions } from './roles.js';
 import { registerFileRoutes, UPLOAD_DIR } from './uploads.js';
 import { unlinkSync } from 'node:fs';
 import path from 'node:path';
@@ -39,10 +40,11 @@ function publicUser(u) {
   return rest;
 }
 
-// ---------- Seed a default administrator on first boot ----------
+// ---------- Seed default roles + a default administrator on first boot ----------
 // This is the only account (and the only data) a fresh install ever gets —
 // no sample students, groups, lessons, or homework. Everything else is
 // created for real, by a real administrator, from an empty state.
+seedDefaultRoles();
 const DEFAULT_ADMIN = { name: 'Administrator', email: 'admin@launchdeck.local', password: 'admin123' };
 if (listUsers().length === 0) {
   const passwordHash = bcrypt.hashSync(DEFAULT_ADMIN.password, 10);
@@ -63,26 +65,26 @@ app.post('/api/auth/login', (req, res) => {
     return res.status(401).json({ error: 'Incorrect email or password' });
   }
   const token = signToken(user);
-  res.json({ token, user: publicUser(user) });
+  res.json({ token, user: publicUser(user), role: getRole(user.role) || null });
 });
 
 app.get('/api/auth/me', requireAuth, (req, res) => {
   const user = findById(req.auth.sub);
   if (!user || !user.active) return res.status(401).json({ error: 'Session no longer valid' });
-  res.json({ user: publicUser(user) });
+  res.json({ user: publicUser(user), role: getRole(user.role) || null });
 });
 
-// ---------- Account management (administrator only) ----------
-app.get('/api/users', requireAuth, requireRole('administrator'), (req, res) => {
+// ---------- Account management (team permission) ----------
+app.get('/api/users', requireAuth, requirePermission('team'), (req, res) => {
   res.json({ users: listUsers().map(publicUser) });
 });
 
-app.post('/api/users', requireAuth, requireRole('administrator'), (req, res) => {
+app.post('/api/users', requireAuth, requirePermission('team'), (req, res) => {
   const { name, email, password, role } = req.body || {};
   if (!name || !email || !password || !role) {
     return res.status(400).json({ error: 'Name, email, password, and role are all required' });
   }
-  if (!ROLES.includes(role)) return res.status(400).json({ error: `Role must be one of: ${ROLES.join(', ')}` });
+  if (!getRole(role)) return res.status(400).json({ error: 'That role does not exist' });
   if (password.length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' });
   if (findByEmail(email)) return res.status(409).json({ error: 'An account with that email already exists' });
 
@@ -91,7 +93,7 @@ app.post('/api/users', requireAuth, requireRole('administrator'), (req, res) => 
   res.status(201).json({ user: publicUser(user) });
 });
 
-app.patch('/api/users/:id', requireAuth, requireRole('administrator'), (req, res) => {
+app.patch('/api/users/:id', requireAuth, requirePermission('team'), (req, res) => {
   const target = findById(req.params.id);
   if (!target) return res.status(404).json({ error: 'Account not found' });
 
@@ -99,7 +101,7 @@ app.patch('/api/users/:id', requireAuth, requireRole('administrator'), (req, res
   const patch = {};
   if (name !== undefined) patch.name = name;
   if (role !== undefined) {
-    if (!ROLES.includes(role)) return res.status(400).json({ error: `Role must be one of: ${ROLES.join(', ')}` });
+    if (!getRole(role)) return res.status(400).json({ error: 'That role does not exist' });
     patch.role = role;
   }
   if (active !== undefined) patch.active = Boolean(active);
@@ -120,7 +122,7 @@ app.patch('/api/users/:id', requireAuth, requireRole('administrator'), (req, res
   res.json({ user: publicUser(updated) });
 });
 
-app.delete('/api/users/:id', requireAuth, requireRole('administrator'), (req, res) => {
+app.delete('/api/users/:id', requireAuth, requirePermission('team'), (req, res) => {
   const target = findById(req.params.id);
   if (!target) return res.status(404).json({ error: 'Account not found' });
   if (target.id === req.auth.sub) return res.status(400).json({ error: 'You cannot delete your own account' });
@@ -128,6 +130,46 @@ app.delete('/api/users/:id', requireAuth, requireRole('administrator'), (req, re
     return res.status(400).json({ error: 'Cannot remove the last remaining administrator' });
   }
   deleteUser(req.params.id);
+  res.status(204).end();
+});
+
+// ---------- Roles & permissions (team permission) ----------
+app.get('/api/roles', requireAuth, requirePermission('team'), (req, res) => {
+  res.json({ items: listRoles() });
+});
+
+app.post('/api/roles', requireAuth, requirePermission('team'), (req, res) => {
+  const { name, permissions } = req.body || {};
+  if (!name || !name.trim()) return res.status(400).json({ error: 'Role name is required' });
+  const row = createRole({ name: name.trim(), permissions });
+  res.status(201).json({ item: row });
+});
+
+app.patch('/api/roles/:id', requireAuth, requirePermission('team'), (req, res) => {
+  const role = getRole(req.params.id);
+  if (!role) return res.status(404).json({ error: 'Role not found' });
+  if (role.locked) return res.status(400).json({ error: 'The Administrator role cannot be changed' });
+
+  const { name, permissions } = req.body || {};
+  const patch = {};
+  if (name !== undefined) {
+    if (!name.trim()) return res.status(400).json({ error: 'Role name is required' });
+    patch.name = name.trim();
+  }
+  if (permissions !== undefined) patch.permissions = normalizePermissions(permissions);
+
+  res.json({ item: updateRole(req.params.id, patch) });
+});
+
+app.delete('/api/roles/:id', requireAuth, requirePermission('team'), (req, res) => {
+  const role = getRole(req.params.id);
+  if (!role) return res.status(404).json({ error: 'Role not found' });
+  if (role.locked) return res.status(400).json({ error: 'The Administrator role cannot be deleted' });
+  const inUse = listUsers().filter((u) => u.role === req.params.id).length;
+  if (inUse > 0) {
+    return res.status(400).json({ error: `Cannot delete: ${inUse} account${inUse === 1 ? '' : 's'} still ${inUse === 1 ? 'has' : 'have'} this role` });
+  }
+  deleteRole(req.params.id);
   res.status(204).end();
 });
 
@@ -150,19 +192,19 @@ function withStudentCount(group) {
   return { ...group, studentCount: students.list().filter((s) => s.groupId === group.id).length };
 }
 
-// ---------- Groups (read: any signed-in role · write: administrator) ----------
+// ---------- Groups (read: any signed-in role · write: groups permission) ----------
 app.get('/api/groups', requireAuth, (req, res) => {
   res.json({ items: groups.list().map(withStudentCount) });
 });
 
-app.post('/api/groups', requireAuth, requireRole('administrator'), (req, res) => {
+app.post('/api/groups', requireAuth, requirePermission('groups'), (req, res) => {
   const { name, level, instructor, sessions } = req.body || {};
   if (!name || !level || !instructor) return res.status(400).json({ error: 'Name, level, and instructor are required' });
   const row = groups.create({ name, level, instructor, sessions: Array.isArray(sessions) ? sessions : [] });
   res.status(201).json({ item: withStudentCount(row) });
 });
 
-app.patch('/api/groups/:id', requireAuth, requireRole('administrator'), (req, res) => {
+app.patch('/api/groups/:id', requireAuth, requirePermission('groups'), (req, res) => {
   if (!groups.get(req.params.id)) return res.status(404).json({ error: 'Group not found' });
   const { name, level, instructor, sessions } = req.body || {};
   const patch = {};
@@ -173,7 +215,7 @@ app.patch('/api/groups/:id', requireAuth, requireRole('administrator'), (req, re
   res.json({ item: withStudentCount(groups.update(req.params.id, patch)) });
 });
 
-app.delete('/api/groups/:id', requireAuth, requireRole('administrator'), (req, res) => {
+app.delete('/api/groups/:id', requireAuth, requirePermission('groups'), (req, res) => {
   if (!groups.get(req.params.id)) return res.status(404).json({ error: 'Group not found' });
 
   const counts = {
@@ -194,13 +236,13 @@ app.delete('/api/groups/:id', requireAuth, requireRole('administrator'), (req, r
 
 // ---------- Students & payments ----------
 // Read is open to any signed-in role — teachers need the roster to monitor
-// homework/lessons for their groups. Writes stay scoped to administrator +
-// sales_manager, since payment/enrollment data is their domain.
+// homework/lessons for their groups. Writes are gated by the students
+// permission, since payment/enrollment data is that section's domain.
 app.get('/api/students', requireAuth, (req, res) => {
   res.json({ items: students.list() });
 });
 
-app.post('/api/students', requireAuth, requireRole('administrator', 'sales_manager'), (req, res) => {
+app.post('/api/students', requireAuth, requirePermission('students'), (req, res) => {
   const { name, groupId, paymentStatus, amountDue, dueDate, parentName, parentRelation, parentPhone, parentEmail, lastContact } = req.body || {};
   if (!name || !groupId) return res.status(400).json({ error: 'Name and group are required' });
   if (!requireGroup(groupId, res)) return;
@@ -222,7 +264,7 @@ app.post('/api/students', requireAuth, requireRole('administrator', 'sales_manag
   res.status(201).json({ item: row });
 });
 
-app.patch('/api/students/:id', requireAuth, requireRole('administrator', 'sales_manager'), (req, res) => {
+app.patch('/api/students/:id', requireAuth, requirePermission('students'), (req, res) => {
   if (!students.get(req.params.id)) return res.status(404).json({ error: 'Student not found' });
   const fields = ['name', 'groupId', 'paymentStatus', 'amountDue', 'dueDate', 'parentName', 'parentRelation', 'parentPhone', 'parentEmail', 'lastContact'];
   const patch = {};
@@ -235,31 +277,31 @@ app.patch('/api/students/:id', requireAuth, requireRole('administrator', 'sales_
   res.json({ item: students.update(req.params.id, patch) });
 });
 
-app.delete('/api/students/:id', requireAuth, requireRole('administrator', 'sales_manager'), (req, res) => {
+app.delete('/api/students/:id', requireAuth, requirePermission('students'), (req, res) => {
   if (!students.get(req.params.id)) return res.status(404).json({ error: 'Student not found' });
   students.remove(req.params.id);
   res.status(204).end();
 });
 
-// ---------- Telegram account-linking invites (administrator + sales_manager) ----------
-app.get('/api/students/:id/invites', requireAuth, requireRole('administrator', 'sales_manager'), (req, res) => {
+// ---------- Telegram account-linking invites (students permission) ----------
+app.get('/api/students/:id/invites', requireAuth, requirePermission('students'), (req, res) => {
   if (!students.get(req.params.id)) return res.status(404).json({ error: 'Student not found' });
   res.json({ items: listInvitesFor(req.params.id) });
 });
 
-app.post('/api/students/:id/invites', requireAuth, requireRole('administrator', 'sales_manager'), (req, res) => {
+app.post('/api/students/:id/invites', requireAuth, requirePermission('students'), (req, res) => {
   const { role } = req.body || {};
   const result = createInvite(req.params.id, role);
   if (!result.ok) return res.status(400).json({ error: result.error });
   res.status(201).json({ invite: result.invite });
 });
 
-// ---------- Lessons & materials (read/write: administrator + teacher) ----------
-app.get('/api/lessons', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
+// ---------- Lessons & materials (read/write: lessons permission) ----------
+app.get('/api/lessons', requireAuth, requirePermission('lessons'), (req, res) => {
   res.json({ items: lessons.list() });
 });
 
-app.post('/api/lessons', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
+app.post('/api/lessons', requireAuth, requirePermission('lessons'), (req, res) => {
   const { date, topic, groupId, status } = req.body || {};
   if (!date || !topic || !groupId) return res.status(400).json({ error: 'Date, topic, and group are required' });
   if (!requireGroup(groupId, res)) return;
@@ -267,7 +309,7 @@ app.post('/api/lessons', requireAuth, requireRole('administrator', 'teacher'), (
   res.status(201).json({ item: row });
 });
 
-app.patch('/api/lessons/:id', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
+app.patch('/api/lessons/:id', requireAuth, requirePermission('lessons'), (req, res) => {
   if (!lessons.get(req.params.id)) return res.status(404).json({ error: 'Lesson not found' });
   const { date, topic, groupId, status } = req.body || {};
   const patch = {};
@@ -281,7 +323,7 @@ app.patch('/api/lessons/:id', requireAuth, requireRole('administrator', 'teacher
   res.json({ item: lessons.update(req.params.id, patch) });
 });
 
-app.delete('/api/lessons/:id', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
+app.delete('/api/lessons/:id', requireAuth, requirePermission('lessons'), (req, res) => {
   const record = lessons.get(req.params.id);
   if (!record) return res.status(404).json({ error: 'Lesson not found' });
   removeFilesFor(record, 'materials');
@@ -289,9 +331,9 @@ app.delete('/api/lessons/:id', requireAuth, requireRole('administrator', 'teache
   res.status(204).end();
 });
 
-registerFileRoutes(app, { basePath: 'lessons', collection: lessons, fieldName: 'materials', roles: ['administrator', 'teacher'] });
+registerFileRoutes(app, { basePath: 'lessons', collection: lessons, fieldName: 'materials', permission: 'lessons' });
 
-app.patch('/api/lessons/:id/attendance/:studentId', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
+app.patch('/api/lessons/:id/attendance/:studentId', requireAuth, requirePermission('lessons'), (req, res) => {
   const lesson = lessons.get(req.params.id);
   if (!lesson) return res.status(404).json({ error: 'Lesson not found' });
   if (!students.get(req.params.studentId)) return res.status(404).json({ error: 'Student not found' });
@@ -303,12 +345,15 @@ app.patch('/api/lessons/:id/attendance/:studentId', requireAuth, requireRole('ad
   res.json({ item: lessons.update(req.params.id, { attendance }) });
 });
 
-// ---------- Homework & submissions (read/write: administrator + teacher) ----------
-app.get('/api/homework', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
+// ---------- Homework & submissions ----------
+// Read is open to any signed-in role — the Overview dashboard's homework
+// completion stat needs this regardless of who's looking. Writes are
+// gated by the homework permission.
+app.get('/api/homework', requireAuth, (req, res) => {
   res.json({ items: homework.list() });
 });
 
-app.post('/api/homework', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
+app.post('/api/homework', requireAuth, requirePermission('homework'), (req, res) => {
   const { title, groupId, assignedDate, dueDate } = req.body || {};
   if (!title || !groupId || !assignedDate || !dueDate) {
     return res.status(400).json({ error: 'Title, group, assigned date, and due date are required' });
@@ -318,7 +363,7 @@ app.post('/api/homework', requireAuth, requireRole('administrator', 'teacher'), 
   res.status(201).json({ item: row });
 });
 
-app.patch('/api/homework/:id', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
+app.patch('/api/homework/:id', requireAuth, requirePermission('homework'), (req, res) => {
   if (!homework.get(req.params.id)) return res.status(404).json({ error: 'Assignment not found' });
   const { title, groupId, assignedDate, dueDate } = req.body || {};
   const patch = {};
@@ -332,7 +377,7 @@ app.patch('/api/homework/:id', requireAuth, requireRole('administrator', 'teache
   res.json({ item: homework.update(req.params.id, patch) });
 });
 
-app.delete('/api/homework/:id', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
+app.delete('/api/homework/:id', requireAuth, requirePermission('homework'), (req, res) => {
   const record = homework.get(req.params.id);
   if (!record) return res.status(404).json({ error: 'Assignment not found' });
   removeFilesFor(record, 'attachments');
@@ -340,7 +385,7 @@ app.delete('/api/homework/:id', requireAuth, requireRole('administrator', 'teach
   res.status(204).end();
 });
 
-app.patch('/api/homework/:id/submissions/:studentId', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
+app.patch('/api/homework/:id/submissions/:studentId', requireAuth, requirePermission('homework'), (req, res) => {
   const hw = homework.get(req.params.id);
   if (!hw) return res.status(404).json({ error: 'Assignment not found' });
   if (!students.get(req.params.studentId)) return res.status(404).json({ error: 'Student not found' });
@@ -364,14 +409,14 @@ app.patch('/api/homework/:id/submissions/:studentId', requireAuth, requireRole('
 });
 
 // Download a file the student/parent uploaded for their submission (teacher review).
-app.get('/api/homework/:id/submissions/:studentId/files/:fileId', requireAuth, requireRole('administrator', 'teacher'), (req, res) => {
+app.get('/api/homework/:id/submissions/:studentId/files/:fileId', requireAuth, requirePermission('homework'), (req, res) => {
   const hw = homework.get(req.params.id);
   const file = hw?.submissions?.[req.params.studentId]?.files?.find((f) => f.id === req.params.fileId);
   if (!file) return res.status(404).json({ error: 'File not found' });
   res.download(path.join(UPLOAD_DIR, file.storedName), file.originalName);
 });
 
-registerFileRoutes(app, { basePath: 'homework', collection: homework, fieldName: 'attachments', roles: ['administrator', 'teacher'] });
+registerFileRoutes(app, { basePath: 'homework', collection: homework, fieldName: 'attachments', permission: 'homework' });
 
 registerTelegramRoutes(app);
 

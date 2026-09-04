@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import { hasPermission } from './roles.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-only-insecure-secret-change-me';
 const TOKEN_TTL = '12h';
@@ -30,6 +31,18 @@ export function requireAuth(req, res, next) {
 export function requireRole(...roles) {
   return (req, res, next) => {
     if (!req.auth || !roles.includes(req.auth.role)) {
+      return res.status(403).json({ error: 'You do not have permission to do that' });
+    }
+    next();
+  };
+}
+
+// For staff routes: checks the signed-in user's role against the roles
+// collection's per-section permission flags, rather than a fixed list of
+// role names — this is what makes roles configurable from the Team page.
+export function requirePermission(section) {
+  return (req, res, next) => {
+    if (!req.auth || !hasPermission(req.auth.role, section)) {
       return res.status(403).json({ error: 'You do not have permission to do that' });
     }
     next();

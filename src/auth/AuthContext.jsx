@@ -5,6 +5,7 @@ const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
+  const [role, setRole] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -15,8 +16,11 @@ export function AuthProvider({ children }) {
         return;
       }
       try {
-        const { user } = await api('/auth/me');
-        if (!cancelled) setUser(user);
+        const { user, role } = await api('/auth/me');
+        if (!cancelled) {
+          setUser(user);
+          setRole(role);
+        }
       } catch {
         setToken(null);
       } finally {
@@ -30,18 +34,20 @@ export function AuthProvider({ children }) {
   }, []);
 
   async function login(email, password) {
-    const { token, user } = await api('/auth/login', { method: 'POST', body: { email, password } });
+    const { token, user, role } = await api('/auth/login', { method: 'POST', body: { email, password } });
     setToken(token);
     setUser(user);
+    setRole(role);
   }
 
   function logout() {
     setToken(null);
     setUser(null);
+    setRole(null);
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, role, loading, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

@@ -11,10 +11,10 @@ const emptySession = () => ({ day: 'Mon', time: '', room: '' });
 const emptyForm = () => ({ name: '', level: '', instructor: '', sessions: [emptySession()] });
 
 export default function Groups() {
-  const { user } = useAuth();
+  const { role } = useAuth();
   const { t, tr } = useLanguage();
   const gr = tr.groups;
-  const canEdit = user.role === 'administrator';
+  const canEdit = Boolean(role?.permissions?.groups);
   const { items: groups, loading, error, refresh } = useApiList('/groups');
 
   const [showForm, setShowForm] = useState(false);

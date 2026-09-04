@@ -10,8 +10,8 @@ import { IconPlus, IconEdit, IconTrash } from '../components/icons.jsx';
 const emptyForm = { date: '', topic: '', groupId: '', status: 'draft' };
 
 export default function Lessons() {
-  const { user } = useAuth();
-  const canEdit = user.role === 'administrator' || user.role === 'teacher';
+  const { role } = useAuth();
+  const canEdit = Boolean(role?.permissions?.lessons);
   const { t, tr } = useLanguage();
   const le = tr.lessons;
   const fl = tr.fields;

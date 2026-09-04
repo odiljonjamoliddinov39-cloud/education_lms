@@ -1,15 +1,31 @@
-// Which sidebar pages each role can see, in display order.
-// 'team' (account management) only ever appears for administrators.
-export const ROLE_PAGES = {
-  administrator: ['overview', 'students', 'groups', 'parents', 'lessons', 'homework', 'team'],
-  sales_manager: ['overview', 'students', 'parents'],
-  teacher: ['groups', 'lessons', 'homework'],
+// Which sidebar pages a role can see, based on its permissions object
+// (fetched from the backend's /api/roles, configurable from Team & Roles).
+// 'overview' is universal — every staff role can see it. 'parents' rides
+// on the 'students' permission since both pages edit the same student
+// records under the hood.
+const PAGE_PERMISSION = {
+  overview: null,
+  students: 'students',
+  parents: 'students',
+  groups: 'groups',
+  lessons: 'lessons',
+  homework: 'homework',
+  team: 'team',
 };
 
-export function defaultPageFor(role) {
-  return ROLE_PAGES[role]?.[0] ?? 'overview';
-}
+const PAGE_ORDER = ['overview', 'students', 'groups', 'parents', 'lessons', 'homework', 'team'];
 
 export function canAccess(role, pageKey) {
-  return Boolean(ROLE_PAGES[role]?.includes(pageKey));
+  const permission = PAGE_PERMISSION[pageKey];
+  if (permission === undefined) return false;
+  if (permission === null) return true;
+  return Boolean(role?.permissions?.[permission]);
+}
+
+export function pagesFor(role) {
+  return PAGE_ORDER.filter((page) => canAccess(role, page));
+}
+
+export function defaultPageFor(role) {
+  return pagesFor(role)[0] ?? 'overview';
 }

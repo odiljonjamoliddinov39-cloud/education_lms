@@ -23,7 +23,7 @@ function initialsFor(name) {
 }
 
 export default function Sidebar({ active, onNavigate, allowedPages }) {
-  const { user, logout } = useAuth();
+  const { user, role, logout } = useAuth();
   const { t } = useLanguage();
   const items = ALL_NAV_ITEMS.filter((item) => allowedPages.includes(item.key));
 
@@ -58,7 +58,7 @@ export default function Sidebar({ active, onNavigate, allowedPages }) {
         <div className="rail__avatar">{initialsFor(user.name)}</div>
         <div className="rail__who">
           <div className="rail__name">{user.name}</div>
-          <div className="rail__role">{t(`roles.${user.role}`)}</div>
+          <div className="rail__role">{role?.name}</div>
         </div>
         <button className="rail__logout" aria-label={t('common.logOut')} title={t('common.logOut')} onClick={logout}>
           <IconLogout />

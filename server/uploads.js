@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import multer from 'multer';
-import { requireAuth, requireRole } from './auth.js';
+import { requireAuth, requirePermission } from './auth.js';
 import { DATA_DIR } from './collection.js';
 
 export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
@@ -72,14 +72,12 @@ export function deleteStoredFile(storedName) {
 /**
  * Wires POST (upload), GET (download), and DELETE routes for a
  * "files" array field on a collection record — e.g. lesson.materials
- * or homework.attachments. Both lessons and homework are gated to the
- * same roles today, so this stays generic rather than duplicated per
- * resource.
+ * or homework.attachments, gated to a single permission section.
  */
-export function registerFileRoutes(app, { basePath, collection, fieldName, roles }) {
+export function registerFileRoutes(app, { basePath, collection, fieldName, permission }) {
   const prefix = `/api/${basePath}/:id/${fieldName}`;
 
-  app.post(prefix, requireAuth, requireRole(...roles), upload.single('file'), handleUploadError, (req, res) => {
+  app.post(prefix, requireAuth, requirePermission(permission), upload.single('file'), handleUploadError, (req, res) => {
     const record = collection.get(req.params.id);
     if (!record) return res.status(404).json({ error: 'Not found' });
     if (!req.file) return res.status(400).json({ error: 'No file was uploaded' });
@@ -89,14 +87,14 @@ export function registerFileRoutes(app, { basePath, collection, fieldName, roles
     res.status(201).json({ item: updated });
   });
 
-  app.get(prefix + '/:fileId', requireAuth, requireRole(...roles), (req, res) => {
+  app.get(prefix + '/:fileId', requireAuth, requirePermission(permission), (req, res) => {
     const record = collection.get(req.params.id);
     const file = record?.[fieldName]?.find((f) => f.id === req.params.fileId);
     if (!file) return res.status(404).json({ error: 'File not found' });
     res.download(path.join(UPLOAD_DIR, file.storedName), file.originalName);
   });
 
-  app.delete(prefix + '/:fileId', requireAuth, requireRole(...roles), (req, res) => {
+  app.delete(prefix + '/:fileId', requireAuth, requirePermission(permission), (req, res) => {
     const record = collection.get(req.params.id);
     if (!record) return res.status(404).json({ error: 'Not found' });
     const file = record[fieldName]?.find((f) => f.id === req.params.fileId);

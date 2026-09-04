@@ -85,8 +85,8 @@ function statusFor(pct, hw) {
 }
 
 export default function Homework() {
-  const { user } = useAuth();
-  const canEdit = user.role === 'administrator' || user.role === 'teacher';
+  const { role } = useAuth();
+  const canEdit = Boolean(role?.permissions?.homework);
   const { t, tr } = useLanguage();
   const hw_ = tr.homework;
   const fl = tr.fields;
