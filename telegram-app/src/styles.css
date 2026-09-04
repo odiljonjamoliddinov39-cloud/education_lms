@@ -1,46 +1,56 @@
 :root {
-  --paper: #f5f3ee;
+  --paper: #fafafa;
   --surface: #ffffff;
-  --surface-2: #faf8f3;
-  --line: #e2ded2;
-  --ink: #14202e;
-  --muted: #5d6874;
-  --accent: #d9642c;
+  --surface-2: #f2f2f2;
+  --line: #e4e4e4;
+  --ink: #0a0a0a;
+  --muted: #666666;
+  --accent: #0a0a0a;
   --accent-ink: #ffffff;
-  --accent-soft: #f7e3d3;
+  --accent-soft: #ececec;
   --good: #2e8b57;
   --good-soft: #e3f1e9;
   --warn: #b9791a;
   --warn-soft: #f8edd8;
   --bad: #c1432e;
   --bad-soft: #f8e1dc;
-  --shadow: 0 1px 2px rgba(20, 32, 46, 0.06), 0 10px 28px -14px rgba(20, 32, 46, 0.16);
+  --shadow: 0 1px 2px rgba(10, 10, 10, 0.05), 0 12px 30px -16px rgba(10, 10, 10, 0.14);
+  --glass-blur: 0px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #0c1119;
-    --surface: #141c27;
-    --surface-2: #101724;
-    --line: #25303f;
-    --ink: #e8eaed;
-    --muted: #8fa0b3;
-    --accent: #ff8a52;
-    --accent-ink: #191108;
-    --accent-soft: rgba(255, 138, 82, 0.16);
+    --paper: #09090a;
+    --surface: rgba(255, 255, 255, 0.04);
+    --surface-2: rgba(255, 255, 255, 0.07);
+    --line: rgba(255, 255, 255, 0.09);
+    --ink: #f5f5f5;
+    --muted: #9a9a9f;
+    --accent: #ffffff;
+    --accent-ink: #0a0a0a;
+    --accent-soft: rgba(255, 255, 255, 0.1);
     --good: #4fbe85;
     --good-soft: rgba(79, 190, 133, 0.14);
     --warn: #e0a63c;
     --warn-soft: rgba(224, 166, 60, 0.14);
     --bad: #e2604a;
     --bad-soft: rgba(226, 96, 74, 0.14);
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 10px 28px -14px rgba(0, 0, 0, 0.6);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 20px 44px -20px rgba(0, 0, 0, 0.7);
+    --glass-blur: 22px;
   }
 }
 
 * { box-sizing: border-box; }
 
 html, body, #root { height: 100%; }
+
+/* Glass-panel treatment: --glass-blur is 0 in light mode (no-op) and a
+   real blur in dark mode, so surfaces read as frosted glass over the
+   near-black page background instead of flat dark rectangles. */
+.card, .row, .child-card, .tabs, .lang-toggle, .upload-btn, .code-hint, button.retry {
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+}
 
 body {
   margin: 0;
@@ -102,7 +112,7 @@ body {
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 20px;
   padding: 16px;
   box-shadow: var(--shadow);
 }
@@ -138,7 +148,7 @@ body {
   font-family: 'IBM Plex Mono', monospace;
   background: var(--surface-2);
   border: 1px dashed var(--line);
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 10px 14px;
   font-size: 13px;
 }
@@ -147,7 +157,7 @@ button.retry {
   border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink);
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 8px 16px;
   font-weight: 600;
   cursor: pointer;
@@ -169,7 +179,7 @@ button.retry {
   font-weight: 600;
   font-size: 13px;
   padding: 9px 0;
-  border-radius: 9px;
+  border-radius: 12px;
   cursor: pointer;
 }
 .tabs button.active {
@@ -187,7 +197,7 @@ button.retry {
   gap: 10px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 18px;
   padding: 12px 14px;
 }
 
@@ -234,7 +244,7 @@ button.retry {
 
 .teacher-note {
   background: var(--accent-soft);
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 8px 10px;
   font-size: 12.5px;
   color: var(--ink);
@@ -270,7 +280,7 @@ button.retry {
   color: var(--ink);
   font-size: 12.5px;
   font-weight: 600;
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 7px 12px;
   cursor: pointer;
 }
@@ -298,7 +308,7 @@ button.retry {
   gap: 10px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 20px;
   padding: 16px;
   cursor: pointer;
   text-align: left;
