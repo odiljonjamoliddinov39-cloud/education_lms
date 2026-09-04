@@ -7,8 +7,20 @@ import Tag from '../components/Tag.jsx';
 import { IconPlus, IconEdit, IconTrash } from '../components/icons.jsx';
 
 const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const emptySession = () => ({ day: 'Mon', time: '', room: '' });
+const MIN_SESSION_DAYS = 3;
+const MAX_SESSION_DAYS = 5;
+const emptySession = () => ({ days: [], time: '', room: '' });
 const emptyForm = () => ({ name: '', level: '', instructor: '', sessions: [emptySession()] });
+
+// Older records may still carry a single `day` string from before
+// multi-day sessions — normalize those into the `days` array shape.
+function normalizeSession(s) {
+  if (Array.isArray(s.days)) return { days: s.days, time: s.time, room: s.room };
+  return { days: s.day ? [s.day] : [], time: s.time, room: s.room };
+}
+function sessionDays(s) {
+  return Array.isArray(s.days) ? s.days : s.day ? [s.day] : [];
+}
 
 export default function Groups() {
   const { role } = useAuth();
@@ -32,13 +44,29 @@ export default function Groups() {
 
   function startEdit(g) {
     setEditingId(g.id);
-    setForm({ name: g.name, level: g.level, instructor: g.instructor, sessions: g.sessions.length ? g.sessions : [emptySession()] });
+    setForm({
+      name: g.name,
+      level: g.level,
+      instructor: g.instructor,
+      sessions: (g.sessions.length ? g.sessions : [emptySession()]).map(normalizeSession),
+    });
     setFormError('');
     setShowForm(true);
   }
 
   function updateSession(idx, patch) {
     setForm((f) => ({ ...f, sessions: f.sessions.map((s, i) => (i === idx ? { ...s, ...patch } : s)) }));
+  }
+  function toggleSessionDay(idx, day) {
+    setForm((f) => ({
+      ...f,
+      sessions: f.sessions.map((s, i) => {
+        if (i !== idx) return s;
+        if (s.days.includes(day)) return { ...s, days: s.days.filter((d) => d !== day) };
+        if (s.days.length >= MAX_SESSION_DAYS) return s;
+        return { ...s, days: [...s.days, day] };
+      }),
+    }));
   }
   function addSession() {
     setForm((f) => ({ ...f, sessions: [...f.sessions, emptySession()] }));
@@ -50,9 +78,15 @@ export default function Groups() {
   async function onSubmit(e) {
     e.preventDefault();
     setFormError('');
+    const filled = form.sessions.filter((s) => s.time && s.room);
+    const outOfRange = filled.some((s) => s.days.length < MIN_SESSION_DAYS || s.days.length > MAX_SESSION_DAYS);
+    if (outOfRange) {
+      setFormError(gr.errorDaysRange);
+      return;
+    }
     setBusy(true);
     try {
-      const body = { ...form, sessions: form.sessions.filter((s) => s.time && s.room) };
+      const body = { ...form, sessions: filled };
       if (editingId) await api(`/groups/${editingId}`, { method: 'PATCH', body });
       else await api('/groups', { method: 'POST', body });
       setShowForm(false);
@@ -108,16 +142,30 @@ export default function Groups() {
             <span>{gr.weeklySessions}</span>
             {form.sessions.map((s, i) => (
               <div className="session-row" key={i}>
-                <select value={s.day} onChange={(e) => updateSession(i, { day: e.target.value })}>
-                  {DAY_CODES.map((d) => (
-                    <option key={d} value={d}>{gr.days[d]}</option>
-                  ))}
-                </select>
-                <input value={s.time} onChange={(e) => updateSession(i, { time: e.target.value })} placeholder="16:00–17:30" />
-                <input value={s.room} onChange={(e) => updateSession(i, { room: e.target.value })} placeholder="Room B2" />
-                <button type="button" className="iconbtn" onClick={() => removeSession(i)} title={gr.removeSession}>
-                  <IconTrash />
-                </button>
+                <div className="checkbox-row">
+                  {DAY_CODES.map((d) => {
+                    const checked = s.days.includes(d);
+                    return (
+                      <label key={d} className="checkbox-chip">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={!checked && s.days.length >= MAX_SESSION_DAYS}
+                          onChange={() => toggleSessionDay(i, d)}
+                        />
+                        {gr.days[d]}
+                      </label>
+                    );
+                  })}
+                  <span className="section__note">{gr.daysRangeHint}</span>
+                </div>
+                <div className="session-row__fields">
+                  <input value={s.time} onChange={(e) => updateSession(i, { time: e.target.value })} placeholder="16:00–17:30" />
+                  <input value={s.room} onChange={(e) => updateSession(i, { room: e.target.value })} placeholder="Room B2" />
+                  <button type="button" className="iconbtn" onClick={() => removeSession(i)} title={gr.removeSession}>
+                    <IconTrash />
+                  </button>
+                </div>
               </div>
             ))}
             <button type="button" className="btn btn--ghost btn--sm" onClick={addSession} style={{ alignSelf: 'flex-start' }}>
@@ -161,7 +209,7 @@ export default function Groups() {
               <ul className="timetable">
                 {g.sessions.map((s, i) => (
                   <li key={i}>
-                    <span className="day">{gr.days[s.day] || s.day}</span>
+                    <span className="day">{sessionDays(s).map((d) => gr.days[d] || d).join(', ')}</span>
                     <span className="time">{s.time}</span>
                     <span className="room">{s.room}</span>
                   </li>

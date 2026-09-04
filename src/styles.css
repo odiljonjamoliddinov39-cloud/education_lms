@@ -247,10 +247,10 @@ tbody tr:hover { background: var(--surface-2); }
 .group-card__stack .avatar { width: 24px; height: 24px; font-size: 9.5px; margin-left: -8px; border: 2px solid var(--surface); }
 .group-card__stack .avatar:first-child { margin-left: 0; }
 .timetable { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 7px; }
-.timetable li { display: flex; justify-content: space-between; font: 500 12px 'IBM Plex Sans'; }
-.timetable .day { color: var(--ink); font-weight: 600; width: 38px; }
-.timetable .time { font-family: 'IBM Plex Mono'; color: var(--muted); }
-.timetable .room { color: var(--muted); }
+.timetable li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font: 500 12px 'IBM Plex Sans'; }
+.timetable .day { color: var(--ink); font-weight: 600; }
+.timetable .time { font-family: 'IBM Plex Mono'; color: var(--muted); white-space: nowrap; }
+.timetable .room { color: var(--muted); white-space: nowrap; }
 
 /* ---------- Progress ---------- */
 .progress { height: 6px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; }
@@ -339,7 +339,11 @@ select { cursor: pointer; }
 }
 
 /* ---------- Repeatable session rows (Groups form) ---------- */
-.session-row { display: grid; grid-template-columns: 90px 1fr 1fr auto; gap: 8px; align-items: center; margin-top: 6px; }
+.session-row {
+  display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+}
+.session-row__fields { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; }
 .session-row .iconbtn { width: 34px; height: 34px; }
 
 /* ---------- Checkbox / radio chips (Lessons form) ---------- */

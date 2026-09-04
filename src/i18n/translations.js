@@ -93,6 +93,7 @@ export const translations = {
       groupsCount: (n) => `${n} group${n === 1 ? '' : 's'}`,
       confirmDelete: (name) => `Delete ${name}? This can't be undone.`,
       errorGeneric: 'Could not save the group',
+      daysRangeHint: 'Pick 3 to 5 days', errorDaysRange: 'Each session needs 3 to 5 days selected',
       days: { Mon: 'Mon', Tue: 'Tue', Wed: 'Wed', Thu: 'Thu', Fri: 'Fri', Sat: 'Sat', Sun: 'Sun' },
     },
     parents: {
@@ -227,6 +228,7 @@ export const translations = {
       groupsCount: (n) => `Групп: ${n}`,
       confirmDelete: (name) => `Удалить ${name}? Это действие необратимо.`,
       errorGeneric: 'Не удалось сохранить группу',
+      daysRangeHint: 'Выберите от 3 до 5 дней', errorDaysRange: 'Для каждого занятия выберите от 3 до 5 дней',
       days: { Mon: 'Пн', Tue: 'Вт', Wed: 'Ср', Thu: 'Чт', Fri: 'Пт', Sat: 'Сб', Sun: 'Вс' },
     },
     parents: {
@@ -361,6 +363,7 @@ export const translations = {
       groupsCount: (n) => `${n} ta guruh`,
       confirmDelete: (name) => `${name} o'chirilsinmi? Buni ortga qaytarib bo'lmaydi.`,
       errorGeneric: "Guruhni saqlab bo'lmadi",
+      daysRangeHint: "3 dan 5 tagacha kun tanlang", errorDaysRange: "Har bir dars uchun 3 dan 5 tagacha kun tanlang",
       days: { Mon: 'Dush', Tue: 'Sesh', Wed: 'Chor', Thu: 'Pay', Fri: 'Jum', Sat: 'Shan', Sun: 'Yak' },
     },
     parents: {

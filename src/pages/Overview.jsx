@@ -35,7 +35,12 @@ export default function Overview() {
   }, [students, groups, homework]);
 
   const todaysSessions = useMemo(
-    () => groups.flatMap((g) => (g.sessions || []).filter((s) => s.day === 'Mon').map((s) => ({ ...s, group: g }))),
+    () =>
+      groups.flatMap((g) =>
+        (g.sessions || [])
+          .filter((s) => (Array.isArray(s.days) ? s.days : s.day ? [s.day] : []).includes('Mon'))
+          .map((s) => ({ ...s, group: g }))
+      ),
     [groups]
   );
 
