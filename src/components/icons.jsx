@@ -218,3 +218,32 @@ export function IconLock(props) {
     </svg>
   );
 }
+export function IconSun(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <circle cx="10" cy="10" r="3.6" />
+      <path d="M10 2.2v2M10 15.8v2M17.8 10h-2M4.2 10h-2M15.5 4.5l-1.4 1.4M5.9 14.1l-1.4 1.4M15.5 15.5l-1.4-1.4M5.9 5.9 4.5 4.5" />
+    </svg>
+  );
+}
+export function IconMoon(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M17 11.5A7.2 7.2 0 1 1 8.5 3a5.8 5.8 0 0 0 8.5 8.5Z" />
+    </svg>
+  );
+}
+export function IconMenu(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M3 6h14M3 10h14M3 14h14" />
+    </svg>
+  );
+}
+export function IconX(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M5 5l10 10M15 5 5 15" />
+    </svg>
+  );
+}

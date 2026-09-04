@@ -28,6 +28,7 @@ function Dashboard() {
   const { t } = useLanguage();
   const allowedPages = pagesFor(role);
   const [active, setActive] = useState(() => defaultPageFor(role));
+  const [navOpen, setNavOpen] = useState(false);
 
   useEffect(() => {
     if (!canAccess(role, active)) setActive(defaultPageFor(role));
@@ -36,11 +37,16 @@ function Dashboard() {
 
   const { navKey, Component } = PAGES[active] ?? PAGES[defaultPageFor(role)];
 
+  function navigate(key) {
+    setActive(key);
+    setNavOpen(false);
+  }
+
   return (
     <div className="app">
-      <Sidebar active={active} onNavigate={setActive} allowedPages={allowedPages} />
+      <Sidebar active={active} onNavigate={navigate} allowedPages={allowedPages} open={navOpen} onClose={() => setNavOpen(false)} />
       <div className="main">
-        <Topbar title={t(`nav.${navKey}`)} />
+        <Topbar title={t(`nav.${navKey}`)} onMenuClick={() => setNavOpen(true)} />
         <Component />
       </div>
     </div>
