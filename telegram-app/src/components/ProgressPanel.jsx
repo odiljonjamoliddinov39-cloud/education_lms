@@ -28,12 +28,19 @@ function FileList({ files, basePath, subPath }) {
 
   return (
     <div className="file-list">
-      {files.map((f) => (
-        <button key={f.id} className="file-row" onClick={() => handleDownload(f)} disabled={busyId === f.id}>
-          <span className="file-row-name">{f.name}</span>
-          <span className="file-row-meta">{busyId === f.id ? '…' : `⬇ ${formatSize(f.size)}`}</span>
-        </button>
-      ))}
+      {files.map((f) =>
+        f.type === 'link' ? (
+          <a key={f.id} className="file-row" href={f.url} target="_blank" rel="noreferrer">
+            <span className="file-row-name">{f.name}</span>
+            <span className="file-row-meta">🔗</span>
+          </a>
+        ) : (
+          <button key={f.id} className="file-row" onClick={() => handleDownload(f)} disabled={busyId === f.id}>
+            <span className="file-row-name">{f.name}</span>
+            <span className="file-row-meta">{busyId === f.id ? '…' : `⬇ ${formatSize(f.size)}`}</span>
+          </button>
+        )
+      )}
     </div>
   );
 }

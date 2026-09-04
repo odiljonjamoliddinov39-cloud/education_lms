@@ -23,11 +23,13 @@ function publicStudent(s) {
     paymentStatus: s.paymentStatus,
     amountDue: s.amountDue,
     dueDate: s.dueDate,
+    rating: s.rating || 0,
   };
 }
 
 function publicFile(f) {
-  return { id: f.id, name: f.originalName, kind: f.kind, size: f.size };
+  if (f.type === 'link') return { id: f.id, type: 'link', name: f.label, kind: 'link', url: f.url };
+  return { id: f.id, type: 'file', name: f.originalName, kind: f.kind, size: f.size };
 }
 
 function lessonsForStudent(student) {
@@ -66,7 +68,7 @@ function homeworkForStudent(student) {
 }
 
 function sendFile(res, file) {
-  if (!file) return res.status(404).json({ error: 'File not found' });
+  if (!file || !file.storedName) return res.status(404).json({ error: 'File not found' });
   res.download(path.join(UPLOAD_DIR, file.storedName), file.originalName);
 }
 

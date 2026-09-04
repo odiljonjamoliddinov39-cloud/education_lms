@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -10,7 +10,7 @@ const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MIN_SESSION_DAYS = 3;
 const MAX_SESSION_DAYS = 5;
 const emptySession = () => ({ days: [], time: '', room: '' });
-const emptyForm = () => ({ name: '', level: '', instructor: '', sessions: [emptySession()] });
+const emptyForm = () => ({ name: '', level: '', teacherIds: [], sessions: [emptySession()] });
 
 // Older records may still carry a single `day` string from before
 // multi-day sessions — normalize those into the `days` array shape.
@@ -28,6 +28,7 @@ export default function Groups() {
   const gr = tr.groups;
   const canEdit = Boolean(role?.permissions?.groups);
   const { items: groups, loading, error, refresh } = useApiList('/groups');
+  const { items: teachers } = useApiList('/teachers');
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -47,7 +48,7 @@ export default function Groups() {
     setForm({
       name: g.name,
       level: g.level,
-      instructor: g.instructor,
+      teacherIds: g.teacherIds || [],
       sessions: (g.sessions.length ? g.sessions : [emptySession()]).map(normalizeSession),
     });
     setFormError('');
@@ -66,6 +67,12 @@ export default function Groups() {
         if (s.days.length >= MAX_SESSION_DAYS) return s;
         return { ...s, days: [...s.days, day] };
       }),
+    }));
+  }
+  function toggleTeacher(id) {
+    setForm((f) => ({
+      ...f,
+      teacherIds: f.teacherIds.includes(id) ? f.teacherIds.filter((t) => t !== id) : [...f.teacherIds, id],
     }));
   }
   function addSession() {
@@ -132,10 +139,23 @@ export default function Groups() {
               <span>{gr.level}</span>
               <input value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })} placeholder="Level 2" required />
             </label>
-            <label className="field">
-              <span>{gr.instructor}</span>
-              <input value={form.instructor} onChange={(e) => setForm({ ...form, instructor: e.target.value })} placeholder="Dr. Aris Thorne" required />
-            </label>
+          </div>
+
+          <div className="field">
+            <span>{gr.instructor}</span>
+            <div className="checkbox-row">
+              {teachers.map((teacher) => (
+                <label key={teacher.id} className="checkbox-chip">
+                  <input
+                    type="checkbox"
+                    checked={form.teacherIds.includes(teacher.id)}
+                    onChange={() => toggleTeacher(teacher.id)}
+                  />
+                  {teacher.name}
+                </label>
+              ))}
+              {teachers.length === 0 && <span className="section__note">{gr.noTeachers}</span>}
+            </div>
           </div>
 
           <div className="field">
@@ -193,7 +213,9 @@ export default function Groups() {
               <div className="group-card__head">
                 <div>
                   <div className="group-card__name">{g.name}</div>
-                  <div className="group-card__meta" style={{ marginTop: 4 }}>{g.instructor}</div>
+                  <div className="group-card__meta" style={{ marginTop: 4 }}>
+                    {g.teacherNames && g.teacherNames.length ? g.teacherNames.join(', ') : gr.noTeachers}
+                  </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <Tag scheme="accent">{g.level}</Tag>

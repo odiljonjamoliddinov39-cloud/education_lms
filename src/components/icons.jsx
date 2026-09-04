@@ -238,3 +238,18 @@ export function IconX(props) {
     </svg>
   );
 }
+export function IconLink(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M8.4 11.6a3 3 0 0 0 4.2.2l2.4-2.4a3 3 0 0 0-4.2-4.2l-1.3 1.3" />
+      <path d="M11.6 8.4a3 3 0 0 0-4.2-.2l-2.4 2.4a3 3 0 0 0 4.2 4.2l1.3-1.3" />
+    </svg>
+  );
+}
+export function IconStar(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M10 2.6l2.35 4.76 5.25.76-3.8 3.7.9 5.23L10 14.6l-4.7 2.45.9-5.23-3.8-3.7 5.25-.76Z" />
+    </svg>
+  );
+}

@@ -13,6 +13,7 @@ export const translations = {
       parents: 'Parents',
       lessons: 'Lessons & Materials',
       homework: 'Homework',
+      ratings: 'Ratings',
       team: 'Team & Roles',
     },
     topbar: {
@@ -63,9 +64,14 @@ export const translations = {
       materials: 'Materials', attachments: 'Attachments',
       upload: 'Upload file', uploading: 'Uploading…', noFiles: 'No files yet.',
       download: 'Download', delete: 'Delete',
-      allowedHint: 'PDF, JPG/PNG, or MP4/WebM/MOV — up to 50MB',
+      allowedHint: 'PDF, DOC/DOCX, JPG/PNG, or MP4/WebM/MOV — up to 50MB',
       confirmDelete: (name) => `Delete "${name}"? This can't be undone.`,
       count: (n) => (n === 0 ? 'None' : `${n} file${n === 1 ? '' : 's'}`),
+      addLink: 'Add link', addingLink: 'Adding…', open: 'Open',
+      linkLabel: 'Label', linkLabelPlaceholder: 'e.g. Lecture recording',
+      linkUrl: 'URL', linkUrlPlaceholder: 'https://youtube.com/…',
+      linkHint: 'Link to a YouTube video or a file on a cloud drive',
+      errorLink: 'Could not add the link',
     },
     fields: {
       fullName: 'Full name', group: 'Group', selectGroup: 'Select a group',
@@ -86,7 +92,8 @@ export const translations = {
     },
     groups: {
       activeGroups: 'Active Groups', createGroup: 'Create Group',
-      groupName: 'Group name', level: 'Level', instructor: 'Instructor', weeklySessions: 'Weekly sessions',
+      groupName: 'Group name', level: 'Level', instructor: 'Teacher(s)', weeklySessions: 'Weekly sessions',
+      noTeachers: 'No teacher assigned',
       addSession: 'Add session', removeSession: 'Remove session', noSessions: 'No sessions scheduled yet',
       student: 'student', students: 'students', loading: 'Loading groups…',
       groupsCount: (n) => `${n} group${n === 1 ? '' : 's'}`,
@@ -140,6 +147,12 @@ export const translations = {
       comment: 'Feedback for the student', commentPlaceholder: 'Add a note the student and parent will see…',
       saveComment: 'Save feedback',
     },
+    ratings: {
+      title: 'Ratings', subtitle: 'Rate each student in your assigned groups — parents and students see this score.',
+      colStudent: 'Student', colGroup: 'Group', colRating: 'Rating', colUpdated: 'Last updated',
+      noStudents: 'No students in your assigned groups yet.', loading: 'Loading…',
+      notRated: 'Not rated yet', saving: 'Saving…', errorGeneric: 'Could not save the rating',
+    },
   },
 
   ru: {
@@ -150,6 +163,7 @@ export const translations = {
       parents: 'Родители',
       lessons: 'Уроки и материалы',
       homework: 'Домашние задания',
+      ratings: 'Оценки',
       team: 'Команда и роли',
     },
     topbar: {
@@ -200,9 +214,14 @@ export const translations = {
       materials: 'Материалы', attachments: 'Вложения',
       upload: 'Загрузить файл', uploading: 'Загрузка…', noFiles: 'Файлов пока нет.',
       download: 'Скачать', delete: 'Удалить',
-      allowedHint: 'PDF, JPG/PNG или MP4/WebM/MOV — до 50МБ',
+      allowedHint: 'PDF, DOC/DOCX, JPG/PNG или MP4/WebM/MOV — до 50МБ',
       confirmDelete: (name) => `Удалить «${name}»? Это действие необратимо.`,
       count: (n) => (n === 0 ? 'Нет' : `Файлов: ${n}`),
+      addLink: 'Добавить ссылку', addingLink: 'Добавление…', open: 'Открыть',
+      linkLabel: 'Название', linkLabelPlaceholder: 'например, Запись лекции',
+      linkUrl: 'Ссылка', linkUrlPlaceholder: 'https://youtube.com/…',
+      linkHint: 'Ссылка на видео YouTube или файл в облачном хранилище',
+      errorLink: 'Не удалось добавить ссылку',
     },
     fields: {
       fullName: 'Полное имя', group: 'Группа', selectGroup: 'Выберите группу',
@@ -223,7 +242,8 @@ export const translations = {
     },
     groups: {
       activeGroups: 'Активные группы', createGroup: 'Создать группу',
-      groupName: 'Название группы', level: 'Уровень', instructor: 'Преподаватель', weeklySessions: 'Занятия по неделям',
+      groupName: 'Название группы', level: 'Уровень', instructor: 'Преподаватель(и)', weeklySessions: 'Занятия по неделям',
+      noTeachers: 'Преподаватель не назначен',
       addSession: 'Добавить занятие', removeSession: 'Удалить занятие', noSessions: 'Занятия ещё не запланированы',
       student: 'студент', students: 'студентов', loading: 'Загрузка групп…',
       groupsCount: (n) => `Групп: ${n}`,
@@ -277,6 +297,12 @@ export const translations = {
       comment: 'Комментарий для студента', commentPlaceholder: 'Заметка, которую увидят студент и родитель…',
       saveComment: 'Сохранить комментарий',
     },
+    ratings: {
+      title: 'Оценки', subtitle: 'Оцените каждого студента в ваших группах — родители и студенты увидят эту оценку.',
+      colStudent: 'Студент', colGroup: 'Группа', colRating: 'Оценка', colUpdated: 'Обновлено',
+      noStudents: 'В ваших группах пока нет студентов.', loading: 'Загрузка…',
+      notRated: 'Ещё не оценено', saving: 'Сохранение…', errorGeneric: 'Не удалось сохранить оценку',
+    },
   },
 
   uz: {
@@ -287,6 +313,7 @@ export const translations = {
       parents: 'Ota-onalar',
       lessons: 'Darslar va materiallar',
       homework: 'Uy vazifalari',
+      ratings: 'Baholar',
       team: 'Jamoa va rollar',
     },
     topbar: {
@@ -337,9 +364,14 @@ export const translations = {
       materials: 'Materiallar', attachments: 'Ilovalar',
       upload: 'Fayl yuklash', uploading: 'Yuklanmoqda…', noFiles: "Hali fayllar yo'q.",
       download: 'Yuklab olish', delete: "O'chirish",
-      allowedHint: "PDF, JPG/PNG yoki MP4/WebM/MOV — 50MB gacha",
+      allowedHint: "PDF, DOC/DOCX, JPG/PNG yoki MP4/WebM/MOV — 50MB gacha",
       confirmDelete: (name) => `"${name}" o'chirilsinmi? Buni ortga qaytarib bo'lmaydi.`,
       count: (n) => (n === 0 ? "Yo'q" : `${n} ta fayl`),
+      addLink: 'Havola qo\'shish', addingLink: "Qo'shilmoqda…", open: 'Ochish',
+      linkLabel: 'Nomi', linkLabelPlaceholder: 'masalan, Dars videosi',
+      linkUrl: 'Havola', linkUrlPlaceholder: 'https://youtube.com/…',
+      linkHint: "YouTube video yoki bulutdagi faylga havola",
+      errorLink: "Havolani qo'shib bo'lmadi",
     },
     fields: {
       fullName: "To'liq ism", group: 'Guruh', selectGroup: 'Guruhni tanlang',
@@ -360,7 +392,8 @@ export const translations = {
     },
     groups: {
       activeGroups: 'Faol guruhlar', createGroup: 'Guruh yaratish',
-      groupName: 'Guruh nomi', level: 'Daraja', instructor: "O'qituvchi", weeklySessions: 'Haftalik darslar',
+      groupName: 'Guruh nomi', level: 'Daraja', instructor: "O'qituvchi(lar)", weeklySessions: 'Haftalik darslar',
+      noTeachers: "O'qituvchi tayinlanmagan",
       addSession: "Dars qo'shish", removeSession: "Darsni o'chirish", noSessions: 'Hali darslar rejalashtirilmagan',
       student: "o'quvchi", students: "o'quvchi", loading: 'Guruhlar yuklanmoqda…',
       groupsCount: (n) => `${n} ta guruh`,
@@ -413,6 +446,12 @@ export const translations = {
       viewSubmission: "Ishni ko'rish", noSubmissionFiles: "Hali fayl yuklanmagan.",
       comment: "O'quvchi uchun izoh", commentPlaceholder: "O'quvchi va ota-ona ko'radigan izoh qoldiring…",
       saveComment: 'Izohni saqlash',
+    },
+    ratings: {
+      title: 'Baholar', subtitle: "O'z guruhlaringizdagi har bir o'quvchini baholang — ota-ona va o'quvchi bu bahoni ko'radi.",
+      colStudent: "O'quvchi", colGroup: 'Guruh', colRating: 'Baho', colUpdated: 'Yangilangan',
+      noStudents: "Sizning guruhlaringizda hali o'quvchilar yo'q.", loading: 'Yuklanmoqda…',
+      notRated: 'Hali baholanmagan', saving: 'Saqlanmoqda…', errorGeneric: "Bahoni saqlab bo'lmadi",
     },
   },
 };

@@ -95,7 +95,9 @@ export default function Overview() {
                 <span className="list__time mono">{s.time}</span>
                 <div className="list__main">
                   <div className="list__title">{s.group.name} — {s.group.level}</div>
-                  <div className="list__sub">{s.room} · {s.group.instructor} · {s.group.studentCount} {ov.studentsSuffix}</div>
+                  <div className="list__sub">
+                    {s.room} · {s.group.teacherNames?.length ? s.group.teacherNames.join(', ') : tr.groups.noTeachers} · {s.group.studentCount} {ov.studentsSuffix}
+                  </div>
                 </div>
               </li>
             ))}

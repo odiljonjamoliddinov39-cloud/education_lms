@@ -34,6 +34,9 @@ export const translations = {
       uploadError: "Couldn't upload that file",
       teacherNote: "Teacher's note",
     },
+    rating: {
+      title: 'Rating', notRated: 'Not rated yet',
+    },
     parent: {
       title: 'Your children',
       empty: 'No children linked to this account yet.',
@@ -87,6 +90,9 @@ export const translations = {
       uploadError: 'Не удалось загрузить файл',
       teacherNote: 'Комментарий учителя',
     },
+    rating: {
+      title: 'Оценка', notRated: 'Ещё не оценено',
+    },
     parent: {
       title: 'Ваши дети',
       empty: 'К этому аккаунту пока не привязаны дети.',
@@ -139,6 +145,9 @@ export const translations = {
       uploading: 'Yuklanmoqda…',
       uploadError: "Faylni yuklab bo'lmadi",
       teacherNote: "O'qituvchi izohi",
+    },
+    rating: {
+      title: 'Baho', notRated: 'Hali baholanmagan',
     },
     parent: {
       title: 'Farzandlaringiz',

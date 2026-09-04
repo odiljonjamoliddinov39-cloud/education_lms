@@ -176,6 +176,7 @@ export default function Lessons() {
                             files={l.materials || []}
                             label={le.colMaterials}
                             canEdit={canEdit}
+                            allowLink
                             onChange={refresh}
                           />
                         </td>

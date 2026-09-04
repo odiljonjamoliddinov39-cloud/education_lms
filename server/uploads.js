@@ -11,12 +11,15 @@ const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 
 const ALLOWED_MIME_TYPES = new Set([
   'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'video/mp4', 'video/webm', 'video/quicktime',
   'image/jpeg', 'image/png',
 ]);
 
 function classifyFile(mimeType) {
   if (mimeType === 'application/pdf') return 'pdf';
+  if (mimeType === 'application/msword' || mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'doc';
   if (mimeType.startsWith('video/')) return 'video';
   if (mimeType.startsWith('image/')) return 'image';
   return 'other';
@@ -35,7 +38,7 @@ export const upload = multer({
   limits: { fileSize: MAX_FILE_SIZE },
   fileFilter: (req, file, cb) => {
     if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
-      return cb(new Error('Only PDF, JPG/PNG images, and MP4/WebM/MOV video files are allowed'));
+      return cb(new Error('Only PDF, DOC/DOCX, JPG/PNG images, and MP4/WebM/MOV video files are allowed'));
     }
     cb(null, true);
   },
@@ -52,11 +55,23 @@ export function handleUploadError(err, req, res, next) {
 export function buildFileMeta(file) {
   return {
     id: randomUUID(),
+    type: 'file',
     originalName: file.originalname,
     storedName: file.filename,
     mimeType: file.mimetype,
     kind: classifyFile(file.mimetype),
     size: file.size,
+    uploadedAt: new Date().toISOString(),
+  };
+}
+
+export function buildLinkMeta({ label, url }) {
+  return {
+    id: randomUUID(),
+    type: 'link',
+    kind: 'link',
+    label,
+    url,
     uploadedAt: new Date().toISOString(),
   };
 }
@@ -73,13 +88,19 @@ export function deleteStoredFile(storedName) {
  * Wires POST (upload), GET (download), and DELETE routes for a
  * "files" array field on a collection record — e.g. lesson.materials
  * or homework.attachments, gated to a single permission section.
+ *
+ * canManage(req, record), when given, is an extra ownership check run
+ * after the permission check — used to scope lesson/homework materials
+ * to the teacher(s) actually assigned to that record's group.
  */
-export function registerFileRoutes(app, { basePath, collection, fieldName, permission }) {
+export function registerFileRoutes(app, { basePath, collection, fieldName, permission, canManage }) {
   const prefix = `/api/${basePath}/:id/${fieldName}`;
+  const allowed = (req, record) => !canManage || canManage(req, record);
 
   app.post(prefix, requireAuth, requirePermission(permission), upload.single('file'), handleUploadError, (req, res) => {
     const record = collection.get(req.params.id);
     if (!record) return res.status(404).json({ error: 'Not found' });
+    if (!allowed(req, record)) return res.status(403).json({ error: 'You are not assigned to this group' });
     if (!req.file) return res.status(400).json({ error: 'No file was uploaded' });
 
     const files = [...(record[fieldName] || []), buildFileMeta(req.file)];
@@ -89,20 +110,44 @@ export function registerFileRoutes(app, { basePath, collection, fieldName, permi
 
   app.get(prefix + '/:fileId', requireAuth, requirePermission(permission), (req, res) => {
     const record = collection.get(req.params.id);
-    const file = record?.[fieldName]?.find((f) => f.id === req.params.fileId);
-    if (!file) return res.status(404).json({ error: 'File not found' });
+    if (!record || !allowed(req, record)) return res.status(404).json({ error: 'File not found' });
+    const file = record[fieldName]?.find((f) => f.id === req.params.fileId);
+    if (!file || !file.storedName) return res.status(404).json({ error: 'File not found' });
     res.download(path.join(UPLOAD_DIR, file.storedName), file.originalName);
   });
 
   app.delete(prefix + '/:fileId', requireAuth, requirePermission(permission), (req, res) => {
     const record = collection.get(req.params.id);
     if (!record) return res.status(404).json({ error: 'Not found' });
+    if (!allowed(req, record)) return res.status(403).json({ error: 'You are not assigned to this group' });
     const file = record[fieldName]?.find((f) => f.id === req.params.fileId);
     if (!file) return res.status(404).json({ error: 'File not found' });
 
     const remaining = record[fieldName].filter((f) => f.id !== req.params.fileId);
     const updated = collection.update(req.params.id, { [fieldName]: remaining });
-    deleteStoredFile(file.storedName);
+    if (file.storedName) deleteStoredFile(file.storedName);
     res.json({ item: updated });
+  });
+
+  app.post(prefix + '/link', requireAuth, requirePermission(permission), (req, res) => {
+    const record = collection.get(req.params.id);
+    if (!record) return res.status(404).json({ error: 'Not found' });
+    if (!allowed(req, record)) return res.status(403).json({ error: 'You are not assigned to this group' });
+
+    const { label, url } = req.body || {};
+    if (!url) return res.status(400).json({ error: 'A URL is required' });
+    let parsed;
+    try {
+      parsed = new URL(url);
+    } catch {
+      return res.status(400).json({ error: 'Enter a valid URL' });
+    }
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+      return res.status(400).json({ error: 'Enter a valid URL' });
+    }
+
+    const files = [...(record[fieldName] || []), buildLinkMeta({ label: label?.trim() || url, url })];
+    const updated = collection.update(req.params.id, { [fieldName]: files });
+    res.status(201).json({ item: updated });
   });
 }

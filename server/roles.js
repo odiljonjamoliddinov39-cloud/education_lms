@@ -5,7 +5,7 @@ const roles = createCollection('roles');
 // One toggle per section: a role either has full access (view + edit +
 // delete) to that part of the app, or none. 'overview' isn't here since
 // every staff role can see it.
-export const SECTIONS = ['students', 'groups', 'lessons', 'homework', 'team'];
+export const SECTIONS = ['students', 'groups', 'lessons', 'homework', 'ratings', 'team'];
 
 function emptyPermissions() {
   return Object.fromEntries(SECTIONS.map((s) => [s, false]));
@@ -23,19 +23,30 @@ export function normalizePermissions(input) {
 // existing install's users.json (role: 'administrator' | 'sales_manager' |
 // 'teacher') keeps working without any data migration.
 export function seedDefaultRoles() {
-  if (roles.list().length > 0) return;
-  roles.create({
-    id: 'administrator', name: 'Administrator', locked: true,
-    permissions: { students: true, groups: true, lessons: true, homework: true, team: true },
-  });
-  roles.create({
-    id: 'sales_manager', name: 'Sales Manager', locked: false,
-    permissions: { students: true, groups: false, lessons: false, homework: false, team: false },
-  });
-  roles.create({
-    id: 'teacher', name: 'Teacher', locked: false,
-    permissions: { students: false, groups: false, lessons: true, homework: true, team: false },
-  });
+  if (roles.list().length === 0) {
+    roles.create({
+      id: 'administrator', name: 'Administrator', locked: true,
+      permissions: Object.fromEntries(SECTIONS.map((s) => [s, true])),
+    });
+    roles.create({
+      id: 'sales_manager', name: 'Sales Manager', locked: false,
+      permissions: normalizePermissions({ students: true }),
+    });
+    roles.create({
+      id: 'teacher', name: 'Teacher', locked: false,
+      permissions: normalizePermissions({ lessons: true, homework: true, ratings: true }),
+    });
+    return;
+  }
+
+  // Migration for already-deployed installs: the locked administrator
+  // role must always have every section on, even ones added after it was
+  // first seeded (like 'ratings') — otherwise a newly introduced
+  // permission silently locks admin out of their own new feature.
+  const admin = roles.get('administrator');
+  if (admin && SECTIONS.some((s) => !admin.permissions?.[s])) {
+    roles.update('administrator', { permissions: Object.fromEntries(SECTIONS.map((s) => [s, true])) });
+  }
 }
 
 export function listRoles() {

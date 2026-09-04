@@ -284,6 +284,14 @@ tbody tr:hover { background: var(--surface-2); }
 .row-actions .iconbtn { width: 30px; height: 30px; border-radius: 8px; }
 .row-actions .iconbtn svg { width: 14px; height: 14px; }
 
+/* ---------- Star rating ---------- */
+.star-rating { display: flex; gap: 2px; }
+.star-rating__star { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; padding: 0; border: none; background: none; cursor: pointer; color: var(--line); transition: color 0.12s ease, transform 0.12s ease; }
+.star-rating__star svg { width: 17px; height: 17px; }
+.star-rating__star[data-filled='true'] { color: var(--warn); }
+.star-rating__star:hover { transform: scale(1.12); }
+.star-rating__star:disabled { cursor: default; opacity: 0.6; transform: none; }
+
 /* ---------- Card grid (groups) ---------- */
 .card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .group-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 12px; }
@@ -411,6 +419,8 @@ select { cursor: pointer; }
 .file-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .file-list__row { display: flex; align-items: center; gap: 10px; padding: 7px 0; }
 .file-list__name { flex: 1; min-width: 0; font: 500 13px 'IBM Plex Sans'; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+a.file-list__name { text-decoration: none; }
+a.file-list__name:hover { text-decoration: underline; }
 
 /* ---------- Homework submission roster ---------- */
 .roster { display: flex; flex-direction: column; padding: 4px 18px; }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import ProgressPanel from '../components/ProgressPanel.jsx';
+import RatingStars from '../components/RatingStars.jsx';
 
 function PaymentCard({ child, t }) {
   const statusKey = child.paymentStatus === 'paid' ? 'paid' : child.paymentStatus === 'overdue' ? 'overdue' : 'pending';
@@ -46,6 +47,9 @@ export default function ParentView() {
         </div>
         <div style={{ marginTop: 12 }}>
           <PaymentCard child={selected} t={t} />
+        </div>
+        <div style={{ marginTop: 12 }}>
+          <RatingStars rating={selected.rating || 0} />
         </div>
         <div style={{ marginTop: 16 }}>
           <ProgressPanel

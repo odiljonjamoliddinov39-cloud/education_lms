@@ -7,6 +7,7 @@ import Groups from './pages/Groups.jsx';
 import Parents from './pages/Parents.jsx';
 import Lessons from './pages/Lessons.jsx';
 import Homework from './pages/Homework.jsx';
+import Ratings from './pages/Ratings.jsx';
 import Team from './pages/Team.jsx';
 import Login from './pages/Login.jsx';
 import { useAuth } from './auth/AuthContext.jsx';
@@ -20,6 +21,7 @@ const PAGES = {
   parents: { navKey: 'parents', Component: Parents },
   lessons: { navKey: 'lessons', Component: Lessons },
   homework: { navKey: 'homework', Component: Homework },
+  ratings: { navKey: 'ratings', Component: Ratings },
   team: { navKey: 'team', Component: Team },
 };
 

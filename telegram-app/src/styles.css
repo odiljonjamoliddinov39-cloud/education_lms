@@ -140,6 +140,10 @@ body {
 
 .card + .card { margin-top: 0; }
 
+.rating-stars { display: flex; gap: 3px; margin-top: 8px; font-size: 22px; line-height: 1; }
+.rating-stars__star { color: var(--line); }
+.rating-stars__star[data-filled='true'] { color: var(--warn); }
+
 .section-title {
   font-family: 'Archivo', sans-serif;
   font-weight: 700;
@@ -247,7 +251,9 @@ button.retry {
   color: var(--ink);
   cursor: pointer;
   text-align: left;
+  text-decoration: none;
   width: 100%;
+  box-sizing: border-box;
 }
 .file-row:disabled { opacity: 0.5; cursor: default; }
 .file-row-name {

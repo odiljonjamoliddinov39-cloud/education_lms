@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import ProgressPanel from '../components/ProgressPanel.jsx';
+import RatingStars from '../components/RatingStars.jsx';
 
 export default function StudentView() {
   const { t } = useLanguage();
@@ -22,6 +23,10 @@ export default function StudentView() {
           </div>
         </div>
       )}
+
+      <div style={{ marginTop: 12 }}>
+        <RatingStars rating={profile?.rating || 0} />
+      </div>
 
       <div style={{ marginTop: 16 }}>
         <ProgressPanel lessonsPath="/telegram/student/lessons" homeworkPath="/telegram/student/homework" />
