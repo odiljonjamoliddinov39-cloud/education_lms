@@ -25,7 +25,7 @@ export function normalizePermissions(input) {
 export function seedDefaultRoles() {
   if (roles.list().length === 0) {
     roles.create({
-      id: 'administrator', name: 'Administrator', locked: true,
+      id: 'administrator', name: 'Administrator', locked: true, unscoped: true,
       permissions: Object.fromEntries(SECTIONS.map((s) => [s, true])),
     });
     roles.create({
@@ -42,10 +42,12 @@ export function seedDefaultRoles() {
   // Migration for already-deployed installs: the locked administrator
   // role must always have every section on, even ones added after it was
   // first seeded (like 'ratings') — otherwise a newly introduced
-  // permission silently locks admin out of their own new feature.
+  // permission silently locks admin out of their own new feature. Only
+  // touches it if it still exists — once deleted (after being replaced
+  // by another unscoped role), it must not be resurrected.
   const admin = roles.get('administrator');
-  if (admin && SECTIONS.some((s) => !admin.permissions?.[s])) {
-    roles.update('administrator', { permissions: Object.fromEntries(SECTIONS.map((s) => [s, true])) });
+  if (admin && (SECTIONS.some((s) => !admin.permissions?.[s]) || !admin.unscoped)) {
+    roles.update('administrator', { permissions: Object.fromEntries(SECTIONS.map((s) => [s, true])), unscoped: true });
   }
 }
 
@@ -55,8 +57,8 @@ export function listRoles() {
 export function getRole(id) {
   return roles.get(id);
 }
-export function createRole({ name, permissions }) {
-  return roles.create({ name, locked: false, permissions: normalizePermissions(permissions) });
+export function createRole({ name, permissions, unscoped }) {
+  return roles.create({ name, locked: false, unscoped: Boolean(unscoped), permissions: normalizePermissions(permissions) });
 }
 export function updateRole(id, patch) {
   return roles.update(id, patch);
@@ -66,4 +68,10 @@ export function deleteRole(id) {
 }
 export function hasPermission(roleId, section) {
   return Boolean(roles.get(roleId)?.permissions?.[section]);
+}
+export function isUnscopedRole(roleId) {
+  return Boolean(roles.get(roleId)?.unscoped);
+}
+export function countUnscopedRoles() {
+  return roles.list().filter((r) => r.unscoped).length;
 }

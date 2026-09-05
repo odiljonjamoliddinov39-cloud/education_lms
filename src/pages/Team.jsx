@@ -7,7 +7,7 @@ import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
 import { IconPlus, IconTrash, IconEdit, IconLock } from '../components/icons.jsx';
 
-const SECTIONS = ['students', 'groups', 'lessons', 'homework', 'team'];
+const SECTIONS = ['students', 'groups', 'lessons', 'homework', 'ratings', 'team'];
 
 function initialsFor(name) {
   return name
@@ -26,7 +26,7 @@ function tintFor(id) {
 }
 
 const emptyAccountForm = { name: '', email: '', password: '', role: '' };
-const emptyRoleForm = () => ({ name: '', permissions: Object.fromEntries(SECTIONS.map((s) => [s, false])) });
+const emptyRoleForm = () => ({ name: '', unscoped: false, permissions: Object.fromEntries(SECTIONS.map((s) => [s, false])) });
 
 function RoleForm({ initial, onCancel, onSaved, tm, t }) {
   const [form, setForm] = useState(initial);
@@ -43,8 +43,9 @@ function RoleForm({ initial, onCancel, onSaved, tm, t }) {
     setError('');
     setBusy(true);
     try {
-      if (isEdit) await api(`/roles/${initial.id}`, { method: 'PATCH', body: { name: form.name, permissions: form.permissions } });
-      else await api('/roles', { method: 'POST', body: { name: form.name, permissions: form.permissions } });
+      const body = { name: form.name, permissions: form.permissions, unscoped: form.unscoped };
+      if (isEdit) await api(`/roles/${initial.id}`, { method: 'PATCH', body });
+      else await api('/roles', { method: 'POST', body });
       onSaved();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : tm.errorRoleGeneric);
@@ -71,6 +72,13 @@ function RoleForm({ initial, onCancel, onSaved, tm, t }) {
             </label>
           ))}
         </div>
+      </div>
+      <div>
+        <label className="checkbox-chip">
+          <input type="checkbox" checked={Boolean(form.unscoped)} onChange={() => setForm((f) => ({ ...f, unscoped: !f.unscoped }))} />
+          {tm.fullAccess}
+        </label>
+        <div className="section__note" style={{ marginTop: 4 }}>{tm.fullAccessHint}</div>
       </div>
       {error && <div className="login__error">{error}</div>}
       <div className="panel-form__actions">
@@ -123,7 +131,7 @@ function RolesPanel({ tm, t, roles, loading, error, refresh }) {
           <div key={role.id} className="card" style={{ padding: 16 }}>
             {formMode === role.id ? (
               <RoleForm
-                initial={{ id: role.id, name: role.name, permissions: { ...role.permissions } }}
+                initial={{ id: role.id, name: role.name, unscoped: Boolean(role.unscoped), permissions: { ...role.permissions } }}
                 tm={tm}
                 t={t}
                 onCancel={() => setFormMode(null)}
@@ -136,20 +144,21 @@ function RolesPanel({ tm, t, roles, loading, error, refresh }) {
                     <Avatar tint={tintFor(role.id)} initials={initialsFor(role.name)} />
                     <div className="who__name">{role.name}</div>
                   </div>
-                  {role.locked ? (
-                    <Tag scheme="neutral" title={tm.lockedRoleHint}><IconLock style={{ width: 12, height: 12 }} /> {tm.lockedRole}</Tag>
-                  ) : (
-                    <div className="row-actions">
+                  <div className="row-actions" style={{ alignItems: 'center' }}>
+                    {role.locked ? (
+                      <Tag scheme="neutral" title={tm.lockedRoleHint}><IconLock style={{ width: 12, height: 12 }} /> {tm.lockedRole}</Tag>
+                    ) : (
                       <button className="iconbtn" title={tm.editRole} onClick={() => setFormMode(role.id)}><IconEdit /></button>
-                      <button className="iconbtn" title={tm.deleteRole} onClick={() => onDelete(role)}><IconTrash /></button>
-                    </div>
-                  )}
+                    )}
+                    <button className="iconbtn" title={tm.deleteRole} onClick={() => onDelete(role)}><IconTrash /></button>
+                  </div>
                 </div>
                 <div className="checkbox-row" style={{ marginTop: 12 }}>
+                  {role.unscoped && <Tag scheme="good" title={tm.fullAccessHint}>{tm.fullAccess}</Tag>}
                   {SECTIONS.filter((s) => role.permissions?.[s]).map((s) => (
                     <Tag key={s} scheme="accent">{t(`nav.${s}`)}</Tag>
                   ))}
-                  {SECTIONS.every((s) => !role.permissions?.[s]) && <span className="section__note">—</span>}
+                  {!role.unscoped && SECTIONS.every((s) => !role.permissions?.[s]) && <span className="section__note">—</span>}
                 </div>
               </>
             )}

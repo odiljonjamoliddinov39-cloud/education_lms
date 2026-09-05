@@ -3,9 +3,9 @@ import cors from 'cors';
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import { requireAuth, requirePermission, signToken } from './auth.js';
-import { countAdmins, createUser, deleteUser, findByEmail, findById, listUsers, updateUser } from './store.js';
+import { countUnscopedActive, createUser, deleteUser, findByEmail, findById, listUsers, updateUser } from './store.js';
 import { groups, students, lessons, homework } from './entities.js';
-import { seedDefaultRoles, listRoles, getRole, createRole, updateRole, deleteRole, normalizePermissions, hasPermission } from './roles.js';
+import { seedDefaultRoles, listRoles, getRole, createRole, updateRole, deleteRole, normalizePermissions, hasPermission, isUnscopedRole, countUnscopedRoles } from './roles.js';
 import { registerFileRoutes, UPLOAD_DIR } from './uploads.js';
 import { unlinkSync } from 'node:fs';
 import path from 'node:path';
@@ -111,11 +111,11 @@ app.patch('/api/users/:id', requireAuth, requirePermission('team'), (req, res) =
   }
 
   const demotesOrDeactivatesLastAdmin =
-    target.role === 'administrator' &&
-    ((patch.role && patch.role !== 'administrator') || patch.active === false) &&
-    countAdmins() <= 1;
+    isUnscopedRole(target.role) &&
+    ((patch.role && !isUnscopedRole(patch.role)) || patch.active === false) &&
+    countUnscopedActive() <= 1;
   if (demotesOrDeactivatesLastAdmin) {
-    return res.status(400).json({ error: 'Cannot remove the last remaining administrator' });
+    return res.status(400).json({ error: 'Cannot remove the last account with full, unscoped access' });
   }
 
   const updated = updateUser(req.params.id, patch);
@@ -126,8 +126,8 @@ app.delete('/api/users/:id', requireAuth, requirePermission('team'), (req, res) 
   const target = findById(req.params.id);
   if (!target) return res.status(404).json({ error: 'Account not found' });
   if (target.id === req.auth.sub) return res.status(400).json({ error: 'You cannot delete your own account' });
-  if (target.role === 'administrator' && countAdmins() <= 1) {
-    return res.status(400).json({ error: 'Cannot remove the last remaining administrator' });
+  if (isUnscopedRole(target.role) && countUnscopedActive() <= 1) {
+    return res.status(400).json({ error: 'Cannot remove the last account with full, unscoped access' });
   }
   deleteUser(req.params.id);
   res.status(204).end();
@@ -139,9 +139,9 @@ app.get('/api/roles', requireAuth, requirePermission('team'), (req, res) => {
 });
 
 app.post('/api/roles', requireAuth, requirePermission('team'), (req, res) => {
-  const { name, permissions } = req.body || {};
+  const { name, permissions, unscoped } = req.body || {};
   if (!name || !name.trim()) return res.status(400).json({ error: 'Role name is required' });
-  const row = createRole({ name: name.trim(), permissions });
+  const row = createRole({ name: name.trim(), permissions, unscoped });
   res.status(201).json({ item: row });
 });
 
@@ -150,13 +150,22 @@ app.patch('/api/roles/:id', requireAuth, requirePermission('team'), (req, res) =
   if (!role) return res.status(404).json({ error: 'Role not found' });
   if (role.locked) return res.status(400).json({ error: 'The Administrator role cannot be changed' });
 
-  const { name, permissions } = req.body || {};
+  const { name, permissions, unscoped } = req.body || {};
   const patch = {};
   if (name !== undefined) {
     if (!name.trim()) return res.status(400).json({ error: 'Role name is required' });
     patch.name = name.trim();
   }
   if (permissions !== undefined) patch.permissions = normalizePermissions(permissions);
+  if (unscoped !== undefined) {
+    // Guard here too, not just on delete/user-removal: flipping the last
+    // unscoped role's flag off is the same "nobody has full access
+    // anymore" outcome as deleting it.
+    if (role.unscoped && !unscoped && countUnscopedRoles() <= 1) {
+      return res.status(400).json({ error: 'Cannot remove full access from the last unscoped role' });
+    }
+    patch.unscoped = Boolean(unscoped);
+  }
 
   res.json({ item: updateRole(req.params.id, patch) });
 });
@@ -164,10 +173,12 @@ app.patch('/api/roles/:id', requireAuth, requirePermission('team'), (req, res) =
 app.delete('/api/roles/:id', requireAuth, requirePermission('team'), (req, res) => {
   const role = getRole(req.params.id);
   if (!role) return res.status(404).json({ error: 'Role not found' });
-  if (role.locked) return res.status(400).json({ error: 'The Administrator role cannot be deleted' });
   const inUse = listUsers().filter((u) => u.role === req.params.id).length;
   if (inUse > 0) {
     return res.status(400).json({ error: `Cannot delete: ${inUse} account${inUse === 1 ? '' : 's'} still ${inUse === 1 ? 'has' : 'have'} this role` });
+  }
+  if (role.unscoped && countUnscopedRoles() <= 1) {
+    return res.status(400).json({ error: 'Cannot delete the last role with full, unscoped access — create another one first' });
   }
   deleteRole(req.params.id);
   res.status(204).end();
@@ -369,12 +380,12 @@ app.post('/api/students/:id/student-login', requireAuth, requirePermission('stud
   res.status(201).json({ email, password });
 });
 
-// Every role except the locked administrator role only sees/manages
-// lessons, homework, materials, and ratings for the groups they're
-// personally assigned to teach (Group.teacherIds) — administrator is
-// definitionally the one role with unscoped, system-wide access.
+// Every role except one marked `unscoped` (Administrator, by default —
+// but any role can carry this flag, so it isn't tied to that specific
+// id) only sees/manages lessons, homework, materials, and ratings for
+// the groups they're personally assigned to teach (Group.teacherIds).
 function isScopedToOwnGroups(auth) {
-  return auth.role !== 'administrator';
+  return !isUnscopedRole(auth.role);
 }
 function assignedGroupIds(userId) {
   return groups.list().filter((g) => (g.teacherIds || []).includes(userId)).map((g) => g.id);
