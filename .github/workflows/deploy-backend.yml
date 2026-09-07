@@ -13,14 +13,13 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
+      - name: Set up SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.VULTR_SSH_KEY_B64 }}" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H ${{ secrets.VULTR_HOST }} >> ~/.ssh/known_hosts
+
       - name: SSH in and pull + restart
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: ${{ secrets.VULTR_HOST }}
-          username: ${{ secrets.VULTR_USER }}
-          key: ${{ secrets.VULTR_SSH_KEY }}
-          script: |
-            cd ~/education_lms
-            git pull
-            npm install
-            systemctl restart education-lms-api
+        run: |
+          ssh -i ~/.ssh/deploy_key ${{ secrets.VULTR_USER }}@${{ secrets.VULTR_HOST }} "cd ~/education_lms && git pull && npm install && systemctl restart education-lms-api"
