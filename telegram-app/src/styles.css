@@ -401,6 +401,10 @@ button.retry {
 }
 .login-submit:disabled { opacity: 0.6; cursor: default; box-shadow: none; }
 
+.login__footer { display: flex; align-items: center; gap: 8px; }
+.login__footer-mark { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line); background: #fff; flex-shrink: 0; }
+.login__footer span { font: 700 12px 'Archivo'; letter-spacing: 0.01em; color: var(--muted); }
+
 .logout-btn {
   border: 1px solid var(--line); background: var(--surface); color: var(--muted);
   border-radius: 10px; padding: 6px 10px; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; flex-shrink: 0;

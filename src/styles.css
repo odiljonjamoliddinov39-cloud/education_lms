@@ -401,7 +401,7 @@ select { cursor: pointer; }
 .tag-btn:disabled { cursor: default; opacity: 0.7; }
 
 /* ---------- Login ---------- */
-.login { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--paper); padding: 24px; position: relative; }
+.login { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; background: var(--paper); padding: 24px; position: relative; }
 .login__lang { position: absolute; top: 24px; right: 24px; }
 .login__card {
   width: 100%; max-width: 380px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px;
@@ -414,6 +414,9 @@ select { cursor: pointer; }
 .login__title { font: 700 22px 'Archivo'; }
 .login__note { font: 400 13px 'IBM Plex Sans'; color: var(--muted); margin-top: -10px; }
 .login__error { background: var(--bad-soft); color: var(--bad); font: 600 12.5px 'IBM Plex Sans'; padding: 10px 12px; border-radius: 12px; }
+.login__footer { display: flex; align-items: center; gap: 8px; }
+.login__footer-mark { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line); background: #fff; flex-shrink: 0; }
+.login__footer span { font: 700 12.5px 'Archivo'; letter-spacing: 0.01em; color: var(--muted); }
 
 /* ---------- Inline panel form (Team & Roles) ---------- */
 .panel-form {

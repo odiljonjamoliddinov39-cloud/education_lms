@@ -66,6 +66,11 @@ export default function Login() {
           {busy ? t('login.signingIn') : t('login.signIn')}
         </button>
       </form>
+
+      <div className="login__footer">
+        <img src="/space-engineering-mark.png" alt="" className="login__footer-mark" />
+        <span>Space Engineering</span>
+      </div>
     </div>
   );
 }

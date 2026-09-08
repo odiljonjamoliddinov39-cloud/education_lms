@@ -40,6 +40,11 @@ export default function Login({ onSuccess }) {
         {error && <p className="upload-error" style={{ margin: 0 }}>{error}</p>}
         <button type="submit" className="login-submit" disabled={busy}>{busy ? t('login.signingIn') : t('login.submit')}</button>
       </form>
+
+      <div className="login__footer">
+        <img src="/space-engineering-mark.png" alt="" className="login__footer-mark" />
+        <span>Space Engineering</span>
+      </div>
     </div>
   );
 }
