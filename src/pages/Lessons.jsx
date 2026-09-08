@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { api, ApiError } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -157,90 +157,90 @@ export default function Lessons() {
               <tr><td colSpan={6} style={{ color: 'var(--muted)' }}>{le.noLessons}</td></tr>
             ) : (
               lessons.map((l) => {
-                const isOpen = expanded.has(l.id);
                 const fileCount = l.materials?.length || 0;
                 return (
-                  <Fragment key={l.id}>
-                    <tr>
-                      <td className="date">{l.date}</td>
-                      <td className="who__name">
-                        <button className="link-btn" onClick={() => toggleExpand(l.id)}>{l.topic}</button>
-                      </td>
-                      <td><Tag scheme="neutral">{groupName(l.groupId)}</Tag></td>
-                      <td>
-                        <button className="link-btn" onClick={() => toggleExpand(l.id)}>
-                          {tr.files.count(fileCount)}
-                        </button>
-                      </td>
-                      <td><Tag scheme={l.status === 'published' ? 'good' : 'neutral'}>{l.status === 'published' ? le.statusPublished : le.statusDraft}</Tag></td>
-                      <td>
-                        {canEdit && (
-                          <div className="row-actions">
-                            <button className="iconbtn" title={t('common.edit')} onClick={() => startEdit(l)}><IconEdit /></button>
-                            <button className="iconbtn" title={t('common.delete')} onClick={() => onDelete(l)}><IconTrash /></button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                    {isOpen && (
-                      <tr>
-                        <td colSpan={6} style={{ background: 'var(--surface-2)', padding: 0 }}>
-                          <FileManager
-                            basePath="lessons"
-                            recordId={l.id}
-                            fieldName="materials"
-                            files={l.materials || []}
-                            label={le.colMaterials}
-                            canEdit={canEdit}
-                            allowLink
-                            onChange={refresh}
-                          />
-                          <div className="roster">
-                            <div className="section__note" style={{ fontWeight: 700, color: 'var(--ink)', padding: '10px 0 4px' }}>{le.attendance}</div>
-                            {rosterFor(l.groupId).length === 0 && <div className="section__note">{le.noStudentsInGroup}</div>}
-                            {rosterFor(l.groupId).map((s) => {
-                              const record = l.attendance?.[s.id];
-                              const present = record ? record.present : null;
-                              return (
-                                <div className="roster__row" style={{ cursor: 'default' }} key={s.id}>
-                                  <Avatar tint={1} initials={initialsFor(s.name)} />
-                                  <span className="roster__name">{s.name}</span>
-                                  <span style={{ flex: 1 }} />
-                                  {present === null && <span className="section__note">{le.notMarked}</span>}
-                                  <div className="row-actions">
-                                    <button
-                                      type="button"
-                                      className="btn btn--sm"
-                                      style={present === true ? { background: 'var(--good)', color: '#fff', borderColor: 'var(--good)' } : undefined}
-                                      onClick={() => markAttendance(l, s.id, true)}
-                                      disabled={!canEdit}
-                                    >
-                                      {le.present}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="btn btn--sm"
-                                      style={present === false ? { background: 'var(--bad)', color: '#fff', borderColor: 'var(--bad)' } : undefined}
-                                      onClick={() => markAttendance(l, s.id, false)}
-                                      disabled={!canEdit}
-                                    >
-                                      {le.absent}
-                                    </button>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
+                  <tr key={l.id}>
+                    <td className="date">{l.date}</td>
+                    <td className="who__name">
+                      <button className="link-btn" onClick={() => toggleExpand(l.id)}>{l.topic}</button>
+                    </td>
+                    <td><Tag scheme="neutral">{groupName(l.groupId)}</Tag></td>
+                    <td>
+                      <button className="link-btn" onClick={() => toggleExpand(l.id)}>
+                        {tr.files.count(fileCount)}
+                      </button>
+                    </td>
+                    <td><Tag scheme={l.status === 'published' ? 'good' : 'neutral'}>{l.status === 'published' ? le.statusPublished : le.statusDraft}</Tag></td>
+                    <td>
+                      {canEdit && (
+                        <div className="row-actions">
+                          <button className="iconbtn" title={t('common.edit')} onClick={() => startEdit(l)}><IconEdit /></button>
+                          <button className="iconbtn" title={t('common.delete')} onClick={() => onDelete(l)}><IconTrash /></button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
                 );
               })
             )}
           </tbody>
         </table>
       </div>
+
+      {lessons.filter((l) => expanded.has(l.id)).map((l) => (
+        <div className="row-detail" key={l.id}>
+          <div className="row-detail__head">{l.topic} — {groupName(l.groupId)}</div>
+          <FileManager
+            basePath="lessons"
+            recordId={l.id}
+            fieldName="materials"
+            files={l.materials || []}
+            label={le.colMaterials}
+            canEdit={canEdit}
+            allowLink
+            onChange={refresh}
+          />
+          <div className="roster">
+            <div className="section__note" style={{ fontWeight: 700, color: 'var(--ink)', padding: '10px 0 4px' }}>{le.attendance}</div>
+            {rosterFor(l.groupId).length === 0 && <div className="section__note">{le.noStudentsInGroup}</div>}
+            {rosterFor(l.groupId).map((s) => {
+              const record = l.attendance?.[s.id];
+              const present = record ? record.present : null;
+              return (
+                <div className="roster__row" style={{ cursor: 'default' }} key={s.id}>
+                  <div className="roster__who">
+                    <Avatar tint={1} initials={initialsFor(s.name)} />
+                    <span className="roster__name">{s.name}</span>
+                  </div>
+                  <div className="roster__attend">
+                    {present === null && <span className="section__note">{le.notMarked}</span>}
+                    <div className="row-actions">
+                      <button
+                        type="button"
+                        className="btn btn--sm"
+                        style={present === true ? { background: 'var(--good)', color: '#fff', borderColor: 'var(--good)' } : undefined}
+                        onClick={() => markAttendance(l, s.id, true)}
+                        disabled={!canEdit}
+                      >
+                        {le.present}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn--sm"
+                        style={present === false ? { background: 'var(--bad)', color: '#fff', borderColor: 'var(--bad)' } : undefined}
+                        onClick={() => markAttendance(l, s.id, false)}
+                        disabled={!canEdit}
+                      >
+                        {le.absent}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

@@ -234,96 +234,96 @@ export default function Homework() {
               homework.map((hw) => {
                 const { done, total, pct } = progressFor(hw);
                 const [scheme, label] = statusFor(pct, hw_);
-                const isOpen = expanded.has(hw.id);
                 return (
-                  <Fragment key={hw.id}>
-                    <tr>
-                      <td className="who__name">
-                        <button className="link-btn" onClick={() => toggleExpand(hw.id)}>{hw.title}</button>
-                      </td>
-                      <td><Tag scheme="neutral">{groupName(hw.groupId)}</Tag></td>
-                      <td className="date">{hw.assignedDate}</td>
-                      <td className="date">{hw.dueDate}</td>
-                      <td style={{ minWidth: 140 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <div className="progress" style={{ flex: 1 }}><span style={{ width: `${pct}%`, background: fillColor(pct) }} /></div>
-                          <span className="mono" style={{ fontSize: 11.5, color: 'var(--muted)', flexShrink: 0 }}>{done}/{total}</span>
+                  <tr key={hw.id}>
+                    <td className="who__name">
+                      <button className="link-btn" onClick={() => toggleExpand(hw.id)}>{hw.title}</button>
+                    </td>
+                    <td><Tag scheme="neutral">{groupName(hw.groupId)}</Tag></td>
+                    <td className="date">{hw.assignedDate}</td>
+                    <td className="date">{hw.dueDate}</td>
+                    <td style={{ minWidth: 140 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <div className="progress" style={{ flex: 1 }}><span style={{ width: `${pct}%`, background: fillColor(pct) }} /></div>
+                        <span className="mono" style={{ fontSize: 11.5, color: 'var(--muted)', flexShrink: 0 }}>{done}/{total}</span>
+                      </div>
+                    </td>
+                    <td><Tag scheme={scheme}>{label}</Tag></td>
+                    <td>
+                      {canEdit && (
+                        <div className="row-actions">
+                          <button className="iconbtn" title={t('common.edit')} onClick={() => startEdit(hw)}><IconEdit /></button>
+                          <button className="iconbtn" title={t('common.delete')} onClick={() => onDelete(hw)}><IconTrash /></button>
                         </div>
-                      </td>
-                      <td><Tag scheme={scheme}>{label}</Tag></td>
-                      <td>
-                        {canEdit && (
-                          <div className="row-actions">
-                            <button className="iconbtn" title={t('common.edit')} onClick={() => startEdit(hw)}><IconEdit /></button>
-                            <button className="iconbtn" title={t('common.delete')} onClick={() => onDelete(hw)}><IconTrash /></button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                    {isOpen && (
-                      <tr>
-                        <td colSpan={7} style={{ background: 'var(--surface-2)', padding: 0 }}>
-                          <FileManager
-                            basePath="homework"
-                            recordId={hw.id}
-                            fieldName="attachments"
-                            files={hw.attachments || []}
-                            label={tr.files.attachments}
-                            canEdit={canEdit}
-                            onChange={refresh}
-                          />
-                          <div className="roster">
-                            {rosterFor(hw.groupId).length === 0 && <div className="section__note">{hw_.noStudentsInGroup}</div>}
-                            {rosterFor(hw.groupId).map((s) => {
-                              const submission = hw.submissions?.[s.id] || {};
-                              const submitted = Boolean(submission.submitted);
-                              const fileCount = submission.files?.length || 0;
-                              const detailKey = `${hw.id}:${s.id}`;
-                              const detailOpen = expandedSubmissions.has(detailKey);
-                              return (
-                                <Fragment key={s.id}>
-                                  <label className="roster__row">
-                                    <Avatar tint={1} initials={initialsFor(s.name)} />
-                                    <span className="roster__name">{s.name}</span>
-                                    <span style={{ flex: 1 }} />
-                                    {fileCount > 0 && (
-                                      <button
-                                        type="button"
-                                        className="btn btn--ghost btn--sm"
-                                        onClick={() => toggleSubmissionDetail(hw.id, s.id)}
-                                      >
-                                        {hw_.viewSubmission} ({fileCount})
-                                      </button>
-                                    )}
-                                    <input
-                                      type="checkbox"
-                                      checked={submitted}
-                                      onChange={(e) => toggleSubmission(hw, s.id, e.target.checked)}
-                                    />
-                                    <span className="section__note">{submitted ? hw_.submitted : hw_.notSubmitted}</span>
-                                  </label>
-                                  {detailOpen && (
-                                    <SubmissionDetail
-                                      hw={hw}
-                                      student={s}
-                                      submission={submission}
-                                      onSaved={refresh}
-                                    />
-                                  )}
-                                </Fragment>
-                              );
-                            })}
-                          </div>
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
+                      )}
+                    </td>
+                  </tr>
                 );
               })
             )}
           </tbody>
         </table>
       </div>
+
+      {homework.filter((hw) => expanded.has(hw.id)).map((hw) => (
+        <div className="row-detail" key={hw.id}>
+          <div className="row-detail__head">{hw.title} — {groupName(hw.groupId)}</div>
+          <FileManager
+            basePath="homework"
+            recordId={hw.id}
+            fieldName="attachments"
+            files={hw.attachments || []}
+            label={tr.files.attachments}
+            canEdit={canEdit}
+            onChange={refresh}
+          />
+          <div className="roster">
+            {rosterFor(hw.groupId).length === 0 && <div className="section__note">{hw_.noStudentsInGroup}</div>}
+            {rosterFor(hw.groupId).map((s) => {
+              const submission = hw.submissions?.[s.id] || {};
+              const submitted = Boolean(submission.submitted);
+              const fileCount = submission.files?.length || 0;
+              const detailKey = `${hw.id}:${s.id}`;
+              const detailOpen = expandedSubmissions.has(detailKey);
+              return (
+                <Fragment key={s.id}>
+                  <label className="roster__row">
+                    <div className="roster__who">
+                      <Avatar tint={1} initials={initialsFor(s.name)} />
+                      <span className="roster__name">{s.name}</span>
+                    </div>
+                    <div className="roster__attend">
+                      {fileCount > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--sm"
+                          onClick={() => toggleSubmissionDetail(hw.id, s.id)}
+                        >
+                          {hw_.viewSubmission} ({fileCount})
+                        </button>
+                      )}
+                      <input
+                        type="checkbox"
+                        checked={submitted}
+                        onChange={(e) => toggleSubmission(hw, s.id, e.target.checked)}
+                      />
+                      <span className="section__note">{submitted ? hw_.submitted : hw_.notSubmitted}</span>
+                    </div>
+                  </label>
+                  {detailOpen && (
+                    <SubmissionDetail
+                      hw={hw}
+                      student={s}
+                      submission={submission}
+                      onSaved={refresh}
+                    />
+                  )}
+                </Fragment>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
