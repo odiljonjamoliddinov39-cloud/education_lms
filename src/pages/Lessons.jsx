@@ -4,10 +4,15 @@ import { useApiList } from '../hooks/useApiList.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Tag from '../components/Tag.jsx';
+import Avatar from '../components/Avatar.jsx';
 import FileManager from '../components/FileManager.jsx';
 import { IconPlus, IconEdit, IconTrash } from '../components/icons.jsx';
 
 const emptyForm = { date: '', topic: '', groupId: '', status: 'draft' };
+
+function initialsFor(name) {
+  return name.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
+}
 
 export default function Lessons() {
   const { role } = useAuth();
@@ -18,7 +23,9 @@ export default function Lessons() {
 
   const { items: lessons, loading, error, refresh } = useApiList('/lessons');
   const { items: groups } = useApiList('/groups');
+  const { items: students } = useApiList('/students');
   const groupName = (id) => groups.find((g) => g.id === id)?.name || 'Unassigned';
+  const rosterFor = (groupId) => students.filter((s) => s.groupId === groupId);
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -72,6 +79,15 @@ export default function Lessons() {
       next.has(id) ? next.delete(id) : next.add(id);
       return next;
     });
+  }
+
+  async function markAttendance(lesson, studentId, present) {
+    try {
+      await api(`/lessons/${lesson.id}/attendance/${studentId}`, { method: 'PATCH', body: { present } });
+      await refresh();
+    } catch (err) {
+      alert(err.message);
+    }
   }
 
   return (
@@ -179,6 +195,42 @@ export default function Lessons() {
                             allowLink
                             onChange={refresh}
                           />
+                          <div className="roster">
+                            <div className="section__note" style={{ fontWeight: 700, color: 'var(--ink)', padding: '10px 0 4px' }}>{le.attendance}</div>
+                            {rosterFor(l.groupId).length === 0 && <div className="section__note">{le.noStudentsInGroup}</div>}
+                            {rosterFor(l.groupId).map((s) => {
+                              const record = l.attendance?.[s.id];
+                              const present = record ? record.present : null;
+                              return (
+                                <div className="roster__row" style={{ cursor: 'default' }} key={s.id}>
+                                  <Avatar tint={1} initials={initialsFor(s.name)} />
+                                  <span className="roster__name">{s.name}</span>
+                                  <span style={{ flex: 1 }} />
+                                  {present === null && <span className="section__note">{le.notMarked}</span>}
+                                  <div className="row-actions">
+                                    <button
+                                      type="button"
+                                      className="btn btn--sm"
+                                      style={present === true ? { background: 'var(--good)', color: '#fff', borderColor: 'var(--good)' } : undefined}
+                                      onClick={() => markAttendance(l, s.id, true)}
+                                      disabled={!canEdit}
+                                    >
+                                      {le.present}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btn--sm"
+                                      style={present === false ? { background: 'var(--bad)', color: '#fff', borderColor: 'var(--bad)' } : undefined}
+                                      onClick={() => markAttendance(l, s.id, false)}
+                                      disabled={!canEdit}
+                                    >
+                                      {le.absent}
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
                         </td>
                       </tr>
                     )}

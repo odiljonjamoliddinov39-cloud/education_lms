@@ -134,6 +134,8 @@ export const translations = {
       noLessons: 'No lessons yet.', loading: 'Loading…',
       confirmDelete: (topic) => `Delete "${topic}"? This can't be undone.`,
       errorGeneric: 'Could not save the lesson',
+      attendance: 'Attendance', present: 'Present', absent: 'Absent', notMarked: 'Not marked yet',
+      noStudentsInGroup: 'No students in this group yet.',
     },
     homework: {
       title: 'Assignments', newAssignment: 'New Assignment',
@@ -288,6 +290,8 @@ export const translations = {
       noLessons: 'Уроков пока нет.', loading: 'Загрузка…',
       confirmDelete: (topic) => `Удалить «${topic}»? Это действие необратимо.`,
       errorGeneric: 'Не удалось сохранить урок',
+      attendance: 'Посещаемость', present: 'Присутствовал', absent: 'Отсутствовал', notMarked: 'Ещё не отмечено',
+      noStudentsInGroup: 'В этой группе пока нет студентов.',
     },
     homework: {
       title: 'Задания', newAssignment: 'Новое задание',
@@ -442,6 +446,8 @@ export const translations = {
       noLessons: "Hali darslar yo'q.", loading: 'Yuklanmoqda…',
       confirmDelete: (topic) => `"${topic}" o'chirilsinmi? Buni ortga qaytarib bo'lmaydi.`,
       errorGeneric: "Darsni saqlab bo'lmadi",
+      attendance: "Yo'qlama", present: 'Keldi', absent: 'Kelmadi', notMarked: 'Hali belgilanmagan',
+      noStudentsInGroup: "Bu guruhda hali o'quvchilar yo'q.",
     },
     homework: {
       title: 'Topshiriqlar', newAssignment: 'Yangi topshiriq',
