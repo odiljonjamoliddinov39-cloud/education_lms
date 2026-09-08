@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api, ApiError } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
+import { useAuth } from '../auth/AuthContext.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
@@ -145,7 +146,9 @@ function tintFor(id) {
   return hash + 1;
 }
 
-export default function Parents() {
+export default function Parents({ openConversation }) {
+  const { role } = useAuth();
+  const canMessage = Boolean(role?.permissions?.messages);
   const { t, tr } = useLanguage();
   const pa = tr.parents;
   const fl = tr.fields;
@@ -158,6 +161,20 @@ export default function Parents() {
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loginPanelId, setLoginPanelId] = useState(null);
+  const [messagingId, setMessagingId] = useState(null);
+
+  async function onMessage(s) {
+    if (!s.parentLoginEmail || messagingId) return;
+    setMessagingId(s.id);
+    try {
+      const { id } = await api(`/students/${s.id}/conversation`, { method: 'POST' });
+      openConversation?.(id);
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : pa.errorGeneric);
+    } finally {
+      setMessagingId(null);
+    }
+  }
 
   function startEdit(s) {
     setLoginPanelId(null);
@@ -267,7 +284,16 @@ export default function Parents() {
                     <div className="row-actions">
                       <button className="iconbtn" title={pa.editContact} onClick={() => startEdit(s)}><IconEdit /></button>
                       <button className="iconbtn" title={pa.login.openPanel} onClick={() => toggleLoginPanel(s)}><IconSend /></button>
-                      <button className="iconbtn" title={pa.message}><IconMessage /></button>
+                      {canMessage && (
+                        <button
+                          className="iconbtn"
+                          title={s.parentLoginEmail ? pa.message : pa.messageNoLogin}
+                          disabled={!s.parentLoginEmail || messagingId === s.id}
+                          onClick={() => onMessage(s)}
+                        >
+                          <IconMessage />
+                        </button>
+                      )}
                       <button className="iconbtn" title={pa.call}><IconPhone /></button>
                     </div>
                   </td>

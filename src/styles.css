@@ -201,6 +201,8 @@ h1, h2, h3 { font-family: 'Archivo', sans-serif; text-wrap: balance; margin: 0; 
 }
 .iconbtn svg { width: 17px; height: 17px; }
 .iconbtn:hover { color: var(--ink); border-color: var(--muted); }
+.iconbtn:disabled { opacity: 0.4; cursor: default; }
+.iconbtn:disabled:hover { color: var(--muted); border-color: var(--line); }
 .iconbtn__dot { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); border: 1.5px solid var(--surface); }
 .topbar__menu { display: none; }
 

@@ -110,7 +110,7 @@ export const translations = {
     parents: {
       title: 'Parent Directory', subtitle: 'Linked via student roster',
       colStudent: 'Student', colParent: 'Parent / Guardian', colPhone: 'Phone', colEmail: 'Email',
-      colLastContact: 'Last Contact', editContact: 'Edit contact', message: 'Message', call: 'Call',
+      colLastContact: 'Last Contact', editContact: 'Edit contact', message: 'Message', messageNoLogin: 'No parent login yet', call: 'Call',
       loading: 'Loading…', errorGeneric: 'Could not save this contact', saveContact: 'Save Contact',
       login: {
         openPanel: 'Manage login', title: 'Parent & student login',
@@ -275,7 +275,7 @@ export const translations = {
     parents: {
       title: 'Справочник родителей', subtitle: 'Связано со списком студентов',
       colStudent: 'Студент', colParent: 'Родитель / опекун', colPhone: 'Телефон', colEmail: 'Email',
-      colLastContact: 'Последний контакт', editContact: 'Изменить контакт', message: 'Сообщение', call: 'Звонок',
+      colLastContact: 'Последний контакт', editContact: 'Изменить контакт', message: 'Сообщение', messageNoLogin: 'У родителя ещё нет входа', call: 'Звонок',
       loading: 'Загрузка…', errorGeneric: 'Не удалось сохранить контакт', saveContact: 'Сохранить контакт',
       login: {
         openPanel: 'Управлять входом', title: 'Вход для родителя и студента',
@@ -440,7 +440,7 @@ export const translations = {
     parents: {
       title: 'Ota-onalar ro\'yxati', subtitle: "O'quvchilar ro'yxati orqali bog'langan",
       colStudent: "O'quvchi", colParent: 'Ota-ona', colPhone: 'Telefon', colEmail: 'Email',
-      colLastContact: "So'nggi aloqa", editContact: 'Aloqani tahrirlash', message: 'Xabar', call: "Qo'ng'iroq",
+      colLastContact: "So'nggi aloqa", editContact: 'Aloqani tahrirlash', message: 'Xabar', messageNoLogin: "Ota-onaning hali kirishi yo'q", call: "Qo'ng'iroq",
       loading: 'Yuklanmoqda…', errorGeneric: "Aloqani saqlab bo'lmadi", saveContact: 'Aloqani saqlash',
       login: {
         openPanel: "Kirishni boshqarish", title: "Ota-ona va o'quvchi kirishi",

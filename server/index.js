@@ -8,7 +8,7 @@ import { groups, students, lessons, homework } from './entities.js';
 import { seedDefaultRoles, listRoles, getRole, createRole, updateRole, deleteRole, normalizePermissions, hasPermission, isUnscopedRole, countUnscopedRoles } from './roles.js';
 import { registerFileRoutes, UPLOAD_DIR, upload, handleUploadError, buildFileMeta } from './uploads.js';
 import {
-  getConversation, listConversationsForStaff,
+  findOrCreateConversation, getConversation, listConversationsForStaff,
   listMessages, addMessage, markRead, setTyping, isTyping, getMessageFile,
 } from './conversations.js';
 import { unlinkSync } from 'node:fs';
@@ -376,6 +376,20 @@ app.post('/api/students/:id/parent-login/reset', requireAuth, requirePermission(
   if (!account) return res.status(404).json({ error: 'No parent login exists for this student yet' });
   const { password } = resetParentPassword(account.id);
   res.json({ email: account.email, password });
+});
+
+// Used by the Parents page's message button to jump straight into a chat
+// with that student's parent — finds (or lazily creates) the conversation
+// so staff can reach out first, not just reply once a parent has written.
+// Requires both permissions since it's a students-page action that lands
+// in the messages inbox.
+app.post('/api/students/:id/conversation', requireAuth, requirePermission('students'), requirePermission('messages'), (req, res) => {
+  const student = students.get(req.params.id);
+  if (!student) return res.status(404).json({ error: 'Student not found' });
+  const account = parentAccountForStudent(student.id);
+  if (!account) return res.status(400).json({ error: 'This student has no parent login yet' });
+  const conversation = findOrCreateConversation('parent', account.id);
+  res.json({ id: conversation.id });
 });
 
 app.post('/api/students/:id/student-login', requireAuth, requirePermission('students'), (req, res) => {

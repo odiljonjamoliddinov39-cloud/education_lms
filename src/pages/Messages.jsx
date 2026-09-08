@@ -91,7 +91,7 @@ function Bubble({ conversationId, message, mine }) {
   );
 }
 
-export default function Messages() {
+export default function Messages({ initialConversationId, onConsumeInitialConversation }) {
   const { tr } = useLanguage();
   const ms = tr.messages;
   const { items: conversations, refresh: refreshList } = useApiList('/conversations');
@@ -133,6 +133,16 @@ export default function Messages() {
     setPartyTyping(false);
     loadMessages(id);
   }
+
+  // Arriving from elsewhere (e.g. the Parents page's message button) with
+  // a specific conversation already in hand — open straight to it.
+  useEffect(() => {
+    if (initialConversationId) {
+      selectConversation(initialConversationId);
+      onConsumeInitialConversation?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialConversationId]);
 
   useEffect(() => {
     if (!selectedId) return undefined;

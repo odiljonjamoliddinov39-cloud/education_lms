@@ -33,6 +33,7 @@ function Dashboard() {
   const allowedPages = pagesFor(role);
   const [active, setActive] = useState(() => defaultPageFor(role));
   const [navOpen, setNavOpen] = useState(false);
+  const [messagesTarget, setMessagesTarget] = useState(null);
 
   useEffect(() => {
     if (!canAccess(role, active)) setActive(defaultPageFor(role));
@@ -46,12 +47,24 @@ function Dashboard() {
     setNavOpen(false);
   }
 
+  // Lets a page (e.g. the Parents page's message button) jump straight
+  // into a specific conversation instead of only being reachable from
+  // the Messages page's own conversation list.
+  function openConversation(conversationId) {
+    setMessagesTarget(conversationId);
+    navigate('messages');
+  }
+
   return (
     <div className="app">
       <Sidebar active={active} onNavigate={navigate} allowedPages={allowedPages} open={navOpen} onClose={() => setNavOpen(false)} />
       <div className="main">
         <Topbar title={t(`nav.${navKey}`)} onMenuClick={() => setNavOpen(true)} />
-        <Component />
+        <Component
+          openConversation={openConversation}
+          initialConversationId={active === 'messages' ? messagesTarget : null}
+          onConsumeInitialConversation={() => setMessagesTarget(null)}
+        />
       </div>
     </div>
   );
