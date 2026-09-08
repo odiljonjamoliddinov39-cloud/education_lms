@@ -19,7 +19,6 @@ export const translations = {
     },
     topbar: {
       searchPlaceholder: 'Search students, groups, lessons…',
-      dateLabel: 'Monday, November 4',
     },
     common: {
       save: 'Save', saveChanges: 'Save Changes', saving: 'Saving…', cancel: 'Cancel',
@@ -193,7 +192,6 @@ export const translations = {
     },
     topbar: {
       searchPlaceholder: 'Поиск студентов, групп, уроков…',
-      dateLabel: 'Понедельник, 4 ноября',
     },
     common: {
       save: 'Сохранить', saveChanges: 'Сохранить изменения', saving: 'Сохранение…', cancel: 'Отмена',
@@ -367,7 +365,6 @@ export const translations = {
     },
     topbar: {
       searchPlaceholder: "O'quvchilar, guruhlar, darslarni qidirish…",
-      dateLabel: 'Dushanba, 4-noyabr',
     },
     common: {
       save: 'Saqlash', saveChanges: "O'zgarishlarni saqlash", saving: 'Saqlanmoqda…', cancel: 'Bekor qilish',
