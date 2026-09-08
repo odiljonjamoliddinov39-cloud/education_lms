@@ -59,7 +59,7 @@ function Dashboard() {
     <div className="app">
       <Sidebar active={active} onNavigate={navigate} allowedPages={allowedPages} open={navOpen} onClose={() => setNavOpen(false)} />
       <div className="main">
-        <Topbar title={t(`nav.${navKey}`)} onMenuClick={() => setNavOpen(true)} />
+        <Topbar title={t(`nav.${navKey}`)} onMenuClick={() => setNavOpen(true)} openConversation={openConversation} />
         <Component
           openConversation={openConversation}
           initialConversationId={active === 'messages' ? messagesTarget : null}

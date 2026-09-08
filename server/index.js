@@ -2,7 +2,7 @@ import 'dotenv/config';
 import cors from 'cors';
 import express from 'express';
 import bcrypt from 'bcryptjs';
-import { requireAuth, requirePermission, signToken } from './auth.js';
+import { requireAuth, requirePermission, requireUnscoped, signToken } from './auth.js';
 import { countUnscopedActive, createUser, deleteUser, findByEmail, findById, listUsers, updateUser } from './store.js';
 import { groups, students, lessons, homework } from './entities.js';
 import { seedDefaultRoles, listRoles, getRole, createRole, updateRole, deleteRole, normalizePermissions, hasPermission, isUnscopedRole, countUnscopedRoles } from './roles.js';
@@ -11,6 +11,7 @@ import {
   findOrCreateConversation, getConversation, listConversationsForStaff,
   listMessages, addMessage, markRead, setTyping, isTyping, getMessageFile,
 } from './conversations.js';
+import { createNotification, listNotificationsFor, markNotificationRead, markAllNotificationsRead } from './notifications.js';
 import { unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { createOrLinkParentAccount, resetParentPassword, parentAccountForStudent, generatePassword } from './parentAccounts.js';
@@ -334,11 +335,15 @@ app.post('/api/students', requireAuth, requirePermission('students'), (req, res)
     parentEmail: parentEmail || '',
     lastContact: lastContact || '',
   });
+  if (row.paymentStatus === 'overdue') {
+    createNotification({ type: 'payment_overdue', meta: { studentId: row.id, studentName: row.name, amountDue: row.amountDue }, actorId: req.auth.sub });
+  }
   res.status(201).json({ item: publicStudentRecord(row) });
 });
 
 app.patch('/api/students/:id', requireAuth, requirePermission('students'), (req, res) => {
-  if (!students.get(req.params.id)) return res.status(404).json({ error: 'Student not found' });
+  const existing = students.get(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Student not found' });
   const fields = ['name', 'groupId', 'paymentStatus', 'amountDue', 'dueDate', 'parentName', 'parentRelation', 'parentPhone', 'parentEmail', 'lastContact'];
   const patch = {};
   for (const f of fields) if (req.body?.[f] !== undefined) patch[f] = req.body[f];
@@ -347,7 +352,11 @@ app.patch('/api/students/:id', requireAuth, requirePermission('students'), (req,
     return res.status(400).json({ error: `paymentStatus must be one of: ${PAYMENT_STATUSES.join(', ')}` });
   }
   if (patch.amountDue !== undefined) patch.amountDue = Number(patch.amountDue) || 0;
-  res.json({ item: publicStudentRecord(students.update(req.params.id, patch)) });
+  const updated = students.update(req.params.id, patch);
+  if (patch.paymentStatus === 'overdue' && existing.paymentStatus !== 'overdue') {
+    createNotification({ type: 'payment_overdue', meta: { studentId: updated.id, studentName: updated.name, amountDue: updated.amountDue }, actorId: req.auth.sub });
+  }
+  res.json({ item: publicStudentRecord(updated) });
 });
 
 app.delete('/api/students/:id', requireAuth, requirePermission('students'), (req, res) => {
@@ -364,7 +373,7 @@ app.delete('/api/students/:id', requireAuth, requirePermission('students'), (req
 // the first child's password.
 app.post('/api/students/:id/parent-login', requireAuth, requirePermission('students'), (req, res) => {
   const { email } = req.body || {};
-  const result = createOrLinkParentAccount(req.params.id, email);
+  const result = createOrLinkParentAccount(req.params.id, email, req.auth.sub);
   if (!result.ok) return res.status(400).json({ error: result.error });
   res.status(201).json({ email: result.account.email, password: result.password, alreadyLinked: Boolean(result.alreadyLinked) });
 });
@@ -403,6 +412,7 @@ app.post('/api/students/:id/student-login', requireAuth, requirePermission('stud
   const password = generatePassword();
   const studentPasswordHash = bcrypt.hashSync(password, 10);
   students.update(student.id, { studentEmail: email, studentPasswordHash });
+  createNotification({ type: 'login_created', meta: { role: 'student', studentId: student.id, studentName: student.name, email }, actorId: req.auth.sub });
   res.status(201).json({ email, password });
 });
 
@@ -678,6 +688,21 @@ app.get('/api/conversations/:id/typing', requireAuth, requirePermission('message
   const conversation = getConversation(req.params.id);
   if (!conversation) return res.status(404).json({ error: 'Not found' });
   res.json({ typing: isTyping(conversation.id, 'party') });
+});
+
+// ---------- Notifications (admin-only — unscoped roles, not a configurable permission) ----------
+app.get('/api/notifications', requireAuth, requireUnscoped, (req, res) => {
+  res.json(listNotificationsFor(req.auth.sub));
+});
+
+app.post('/api/notifications/:id/read', requireAuth, requireUnscoped, (req, res) => {
+  markNotificationRead(req.params.id, req.auth.sub);
+  res.status(204).end();
+});
+
+app.post('/api/notifications/read-all', requireAuth, requireUnscoped, (req, res) => {
+  markAllNotificationsRead(req.auth.sub);
+  res.status(204).end();
 });
 
 registerTelegramRoutes(app);

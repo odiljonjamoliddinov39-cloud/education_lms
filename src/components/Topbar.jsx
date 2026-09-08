@@ -1,9 +1,10 @@
-import { IconSearch, IconBell, IconSun, IconMoon, IconMenu } from './icons.jsx';
+import { IconSearch, IconSun, IconMoon, IconMenu } from './icons.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import { useTheme } from '../theme/ThemeContext.jsx';
 import LanguageSwitcher from './LanguageSwitcher.jsx';
+import NotificationBell from './NotificationBell.jsx';
 
-export default function Topbar({ title, onMenuClick }) {
+export default function Topbar({ title, onMenuClick, openConversation }) {
   const { t } = useLanguage();
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -25,10 +26,7 @@ export default function Topbar({ title, onMenuClick }) {
       <button className="iconbtn" aria-label="Toggle dark mode" onClick={toggleTheme}>
         {isDark ? <IconSun /> : <IconMoon />}
       </button>
-      <button className="iconbtn" aria-label="Notifications">
-        <IconBell />
-        <span className="iconbtn__dot" />
-      </button>
+      <NotificationBell openConversation={openConversation} />
     </header>
   );
 }

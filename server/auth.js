@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken';
-import { hasPermission } from './roles.js';
+import { hasPermission, isUnscopedRole } from './roles.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-only-insecure-secret-change-me';
 const TOKEN_TTL = '12h';
@@ -49,4 +49,14 @@ export function requirePermission(section) {
     }
     next();
   };
+}
+
+// For routes that are inherently admin-only (notifications) rather than
+// gated by a configurable section — "unscoped" is this app's own term
+// for full, cross-group access (Administrator, by default).
+export function requireUnscoped(req, res, next) {
+  if (!req.auth || !isUnscopedRole(req.auth.role)) {
+    return res.status(403).json({ error: 'You do not have permission to do that' });
+  }
+  next();
 }

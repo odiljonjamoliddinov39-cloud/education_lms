@@ -169,6 +169,14 @@ export const translations = {
       recording: 'Recording…', typeMessage: 'Type a message…', voiceMessage: 'Voice message',
       back: 'Back', errorGeneric: 'Could not send that', micError: 'Could not access the microphone',
     },
+    notifications: {
+      title: 'Notifications', empty: 'No notifications yet.', markAllRead: 'Mark all as read',
+      message: (name, preview) => `New message from ${name}: "${preview}"`,
+      loginCreated: (roleLabel, studentName) => `${roleLabel} login created for ${studentName}`,
+      paymentOverdue: (studentName) => `${studentName}'s payment is now overdue`,
+      parent: 'Parent', student: 'Student',
+      justNow: 'Just now', minutesAgo: (n) => `${n}m ago`, hoursAgo: (n) => `${n}h ago`, daysAgo: (n) => `${n}d ago`,
+    },
   },
 
   ru: {
@@ -335,6 +343,14 @@ export const translations = {
       recording: 'Запись…', typeMessage: 'Введите сообщение…', voiceMessage: 'Голосовое сообщение',
       back: 'Назад', errorGeneric: 'Не удалось отправить', micError: 'Нет доступа к микрофону',
     },
+    notifications: {
+      title: 'Уведомления', empty: 'Уведомлений пока нет.', markAllRead: 'Отметить все как прочитанные',
+      message: (name, preview) => `Новое сообщение от ${name}: «${preview}»`,
+      loginCreated: (roleLabel, studentName) => `Создан вход (${roleLabel}) для ${studentName}`,
+      paymentOverdue: (studentName) => `Платёж ${studentName} просрочен`,
+      parent: 'Родитель', student: 'Студент',
+      justNow: 'Только что', minutesAgo: (n) => `${n} мин назад`, hoursAgo: (n) => `${n} ч назад`, daysAgo: (n) => `${n} дн назад`,
+    },
   },
 
   uz: {
@@ -500,6 +516,14 @@ export const translations = {
       attachFile: "Fayl biriktirish", recordVoice: 'Ovozli xabar yozish', stopRecording: "Yozishni to'xtatish",
       recording: 'Yozilmoqda…', typeMessage: 'Xabar yozing…', voiceMessage: 'Ovozli xabar',
       back: 'Orqaga', errorGeneric: "Yuborib bo'lmadi", micError: "Mikrofonga kirib bo'lmadi",
+    },
+    notifications: {
+      title: 'Bildirishnomalar', empty: "Hali bildirishnomalar yo'q.", markAllRead: "Barchasini o'qilgan deb belgilash",
+      message: (name, preview) => `${name} dan yangi xabar: "${preview}"`,
+      loginCreated: (roleLabel, studentName) => `${studentName} uchun ${roleLabel} kirishi yaratildi`,
+      paymentOverdue: (studentName) => `${studentName}ning to'lovi muddati o'tdi`,
+      parent: 'Ota-ona', student: "O'quvchi",
+      justNow: 'Hozirgina', minutesAgo: (n) => `${n} daqiqa oldin`, hoursAgo: (n) => `${n} soat oldin`, daysAgo: (n) => `${n} kun oldin`,
     },
   },
 };

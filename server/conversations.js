@@ -1,6 +1,7 @@
 import { createCollection } from './collection.js';
 import { getParentAccount, studentsForParent } from './parentAccounts.js';
 import { students } from './entities.js';
+import { createNotification } from './notifications.js';
 
 const conversations = createCollection('conversations');
 const messages = createCollection('messages');
@@ -118,6 +119,16 @@ export function addMessage(conversationId, { senderType, senderId, senderName, k
   if (senderType === 'staff') patch.staffLastReadAt = now;
   else patch.partyLastReadAt = now;
   conversations.update(conversationId, patch);
+
+  // A parent/student writing in is the one chat event admins actually
+  // need pinged about — staff replies don't need to notify staff.
+  if (senderType === 'party') {
+    createNotification({
+      type: 'message',
+      meta: { conversationId, partyName: senderName, preview: previewFor(kind, text || '') },
+    });
+  }
+
   return message;
 }
 

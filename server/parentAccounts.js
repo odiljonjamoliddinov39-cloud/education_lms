@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { createCollection } from './collection.js';
 import { students } from './entities.js';
+import { createNotification } from './notifications.js';
 
 const parentAccounts = createCollection('parentAccounts');
 
@@ -36,7 +37,7 @@ export function studentsForParent(accountId) {
 // enrolled needs one login, not two) — a password is only generated on
 // first creation, since regenerating it here would silently invalidate
 // credentials the parent may already be using for their first child.
-export function createOrLinkParentAccount(studentId, email) {
+export function createOrLinkParentAccount(studentId, email, actorId = null) {
   const student = students.get(studentId);
   if (!student) return { ok: false, error: 'Student not found' };
   if (!email || !email.includes('@')) return { ok: false, error: 'A valid email is required' };
@@ -53,6 +54,11 @@ export function createOrLinkParentAccount(studentId, email) {
   const password = generatePassword();
   const passwordHash = bcrypt.hashSync(password, 10);
   const account = parentAccounts.create({ email, passwordHash, studentIds: [studentId] });
+  createNotification({
+    type: 'login_created',
+    meta: { role: 'parent', studentId, studentName: student.name, email },
+    actorId,
+  });
   return { ok: true, account, password };
 }
 
