@@ -97,9 +97,17 @@ app.patch('/api/users/:id', requireAuth, requirePermission('team'), (req, res) =
   const target = findById(req.params.id);
   if (!target) return res.status(404).json({ error: 'Account not found' });
 
-  const { name, role, active, password } = req.body || {};
+  const { name, email, role, active, password } = req.body || {};
   const patch = {};
   if (name !== undefined) patch.name = name;
+  if (email !== undefined) {
+    if (!email || !email.includes('@')) return res.status(400).json({ error: 'A valid email is required' });
+    const existing = findByEmail(email);
+    if (existing && existing.id !== target.id) {
+      return res.status(409).json({ error: 'An account with that email already exists' });
+    }
+    patch.email = email;
+  }
   if (role !== undefined) {
     if (!getRole(role)) return res.status(400).json({ error: 'That role does not exist' });
     patch.role = role;

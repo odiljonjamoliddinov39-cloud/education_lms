@@ -184,6 +184,11 @@ export default function Team() {
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const [editingUser, setEditingUser] = useState(null);
+  const [editForm, setEditForm] = useState(null);
+  const [editError, setEditError] = useState('');
+  const [editBusy, setEditBusy] = useState(false);
+
   async function refresh() {
     setLoading(true);
     try {
@@ -203,7 +208,32 @@ export default function Team() {
 
   function startCreate() {
     setForm({ ...emptyAccountForm, role: roles[0]?.id || '' });
+    setEditingUser(null);
     setShowForm(true);
+  }
+
+  function startEdit(u) {
+    setEditingUser(u);
+    setEditForm({ name: u.name, email: u.email, role: u.role, password: '' });
+    setEditError('');
+    setShowForm(false);
+  }
+
+  async function onEditSave(e) {
+    e.preventDefault();
+    setEditError('');
+    setEditBusy(true);
+    try {
+      const body = { name: editForm.name, email: editForm.email, role: editForm.role };
+      if (editForm.password) body.password = editForm.password;
+      await api(`/users/${editingUser.id}`, { method: 'PATCH', body });
+      setEditingUser(null);
+      await refresh();
+    } catch (err) {
+      setEditError(err instanceof ApiError ? err.message : tm.errorGeneric);
+    } finally {
+      setEditBusy(false);
+    }
   }
 
   async function onCreate(e) {
@@ -258,6 +288,57 @@ export default function Team() {
           <IconPlus /> {tm.createAccount}
         </button>
       </div>
+
+      {editingUser && (
+        <form className="panel-form" onSubmit={onEditSave}>
+          <div className="panel-form__grid">
+            <label className="field">
+              <span>{tm.fullName}</span>
+              <input
+                value={editForm.name}
+                onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                required
+              />
+            </label>
+            <label className="field">
+              <span>{tm.email}</span>
+              <input
+                type="email"
+                value={editForm.email}
+                onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                required
+              />
+            </label>
+            <label className="field">
+              <span>{tm.newPassword}</span>
+              <input
+                type="password"
+                value={editForm.password}
+                onChange={(e) => setEditForm({ ...editForm, password: e.target.value })}
+                placeholder={tm.newPasswordPlaceholder}
+                minLength={8}
+              />
+            </label>
+            <label className="field">
+              <span>{tm.role}</span>
+              <select value={editForm.role} onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}>
+                {roles.map((r) => (
+                  <option key={r.id} value={r.id}>{r.name}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {editError && <div className="login__error">{editError}</div>}
+          <div className="panel-form__actions">
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEditingUser(null)}>
+              {t('common.cancel')}
+            </button>
+            <button type="submit" className="btn btn--primary btn--sm" disabled={editBusy}>
+              {editBusy ? t('common.saving') : t('common.saveChanges')}
+            </button>
+          </div>
+        </form>
+      )}
 
       {showForm && (
         <form className="panel-form" onSubmit={onCreate}>
@@ -369,6 +450,9 @@ export default function Team() {
                   <td className="date">{new Date(u.createdAt).toLocaleDateString()}</td>
                   <td>
                     <div className="row-actions">
+                      <button className="iconbtn" title={tm.editAccount} onClick={() => startEdit(u)}>
+                        <IconEdit />
+                      </button>
                       <button className="iconbtn" title={tm.removeAccount} onClick={() => onDelete(u)} disabled={u.id === me.id}>
                         <IconTrash />
                       </button>
