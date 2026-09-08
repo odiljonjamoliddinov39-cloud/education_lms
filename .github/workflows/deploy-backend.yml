@@ -20,6 +20,44 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H ${{ secrets.VULTR_HOST }} >> ~/.ssh/known_hosts
 
-      - name: SSH in and pull + restart
+      - name: Deploy with health-check and auto-rollback
         run: |
-          ssh -i ~/.ssh/deploy_key ${{ secrets.VULTR_USER }}@${{ secrets.VULTR_HOST }} "cd ~/education_lms && git pull && npm install && systemctl restart education-lms-api"
+          ssh -i ~/.ssh/deploy_key ${{ secrets.VULTR_USER }}@${{ secrets.VULTR_HOST }} bash -s <<'REMOTE_SCRIPT'
+          set -e
+          cd ~/education_lms
+
+          PREV_COMMIT=$(git rev-parse HEAD)
+          echo "Current commit before deploy: $PREV_COMMIT"
+
+          git pull
+          npm install
+          systemctl restart education-lms-api
+
+          echo "Waiting for the service to come back up..."
+          sleep 4
+
+          HEALTHY=0
+          for i in 1 2 3 4 5 6; do
+            if curl -sf http://localhost:4000/api/health > /dev/null; then
+              HEALTHY=1
+              break
+            fi
+            sleep 3
+          done
+
+          if [ "$HEALTHY" = "1" ]; then
+            echo "Deploy succeeded — service is healthy on $(git rev-parse HEAD)."
+          else
+            echo "Health check failed after deploy — rolling back to $PREV_COMMIT"
+            git reset --hard "$PREV_COMMIT"
+            npm install
+            systemctl restart education-lms-api
+            sleep 4
+            if curl -sf http://localhost:4000/api/health > /dev/null; then
+              echo "Rolled back successfully — service is healthy again on $PREV_COMMIT."
+            else
+              echo "CRITICAL: rollback also failed to come up healthy. Manual intervention needed."
+            fi
+            exit 1
+          fi
+          REMOTE_SCRIPT
