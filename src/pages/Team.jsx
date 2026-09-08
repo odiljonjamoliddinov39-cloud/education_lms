@@ -8,7 +8,7 @@ import Tag from '../components/Tag.jsx';
 import PasswordInput from '../components/PasswordInput.jsx';
 import { IconPlus, IconTrash, IconEdit, IconLock } from '../components/icons.jsx';
 
-const SECTIONS = ['students', 'groups', 'lessons', 'homework', 'ratings', 'team', 'messages'];
+const SECTIONS = ['students', 'groups', 'lessons', 'homework', 'ratings', 'team', 'messages', 'events'];
 
 function initialsFor(name) {
   return name

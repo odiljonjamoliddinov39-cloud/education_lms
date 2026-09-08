@@ -44,7 +44,7 @@ function useTodayLabel(lang) {
   return formatDateLabel(now, lang);
 }
 
-export default function Topbar({ title, onMenuClick, openConversation }) {
+export default function Topbar({ title, onMenuClick, openConversation, onNavigate }) {
   const { t, lang } = useLanguage();
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -67,7 +67,7 @@ export default function Topbar({ title, onMenuClick, openConversation }) {
       <button className="iconbtn" aria-label="Toggle dark mode" onClick={toggleTheme}>
         {isDark ? <IconSun /> : <IconMoon />}
       </button>
-      <NotificationBell openConversation={openConversation} />
+      <NotificationBell openConversation={openConversation} onNavigate={onNavigate} />
     </header>
   );
 }

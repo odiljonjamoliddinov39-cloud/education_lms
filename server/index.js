@@ -2,7 +2,7 @@ import 'dotenv/config';
 import cors from 'cors';
 import express from 'express';
 import bcrypt from 'bcryptjs';
-import { requireAuth, requirePermission, requireUnscoped, signToken } from './auth.js';
+import { requireAuth, requirePermission, signToken } from './auth.js';
 import { countUnscopedActive, createUser, deleteUser, findByEmail, findById, listUsers, updateUser } from './store.js';
 import { groups, students, lessons, homework } from './entities.js';
 import { seedDefaultRoles, listRoles, getRole, createRole, updateRole, deleteRole, normalizePermissions, hasPermission, isUnscopedRole, countUnscopedRoles } from './roles.js';
@@ -12,6 +12,7 @@ import {
   listMessages, addMessage, markRead, setTyping, isTyping, getMessageFile,
 } from './conversations.js';
 import { createNotification, listNotificationsFor, markNotificationRead, markAllNotificationsRead } from './notifications.js';
+import { createEvent, listEvents, getEvent, addEventComment, setEventStatus } from './events.js';
 import { unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { createOrLinkParentAccount, resetParentPassword, parentAccountForStudent, generatePassword } from './parentAccounts.js';
@@ -695,17 +696,73 @@ app.get('/api/conversations/:id/typing', requireAuth, requirePermission('message
   res.json({ typing: isTyping(conversation.id, 'party') });
 });
 
-// ---------- Notifications (admin-only — unscoped roles, not a configurable permission) ----------
-app.get('/api/notifications', requireAuth, requireUnscoped, (req, res) => {
-  res.json(listNotificationsFor(req.auth.sub));
+// ---------- Events (read/comment: any signed-in role · create: events permission) ----------
+// A lightweight announcement board — "a meeting is happening" — visible
+// to the whole team, not gated behind a page permission the way
+// students/lessons/etc. are. Only the 'events' permission controls who
+// can post one; resolving it afterward (done/cancelled) is further
+// restricted to that event's own creator or an administrator, checked
+// below rather than via requirePermission.
+const EVENT_STATUSES = ['done', 'cancelled'];
+
+app.get('/api/events', requireAuth, (req, res) => {
+  res.json({ items: listEvents() });
 });
 
-app.post('/api/notifications/:id/read', requireAuth, requireUnscoped, (req, res) => {
+app.post('/api/events', requireAuth, requirePermission('events'), (req, res) => {
+  const { title, description, when } = req.body || {};
+  if (!title || !title.trim()) return res.status(400).json({ error: 'Title is required' });
+  const creator = findById(req.auth.sub);
+  const row = createEvent({
+    title: title.trim(),
+    description: description || '',
+    when: when || '',
+    createdBy: req.auth.sub,
+    createdByName: creator?.name || 'Staff',
+  });
+  res.status(201).json({ item: row });
+});
+
+app.post('/api/events/:id/comments', requireAuth, (req, res) => {
+  const event = getEvent(req.params.id);
+  if (!event) return res.status(404).json({ error: 'Event not found' });
+  const { text } = req.body || {};
+  if (!text || !text.trim()) return res.status(400).json({ error: 'Comment text is required' });
+  const commenter = findById(req.auth.sub);
+  const updated = addEventComment(event.id, { userId: req.auth.sub, userName: commenter?.name || 'Staff', text: text.trim() });
+  res.status(201).json({ item: updated });
+});
+
+app.patch('/api/events/:id/status', requireAuth, (req, res) => {
+  const event = getEvent(req.params.id);
+  if (!event) return res.status(404).json({ error: 'Event not found' });
+  const { status } = req.body || {};
+  if (!EVENT_STATUSES.includes(status)) {
+    return res.status(400).json({ error: `status must be one of: ${EVENT_STATUSES.join(', ')}` });
+  }
+  const canResolve = event.createdBy === req.auth.sub || isUnscopedRole(req.auth.role);
+  if (!canResolve) return res.status(403).json({ error: 'Only the event creator or an administrator can update its status' });
+  const resolver = findById(req.auth.sub);
+  const updated = setEventStatus(event.id, status, req.auth.sub, resolver?.name || 'Staff');
+  res.json({ item: updated });
+});
+
+// ---------- Notifications ----------
+// 'unscoped'-audience notifications (chat messages, logins, overdue
+// payments) still only reach admin/administrator accounts; 'all'-
+// audience ones (event announcements) reach every signed-in account —
+// listNotificationsFor does that filtering, so this route itself is
+// just requireAuth.
+app.get('/api/notifications', requireAuth, (req, res) => {
+  res.json(listNotificationsFor(req.auth.sub, isUnscopedRole(req.auth.role)));
+});
+
+app.post('/api/notifications/:id/read', requireAuth, (req, res) => {
   markNotificationRead(req.params.id, req.auth.sub);
   res.status(204).end();
 });
 
-app.post('/api/notifications/read-all', requireAuth, requireUnscoped, (req, res) => {
+app.post('/api/notifications/read-all', requireAuth, (req, res) => {
   markAllNotificationsRead(req.auth.sub);
   res.status(204).end();
 });

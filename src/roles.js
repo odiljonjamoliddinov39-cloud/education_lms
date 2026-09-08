@@ -11,11 +11,16 @@ const PAGE_PERMISSION = {
   lessons: 'lessons',
   homework: 'homework',
   ratings: 'ratings',
+  // Events itself is universal — every signed-in role can see and comment
+  // on the announcement board — only *creating* one is gated, by the
+  // 'events' permission, checked separately (not via canAccess) in
+  // Events.jsx and on the backend.
+  events: null,
   messages: 'messages',
   team: 'team',
 };
 
-const PAGE_ORDER = ['overview', 'students', 'groups', 'parents', 'lessons', 'homework', 'ratings', 'messages', 'team'];
+const PAGE_ORDER = ['overview', 'students', 'groups', 'parents', 'lessons', 'homework', 'ratings', 'events', 'messages', 'team'];
 
 export function canAccess(role, pageKey) {
   const permission = PAGE_PERMISSION[pageKey];

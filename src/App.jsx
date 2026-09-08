@@ -8,6 +8,7 @@ import Parents from './pages/Parents.jsx';
 import Lessons from './pages/Lessons.jsx';
 import Homework from './pages/Homework.jsx';
 import Ratings from './pages/Ratings.jsx';
+import Events from './pages/Events.jsx';
 import Messages from './pages/Messages.jsx';
 import Team from './pages/Team.jsx';
 import Login from './pages/Login.jsx';
@@ -23,6 +24,7 @@ const PAGES = {
   lessons: { navKey: 'lessons', Component: Lessons },
   homework: { navKey: 'homework', Component: Homework },
   ratings: { navKey: 'ratings', Component: Ratings },
+  events: { navKey: 'events', Component: Events },
   messages: { navKey: 'messages', Component: Messages },
   team: { navKey: 'team', Component: Team },
 };
@@ -59,7 +61,7 @@ function Dashboard() {
     <div className="app">
       <Sidebar active={active} onNavigate={navigate} allowedPages={allowedPages} open={navOpen} onClose={() => setNavOpen(false)} />
       <div className="main">
-        <Topbar title={t(`nav.${navKey}`)} onMenuClick={() => setNavOpen(true)} openConversation={openConversation} />
+        <Topbar title={t(`nav.${navKey}`)} onMenuClick={() => setNavOpen(true)} openConversation={openConversation} onNavigate={navigate} />
         <Component
           openConversation={openConversation}
           initialConversationId={active === 'messages' ? messagesTarget : null}

@@ -528,6 +528,31 @@ a.file-list__name:hover { text-decoration: underline; }
 .msg-composer .iconbtn[data-recording='true'] { background: var(--bad-soft); color: var(--bad); border-color: var(--bad); }
 .msg-composer .btn--primary { border-radius: 999px; width: 38px; height: 38px; padding: 0; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 
+/* ---------- Events ---------- */
+.event-list { display: flex; flex-direction: column; gap: 14px; }
+.event-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.event-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.event-card__title { font: 700 15px 'Archivo'; }
+.event-card__desc { font: 400 13.5px 'IBM Plex Sans'; color: var(--ink); white-space: pre-wrap; }
+.event-card__comments { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.event-card__comments-head { font: 700 12px 'IBM Plex Mono'; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+
+.comment-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.comment-list__row { display: flex; align-items: flex-start; gap: 10px; }
+.comment-list__body { flex: 1; min-width: 0; background: var(--surface-2); border-radius: 14px; padding: 8px 12px; }
+.comment-list__meta { display: flex; align-items: baseline; gap: 8px; }
+.comment-list__name { font: 600 12.5px 'IBM Plex Sans'; }
+.comment-list__time { font: 500 10.5px 'IBM Plex Mono'; color: var(--muted); }
+.comment-list__text { font: 400 13px 'IBM Plex Sans'; margin-top: 2px; white-space: pre-wrap; word-break: break-word; }
+
+.comment-form { display: flex; gap: 8px; }
+.comment-form input {
+  flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  border-radius: 999px; padding: 8px 14px; font: 400 13px 'IBM Plex Sans'; outline: none;
+}
+.comment-form input:focus { border-color: var(--ink); }
+.comment-form input:disabled { opacity: 0.6; }
+
 @media (max-width: 980px) {
   .app { grid-template-columns: 1fr; }
 

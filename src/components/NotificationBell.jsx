@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
-import { useAuth } from '../auth/AuthContext.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import { IconBell } from './icons.jsx';
 
@@ -12,6 +11,8 @@ function describe(n, no) {
       return no.loginCreated(n.meta.role === 'parent' ? no.parent : no.student, n.meta.studentName);
     case 'payment_overdue':
       return no.paymentOverdue(n.meta.studentName);
+    case 'event_created':
+      return no.eventCreated(n.meta.createdByName, n.meta.title);
     default:
       return '';
   }
@@ -27,14 +28,13 @@ function timeAgo(iso, no) {
   return no.daysAgo(Math.floor(hr / 24));
 }
 
-// Only ever rendered for unscoped (admin/administrator) roles — the
-// server-side notifications feed itself is also gated the same way, so
-// this is a UX nicety, not the actual access boundary.
-export default function NotificationBell({ openConversation }) {
-  const { role } = useAuth();
+// Rendered for every signed-in staff account — the backend itself
+// decides what each account actually sees (admin-only types vs. the
+// 'all'-audience event announcements), so an empty feed here for a
+// non-admin account is expected, not a bug.
+export default function NotificationBell({ openConversation, onNavigate }) {
   const { tr } = useLanguage();
   const no = tr.notifications;
-  const isUnscoped = Boolean(role?.unscoped);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
   const [unread, setUnread] = useState(0);
@@ -51,11 +51,10 @@ export default function NotificationBell({ openConversation }) {
   }
 
   useEffect(() => {
-    if (!isUnscoped) return undefined;
     refresh();
     const id = setInterval(refresh, 15000);
     return () => clearInterval(id);
-  }, [isUnscoped]);
+  }, []);
 
   useEffect(() => {
     function onClickOutside(e) {
@@ -65,8 +64,6 @@ export default function NotificationBell({ openConversation }) {
     return () => document.removeEventListener('mousedown', onClickOutside);
   }, []);
 
-  if (!isUnscoped) return null;
-
   async function onItemClick(n) {
     if (!n.read) {
       api(`/notifications/${n.id}/read`, { method: 'POST' }).catch(() => {});
@@ -75,6 +72,8 @@ export default function NotificationBell({ openConversation }) {
     }
     if (n.type === 'message' && openConversation) {
       openConversation(n.meta.conversationId);
+    } else if (n.type === 'event_created' && onNavigate) {
+      onNavigate('events');
     }
     setOpen(false);
   }

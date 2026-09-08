@@ -285,6 +285,14 @@ export function IconEyeOff(props) {
     </svg>
   );
 }
+export function IconMegaphone(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M3 8.4v3.2c0 .6.4 1 1 1h1.3l6.1 3.3c.4.2.9-.1.9-.5V4.6c0-.4-.5-.7-.9-.5L5.3 7.4H4c-.6 0-1 .4-1 1Z" />
+      <path d="M14.4 8a2.6 2.6 0 0 1 0 4M6.3 12.6l.9 2.9c.15.5.6.9 1.15.9h.3a1 1 0 0 0 .95-1.3l-.7-2.3" />
+    </svg>
+  );
+}
 export function IconStar(props) {
   return (
     <svg viewBox="0 0 20 20" {...base} {...props}>
