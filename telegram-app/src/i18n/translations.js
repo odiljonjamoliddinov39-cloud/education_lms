@@ -6,6 +6,7 @@ export const translations = {
       back: 'Back',
       errorGeneric: 'Something went wrong. Please try again.',
       logOut: 'Log out',
+      madeBy: 'Made by',
     },
     login: {
       title: 'Sign in',
@@ -75,6 +76,7 @@ export const translations = {
       back: 'Назад',
       errorGeneric: 'Что-то пошло не так. Попробуйте ещё раз.',
       logOut: 'Выйти',
+      madeBy: 'Разработано',
     },
     login: {
       title: 'Вход',
@@ -144,6 +146,7 @@ export const translations = {
       back: 'Orqaga',
       errorGeneric: 'Xatolik yuz berdi. Qayta urinib koʻring.',
       logOut: 'Chiqish',
+      madeBy: 'Ishlab chiqargan',
     },
     login: {
       title: 'Kirish',

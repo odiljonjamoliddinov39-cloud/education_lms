@@ -42,8 +42,9 @@ export default function Login({ onSuccess }) {
       </form>
 
       <div className="login__footer">
+        <span className="login__footer-label">{t('common.madeBy')}</span>
         <img src="/space-engineering-mark.png" alt="" className="login__footer-mark" />
-        <span>Space Engineering</span>
+        <span className="login__footer-name">Space Engineering</span>
       </div>
     </div>
   );

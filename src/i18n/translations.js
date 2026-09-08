@@ -25,7 +25,7 @@ export const translations = {
       save: 'Save', saveChanges: 'Save Changes', saving: 'Saving…', cancel: 'Cancel',
       create: 'Create', edit: 'Edit', delete: 'Delete', remove: 'Remove', loading: 'Loading…',
       you: '(you)', active: 'Active', inactive: 'Inactive', none: 'None', logOut: 'Log out', close: 'Close menu', openMenu: 'Open menu',
-      showPassword: 'Show password', hidePassword: 'Hide password',
+      showPassword: 'Show password', hidePassword: 'Hide password', madeBy: 'Made by',
     },
     login: {
       title: 'Sign in', note: "Use the account your administrator gave you.",
@@ -199,7 +199,7 @@ export const translations = {
       save: 'Сохранить', saveChanges: 'Сохранить изменения', saving: 'Сохранение…', cancel: 'Отмена',
       create: 'Создать', edit: 'Изменить', delete: 'Удалить', remove: 'Удалить', loading: 'Загрузка…',
       you: '(вы)', active: 'Активен', inactive: 'Неактивен', none: 'Нет', logOut: 'Выйти', close: 'Закрыть меню', openMenu: 'Открыть меню',
-      showPassword: 'Показать пароль', hidePassword: 'Скрыть пароль',
+      showPassword: 'Показать пароль', hidePassword: 'Скрыть пароль', madeBy: 'Разработано',
     },
     login: {
       title: 'Вход', note: 'Используйте аккаунт, выданный администратором.',
@@ -373,7 +373,7 @@ export const translations = {
       save: 'Saqlash', saveChanges: "O'zgarishlarni saqlash", saving: 'Saqlanmoqda…', cancel: 'Bekor qilish',
       create: 'Yaratish', edit: "Tahrirlash", delete: "O'chirish", remove: "O'chirish", loading: 'Yuklanmoqda…',
       you: '(siz)', active: 'Faol', inactive: 'Faol emas', none: "Yo'q", logOut: 'Chiqish', close: 'Menyuni yopish', openMenu: 'Menyuni ochish',
-      showPassword: "Parolni ko'rsatish", hidePassword: 'Parolni yashirish',
+      showPassword: "Parolni ko'rsatish", hidePassword: 'Parolni yashirish', madeBy: 'Ishlab chiqargan',
     },
     login: {
       title: 'Kirish', note: 'Administrator bergan hisobdan foydalaning.',

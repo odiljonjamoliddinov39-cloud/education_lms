@@ -414,9 +414,10 @@ select { cursor: pointer; }
 .login__title { font: 700 22px 'Archivo'; }
 .login__note { font: 400 13px 'IBM Plex Sans'; color: var(--muted); margin-top: -10px; }
 .login__error { background: var(--bad-soft); color: var(--bad); font: 600 12.5px 'IBM Plex Sans'; padding: 10px 12px; border-radius: 12px; }
-.login__footer { display: flex; align-items: center; gap: 8px; }
+.login__footer { display: flex; align-items: center; gap: 7px; }
 .login__footer-mark { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line); background: #fff; flex-shrink: 0; }
-.login__footer span { font: 700 12.5px 'Archivo'; letter-spacing: 0.01em; color: var(--muted); }
+.login__footer-label { font: 400 12px 'IBM Plex Sans'; color: var(--muted); }
+.login__footer-name { font: 700 12.5px 'Archivo'; letter-spacing: 0.01em; color: var(--muted); }
 
 /* ---------- Inline panel form (Team & Roles) ---------- */
 .panel-form {
