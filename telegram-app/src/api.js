@@ -65,6 +65,23 @@ export async function uploadFile(path, file) {
   return data;
 }
 
+// Same idea as downloadFile, but for content played inline (voice
+// messages) instead of saved — returns an object URL. Caller should
+// URL.revokeObjectURL it once done.
+export async function fetchBlobUrl(path) {
+  const headers = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE}/api${path}`, { headers });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
+  }
+  const blob = await res.blob();
+  return URL.createObjectURL(blob);
+}
+
 // Plain <a href> can't carry the Authorization header, so downloads are
 // fetched as a blob and handed to the browser as a synthetic click.
 export async function downloadFile(path, filename) {

@@ -57,6 +57,24 @@ export async function uploadFile(path, file) {
   return data;
 }
 
+// Same reasoning as downloadFile below, but for content played inline
+// (voice messages) rather than saved — returns an object URL instead of
+// triggering a save-as. Caller is responsible for URL.revokeObjectURL
+// once done with it.
+export async function fetchBlobUrl(path) {
+  const headers = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE}/api${path}`, { headers });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
+  }
+  const blob = await res.blob();
+  return URL.createObjectURL(blob);
+}
+
 // Plain <a href> can't carry the Authorization header, so downloads are
 // fetched as a blob and handed to the browser as a synthetic click —
 // keeps the JWT out of the URL (history, referrer, server logs) too.

@@ -7,7 +7,7 @@ import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
 import { IconPlus, IconTrash, IconEdit, IconLock } from '../components/icons.jsx';
 
-const SECTIONS = ['students', 'groups', 'lessons', 'homework', 'ratings', 'team'];
+const SECTIONS = ['students', 'groups', 'lessons', 'homework', 'ratings', 'team', 'messages'];
 
 function initialsFor(name) {
   return name

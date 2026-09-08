@@ -246,6 +246,28 @@ export function IconLink(props) {
     </svg>
   );
 }
+export function IconMic(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <rect x="7.4" y="2.6" width="5.2" height="9.4" rx="2.6" />
+      <path d="M5 9.4a5 5 0 0 0 10 0M10 14.4v3M7.4 17.4h5.2" />
+    </svg>
+  );
+}
+export function IconStop(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <rect x="4.4" y="4.4" width="11.2" height="11.2" rx="2" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+export function IconPlay(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M6 4.2v11.6l9-5.8Z" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
 export function IconStar(props) {
   return (
     <svg viewBox="0 0 20 20" {...base} {...props}>

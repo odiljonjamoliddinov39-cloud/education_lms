@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react';
 import { initWebApp } from './telegram.js';
-import { whoami, setToken, getToken } from './api.js';
+import { whoami, setToken, getToken, api } from './api.js';
 import { useLanguage } from './i18n/LanguageContext.jsx';
 import LangToggle from './components/LangToggle.jsx';
 import Login from './pages/Login.jsx';
 import ParentView from './pages/ParentView.jsx';
 import StudentView from './pages/StudentView.jsx';
+import Chat from './pages/Chat.jsx';
 
 export default function App() {
   const { t } = useLanguage();
   const [state, setState] = useState({ status: 'loading', role: null });
+  const [view, setView] = useState('main');
+  const [unread, setUnread] = useState(0);
 
   function restoreSession() {
     setState({ status: 'loading', role: null });
@@ -30,6 +33,24 @@ export default function App() {
     restoreSession();
   }, []);
 
+  // Background-polls the unread count so the chat icon carries a badge
+  // even while the parent/student is looking at their lessons, not chat.
+  useEffect(() => {
+    if (state.status !== 'ready') return undefined;
+    let cancelled = false;
+    function poll() {
+      api('/telegram/conversation')
+        .then((res) => { if (!cancelled) setUnread(res.unread); })
+        .catch(() => {});
+    }
+    poll();
+    const id = setInterval(poll, 8000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [state.status]);
+
   function handleLoginSuccess(res) {
     setToken(res.token);
     setState({ status: 'ready', role: res.role });
@@ -38,6 +59,7 @@ export default function App() {
   function logOut() {
     setToken(null);
     setState({ status: 'login', role: null });
+    setView('main');
   }
 
   return (
@@ -46,6 +68,17 @@ export default function App() {
         <span className="brand">Toshqondiy Academy</span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           <LangToggle />
+          {state.status === 'ready' && (
+            <button
+              className="chat-toggle-btn"
+              onClick={() => setView((v) => (v === 'chat' ? 'main' : 'chat'))}
+              aria-label={t('chat.title')}
+              data-active={view === 'chat'}
+            >
+              💬
+              {unread > 0 && <span className="chat-toggle-btn__badge">{unread > 9 ? '9+' : unread}</span>}
+            </button>
+          )}
           {state.status === 'ready' && (
             <button className="logout-btn" onClick={logOut}>{t('common.logOut')}</button>
           )}
@@ -58,8 +91,9 @@ export default function App() {
 
       {state.status === 'login' && <Login onSuccess={handleLoginSuccess} />}
 
-      {state.status === 'ready' && state.role === 'parent' && <ParentView />}
-      {state.status === 'ready' && state.role === 'student' && <StudentView />}
+      {state.status === 'ready' && view === 'chat' && <Chat onUnreadChange={setUnread} />}
+      {state.status === 'ready' && view === 'main' && state.role === 'parent' && <ParentView />}
+      {state.status === 'ready' && view === 'main' && state.role === 'student' && <StudentView />}
     </div>
   );
 }

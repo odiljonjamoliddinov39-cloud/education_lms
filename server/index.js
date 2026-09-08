@@ -6,7 +6,11 @@ import { requireAuth, requirePermission, signToken } from './auth.js';
 import { countUnscopedActive, createUser, deleteUser, findByEmail, findById, listUsers, updateUser } from './store.js';
 import { groups, students, lessons, homework } from './entities.js';
 import { seedDefaultRoles, listRoles, getRole, createRole, updateRole, deleteRole, normalizePermissions, hasPermission, isUnscopedRole, countUnscopedRoles } from './roles.js';
-import { registerFileRoutes, UPLOAD_DIR } from './uploads.js';
+import { registerFileRoutes, UPLOAD_DIR, upload, handleUploadError, buildFileMeta } from './uploads.js';
+import {
+  getConversation, listConversationsForStaff,
+  listMessages, addMessage, markRead, setTyping, isTyping, getMessageFile,
+} from './conversations.js';
 import { unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { createOrLinkParentAccount, resetParentPassword, parentAccountForStudent, generatePassword } from './parentAccounts.js';
@@ -593,6 +597,73 @@ app.patch('/api/students/:id/rating', requireAuth, requirePermission('ratings'),
   }
   const updated = students.update(student.id, { rating: stars, ratedAt: new Date().toISOString() });
   res.json({ item: { id: updated.id, rating: updated.rating, ratedAt: updated.ratedAt } });
+});
+
+// ---------- Messages (direct chat between staff and a parent/student account) ----------
+// One conversation per parent/student login — the academy's staff side is
+// a single shared inbox, not per-staff-member threads. A conversation is
+// created lazily the first time either side reaches for it.
+app.get('/api/conversations', requireAuth, requirePermission('messages'), (req, res) => {
+  res.json({ items: listConversationsForStaff() });
+});
+
+app.get('/api/conversations/:id/messages', requireAuth, requirePermission('messages'), (req, res) => {
+  const conversation = getConversation(req.params.id);
+  if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
+  const items = listMessages(conversation.id);
+  markRead(conversation.id, 'staff');
+  res.json({ items });
+});
+
+app.post('/api/conversations/:id/messages', requireAuth, requirePermission('messages'), (req, res) => {
+  const conversation = getConversation(req.params.id);
+  if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
+  const text = (req.body?.text || '').trim();
+  if (!text) return res.status(400).json({ error: 'Message text is required' });
+  const sender = findById(req.auth.sub);
+  const message = addMessage(conversation.id, {
+    senderType: 'staff', senderId: req.auth.sub, senderName: sender?.name || 'Staff', kind: 'text', text,
+  });
+  res.status(201).json({ item: message });
+});
+
+// One upload route handles both a voice note and a plain file attachment
+// — which bubble it renders as is decided by the uploaded mimetype
+// (audio/* → voice), not by a separate field the client has to set.
+app.post('/api/conversations/:id/messages/file', requireAuth, requirePermission('messages'), upload.single('file'), handleUploadError, (req, res) => {
+  const conversation = getConversation(req.params.id);
+  if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
+  if (!req.file) return res.status(400).json({ error: 'No file was uploaded' });
+  const sender = findById(req.auth.sub);
+  const file = buildFileMeta(req.file);
+  const message = addMessage(conversation.id, {
+    senderType: 'staff', senderId: req.auth.sub, senderName: sender?.name || 'Staff',
+    kind: file.kind === 'audio' ? 'voice' : 'file', file,
+  });
+  res.status(201).json({ item: message });
+});
+
+app.get('/api/conversations/:id/messages/:messageId/file', requireAuth, requirePermission('messages'), (req, res) => {
+  const conversation = getConversation(req.params.id);
+  if (!conversation) return res.status(404).json({ error: 'Not found' });
+  const file = getMessageFile(conversation.id, req.params.messageId);
+  if (!file || !file.storedName) return res.status(404).json({ error: 'File not found' });
+  res.download(path.join(UPLOAD_DIR, file.storedName), file.originalName);
+});
+
+// Typing is polled, not pushed — cheap and good enough at this scale, and
+// avoids standing up a WebSocket server just for a "…" indicator.
+app.post('/api/conversations/:id/typing', requireAuth, requirePermission('messages'), (req, res) => {
+  const conversation = getConversation(req.params.id);
+  if (!conversation) return res.status(404).json({ error: 'Not found' });
+  setTyping(conversation.id, 'staff');
+  res.status(204).end();
+});
+
+app.get('/api/conversations/:id/typing', requireAuth, requirePermission('messages'), (req, res) => {
+  const conversation = getConversation(req.params.id);
+  if (!conversation) return res.status(404).json({ error: 'Not found' });
+  res.json({ typing: isTyping(conversation.id, 'party') });
 });
 
 registerTelegramRoutes(app);

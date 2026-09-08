@@ -15,6 +15,8 @@ const ALLOWED_MIME_TYPES = new Set([
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'video/mp4', 'video/webm', 'video/quicktime',
   'image/jpeg', 'image/png',
+  // Voice messages (chat) — MediaRecorder's output varies by browser/OS.
+  'audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/x-m4a', 'audio/aac',
 ]);
 
 function classifyFile(mimeType) {
@@ -22,6 +24,7 @@ function classifyFile(mimeType) {
   if (mimeType === 'application/msword' || mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'doc';
   if (mimeType.startsWith('video/')) return 'video';
   if (mimeType.startsWith('image/')) return 'image';
+  if (mimeType.startsWith('audio/')) return 'audio';
   return 'other';
 }
 

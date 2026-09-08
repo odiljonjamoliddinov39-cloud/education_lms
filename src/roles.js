@@ -11,10 +11,11 @@ const PAGE_PERMISSION = {
   lessons: 'lessons',
   homework: 'homework',
   ratings: 'ratings',
+  messages: 'messages',
   team: 'team',
 };
 
-const PAGE_ORDER = ['overview', 'students', 'groups', 'parents', 'lessons', 'homework', 'ratings', 'team'];
+const PAGE_ORDER = ['overview', 'students', 'groups', 'parents', 'lessons', 'homework', 'ratings', 'messages', 'team'];
 
 export function canAccess(role, pageKey) {
   const permission = PAGE_PERMISSION[pageKey];

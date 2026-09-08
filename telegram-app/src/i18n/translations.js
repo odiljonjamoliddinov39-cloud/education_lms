@@ -54,6 +54,19 @@ export const translations = {
       title: 'My progress',
       group: 'Group',
     },
+    chat: {
+      title: 'Chat with the academy',
+      empty: 'No messages yet — say hello!',
+      typing: 'Typing…',
+      attachFile: 'Attach file',
+      recordVoice: 'Record voice message',
+      recording: 'Recording…',
+      typeMessage: 'Type a message…',
+      voiceMessage: 'Voice message',
+      send: 'Send',
+      errorGeneric: "Couldn't send that",
+      micError: "Couldn't access the microphone",
+    },
   },
   ru: {
     common: {
@@ -110,6 +123,19 @@ export const translations = {
       title: 'Мой прогресс',
       group: 'Группа',
     },
+    chat: {
+      title: 'Чат с академией',
+      empty: 'Сообщений пока нет — напишите первым!',
+      typing: 'Печатает…',
+      attachFile: 'Прикрепить файл',
+      recordVoice: 'Записать голосовое',
+      recording: 'Запись…',
+      typeMessage: 'Введите сообщение…',
+      voiceMessage: 'Голосовое сообщение',
+      send: 'Отправить',
+      errorGeneric: 'Не удалось отправить',
+      micError: 'Нет доступа к микрофону',
+    },
   },
   uz: {
     common: {
@@ -165,6 +191,19 @@ export const translations = {
     student: {
       title: 'Mening natijalarim',
       group: 'Guruh',
+    },
+    chat: {
+      title: 'Akademiya bilan chat',
+      empty: "Hali xabarlar yo'q — birinchi bo'lib yozing!",
+      typing: 'Yozmoqda…',
+      attachFile: 'Fayl biriktirish',
+      recordVoice: 'Ovozli xabar yozish',
+      recording: 'Yozilmoqda…',
+      typeMessage: 'Xabar yozing…',
+      voiceMessage: 'Ovozli xabar',
+      send: 'Yuborish',
+      errorGeneric: "Yuborib bo'lmadi",
+      micError: "Mikrofonga kirib bo'lmadi",
     },
   },
 };

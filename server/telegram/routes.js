@@ -4,6 +4,10 @@ import { requireAuth, requireRole, signPortalToken } from '../auth.js';
 import { groups, students, lessons, homework } from '../entities.js';
 import { getParentAccount, studentsForParent, verifyParentLogin } from '../parentAccounts.js';
 import { UPLOAD_DIR, upload, handleUploadError, buildFileMeta } from '../uploads.js';
+import {
+  findOrCreateConversation, listMessages, addMessage, markRead,
+  setTyping, isTyping, getMessageFile, conversationSummaryForParty,
+} from '../conversations.js';
 
 function verifyStudentLogin(email, password) {
   const student = students.list().find((s) => s.studentEmail && s.studentEmail.toLowerCase() === email.toLowerCase());
@@ -261,5 +265,70 @@ export function registerTelegramRoutes(app) {
     const hw = homework.get(req.params.homeworkId);
     if (!hw || hw.groupId !== student.groupId) return res.status(404).json({ error: 'Not found' });
     sendFile(res, hw.submissions?.[student.id]?.files?.find((f) => f.id === req.params.fileId));
+  });
+
+  // ---------- Chat with the academy (parent or student side) ----------
+  // One conversation per account, found or created on first touch — the
+  // school's staff is a single shared inbox on the other end.
+  function partySenderName(req) {
+    if (req.auth.role === 'parent') {
+      const account = getParentAccount(req.auth.sub);
+      const kids = account ? studentsForParent(account.id) : [];
+      return kids.length ? `Parent of ${kids.map((s) => s.name).join(', ')}` : 'Parent';
+    }
+    return students.get(req.auth.sub)?.name || 'Student';
+  }
+  function partyConversation(req) {
+    return findOrCreateConversation(req.auth.role, req.auth.sub);
+  }
+
+  app.get('/api/telegram/conversation', requireAuth, requireRole('parent', 'student'), (req, res) => {
+    res.json(conversationSummaryForParty(partyConversation(req)));
+  });
+
+  app.get('/api/telegram/conversation/messages', requireAuth, requireRole('parent', 'student'), (req, res) => {
+    const conversation = partyConversation(req);
+    const items = listMessages(conversation.id);
+    markRead(conversation.id, 'party');
+    res.json({ items });
+  });
+
+  app.post('/api/telegram/conversation/messages', requireAuth, requireRole('parent', 'student'), (req, res) => {
+    const text = (req.body?.text || '').trim();
+    if (!text) return res.status(400).json({ error: 'Message text is required' });
+    const conversation = partyConversation(req);
+    const message = addMessage(conversation.id, {
+      senderType: 'party', senderId: req.auth.sub, senderName: partySenderName(req), kind: 'text', text,
+    });
+    res.status(201).json({ item: message });
+  });
+
+  app.post(
+    '/api/telegram/conversation/messages/file',
+    requireAuth, requireRole('parent', 'student'), upload.single('file'), handleUploadError,
+    (req, res) => {
+      if (!req.file) return res.status(400).json({ error: 'No file was uploaded' });
+      const conversation = partyConversation(req);
+      const file = buildFileMeta(req.file);
+      const message = addMessage(conversation.id, {
+        senderType: 'party', senderId: req.auth.sub, senderName: partySenderName(req),
+        kind: file.kind === 'audio' ? 'voice' : 'file', file,
+      });
+      res.status(201).json({ item: message });
+    },
+  );
+
+  app.get('/api/telegram/conversation/messages/:messageId/file', requireAuth, requireRole('parent', 'student'), (req, res) => {
+    const conversation = partyConversation(req);
+    sendFile(res, getMessageFile(conversation.id, req.params.messageId));
+  });
+
+  app.post('/api/telegram/conversation/typing', requireAuth, requireRole('parent', 'student'), (req, res) => {
+    setTyping(partyConversation(req).id, 'party');
+    res.status(204).end();
+  });
+
+  app.get('/api/telegram/conversation/typing', requireAuth, requireRole('parent', 'student'), (req, res) => {
+    res.json({ typing: isTyping(partyConversation(req).id, 'staff') });
   });
 }

@@ -14,6 +14,7 @@ export const translations = {
       lessons: 'Lessons & Materials',
       homework: 'Homework',
       ratings: 'Ratings',
+      messages: 'Messages',
       team: 'Team & Roles',
     },
     topbar: {
@@ -159,6 +160,14 @@ export const translations = {
       noStudents: 'No students in your assigned groups yet.', loading: 'Loading…',
       notRated: 'Not rated yet', saving: 'Saving…', errorGeneric: 'Could not save the rating',
     },
+    messages: {
+      title: 'Messages', subtitle: 'Direct chat with parents and students.',
+      noConversations: 'No conversations yet.', selectConversation: 'Select a conversation to start chatting.',
+      noMessagesYet: 'No messages yet.', loading: 'Loading…', typing: 'Typing…',
+      attachFile: 'Attach file', recordVoice: 'Record voice message', stopRecording: 'Stop recording',
+      recording: 'Recording…', typeMessage: 'Type a message…', voiceMessage: 'Voice message',
+      back: 'Back', errorGeneric: 'Could not send that', micError: 'Could not access the microphone',
+    },
   },
 
   ru: {
@@ -170,6 +179,7 @@ export const translations = {
       lessons: 'Уроки и материалы',
       homework: 'Домашние задания',
       ratings: 'Оценки',
+      messages: 'Сообщения',
       team: 'Команда и роли',
     },
     topbar: {
@@ -315,6 +325,14 @@ export const translations = {
       noStudents: 'В ваших группах пока нет студентов.', loading: 'Загрузка…',
       notRated: 'Ещё не оценено', saving: 'Сохранение…', errorGeneric: 'Не удалось сохранить оценку',
     },
+    messages: {
+      title: 'Сообщения', subtitle: 'Прямой чат с родителями и студентами.',
+      noConversations: 'Пока нет переписок.', selectConversation: 'Выберите переписку, чтобы начать общение.',
+      noMessagesYet: 'Сообщений пока нет.', loading: 'Загрузка…', typing: 'Печатает…',
+      attachFile: 'Прикрепить файл', recordVoice: 'Записать голосовое', stopRecording: 'Остановить запись',
+      recording: 'Запись…', typeMessage: 'Введите сообщение…', voiceMessage: 'Голосовое сообщение',
+      back: 'Назад', errorGeneric: 'Не удалось отправить', micError: 'Нет доступа к микрофону',
+    },
   },
 
   uz: {
@@ -326,6 +344,7 @@ export const translations = {
       lessons: 'Darslar va materiallar',
       homework: 'Uy vazifalari',
       ratings: 'Baholar',
+      messages: 'Xabarlar',
       team: 'Jamoa va rollar',
     },
     topbar: {
@@ -470,6 +489,14 @@ export const translations = {
       colStudent: "O'quvchi", colGroup: 'Guruh', colRating: 'Baho', colUpdated: 'Yangilangan',
       noStudents: "Sizning guruhlaringizda hali o'quvchilar yo'q.", loading: 'Yuklanmoqda…',
       notRated: 'Hali baholanmagan', saving: 'Saqlanmoqda…', errorGeneric: "Bahoni saqlab bo'lmadi",
+    },
+    messages: {
+      title: 'Xabarlar', subtitle: "Ota-onalar va o'quvchilar bilan to'g'ridan-to'g'ri chat.",
+      noConversations: "Hali suhbatlar yo'q.", selectConversation: "Suhbatni tanlang.",
+      noMessagesYet: "Hali xabarlar yo'q.", loading: 'Yuklanmoqda…', typing: 'Yozmoqda…',
+      attachFile: "Fayl biriktirish", recordVoice: 'Ovozli xabar yozish', stopRecording: "Yozishni to'xtatish",
+      recording: 'Yozilmoqda…', typeMessage: 'Xabar yozing…', voiceMessage: 'Ovozli xabar',
+      back: 'Orqaga', errorGeneric: "Yuborib bo'lmadi", micError: "Mikrofonga kirib bo'lmadi",
     },
   },
 };
