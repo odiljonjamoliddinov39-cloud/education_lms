@@ -96,9 +96,13 @@ Render redeploys automatically on env var changes. Check the logs for
 
 ## 5. Test it for real
 
-1. Open the dashboard's Vercel URL, sign in with `admin@launchdeck.local` / `admin123`,
-   then immediately go to **Team & Roles** and change that password (or
-   create your real admin account and remove the default one).
+1. Open the dashboard's Vercel URL. On first boot the backend seeds one
+   `admin@launchdeck.local` account with a randomly generated password,
+   printed once to the backend's server logs — check there (`journalctl`
+   / your host's log viewer) for a line like `No accounts found — seeded
+   a default administrator:`. Sign in with that, then immediately go to
+   **Team & Roles** and change the password (or create your real admin
+   account and remove the default one).
 2. Go to **Parents**, open a student's login panel, and create a parent
    and/or student login — note the generated password (shown once).
 3. On your phone, open your bot in Telegram, send `/start`.

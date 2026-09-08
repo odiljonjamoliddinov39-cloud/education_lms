@@ -30,7 +30,7 @@ export const translations = {
     login: {
       title: 'Sign in', note: "Use the account your administrator gave you.",
       email: 'Email', password: 'Password', signIn: 'Sign in', signingIn: 'Signing in…',
-      hint: 'First time here? Default admin:', errorGeneric: 'Something went wrong. Try again.',
+      errorGeneric: 'Something went wrong. Try again.',
     },
     team: {
       title: 'Team & Roles', createAccount: 'Create Account',
@@ -204,7 +204,7 @@ export const translations = {
     login: {
       title: 'Вход', note: 'Используйте аккаунт, выданный администратором.',
       email: 'Email', password: 'Пароль', signIn: 'Войти', signingIn: 'Вход…',
-      hint: 'Первый раз здесь? Админ по умолчанию:', errorGeneric: 'Что-то пошло не так. Попробуйте снова.',
+      errorGeneric: 'Что-то пошло не так. Попробуйте снова.',
     },
     team: {
       title: 'Команда и роли', createAccount: 'Создать аккаунт',
@@ -378,7 +378,7 @@ export const translations = {
     login: {
       title: 'Kirish', note: 'Administrator bergan hisobdan foydalaning.',
       email: 'Email', password: 'Parol', signIn: 'Kirish', signingIn: 'Kirilmoqda…',
-      hint: "Birinchi marta kiryapsizmi? Standart admin:", errorGeneric: "Nimadir xato ketdi. Qayta urinib ko'ring.",
+      errorGeneric: "Nimadir xato ketdi. Qayta urinib ko'ring.",
     },
     team: {
       title: 'Jamoa va rollar', createAccount: 'Hisob yaratish',

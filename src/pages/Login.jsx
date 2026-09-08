@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
-import { IconLock } from '../components/icons.jsx';
 import LanguageSwitcher from '../components/LanguageSwitcher.jsx';
 import PasswordInput from '../components/PasswordInput.jsx';
 
@@ -66,11 +65,6 @@ export default function Login() {
         <button className="btn btn--primary" type="submit" disabled={busy}>
           {busy ? t('login.signingIn') : t('login.signIn')}
         </button>
-
-        <div className="login__hint">
-          <IconLock />
-          {t('login.hint')} <code>admin@launchdeck.local</code> / <code>admin123</code>
-        </div>
       </form>
     </div>
   );

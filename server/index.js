@@ -50,13 +50,18 @@ function publicUser(u) {
 // no sample students, groups, lessons, or homework. Everything else is
 // created for real, by a real administrator, from an empty state.
 seedDefaultRoles();
-const DEFAULT_ADMIN = { name: 'Administrator', email: 'admin@launchdeck.local', password: 'admin123' };
+// No fixed/known default password — a fresh install generates a random
+// one and prints it once to the server console, same as every parent/
+// student login this app hands out. Never logged again after this boot,
+// never stored anywhere but the (bcrypt-hashed) users collection.
+const DEFAULT_ADMIN_EMAIL = 'admin@launchdeck.local';
 if (listUsers().length === 0) {
-  const passwordHash = bcrypt.hashSync(DEFAULT_ADMIN.password, 10);
-  createUser({ name: DEFAULT_ADMIN.name, email: DEFAULT_ADMIN.email, passwordHash, role: 'administrator' });
+  const password = generatePassword();
+  const passwordHash = bcrypt.hashSync(password, 10);
+  createUser({ name: 'Administrator', email: DEFAULT_ADMIN_EMAIL, passwordHash, role: 'administrator' });
   console.log('No accounts found — seeded a default administrator:');
-  console.log(`  email:    ${DEFAULT_ADMIN.email}`);
-  console.log(`  password: ${DEFAULT_ADMIN.password}`);
+  console.log(`  email:    ${DEFAULT_ADMIN_EMAIL}`);
+  console.log(`  password: ${password}`);
   console.log('  (sign in, then create real accounts and change this one)');
 }
 
