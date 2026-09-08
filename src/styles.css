@@ -350,6 +350,16 @@ tbody tr:hover { background: var(--surface-2); }
 .field textarea { resize: vertical; font-family: inherit; }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); }
 
+.password-field { position: relative; }
+.password-field input { width: 100%; padding-right: 38px; }
+.password-field__toggle {
+  position: absolute; top: 50%; right: 4px; transform: translateY(-50%);
+  width: 28px; height: 28px; border: none; background: none; color: var(--muted);
+  display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 8px;
+}
+.password-field__toggle:hover { color: var(--ink); }
+.password-field__toggle svg { width: 16px; height: 16px; }
+
 /* ---------- Homework submission review (per-student file + comment) ---------- */
 .submission-detail {
   display: flex;

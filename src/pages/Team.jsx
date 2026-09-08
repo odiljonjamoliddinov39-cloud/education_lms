@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 import { IconPlus, IconTrash, IconEdit, IconLock } from '../components/icons.jsx';
 
 const SECTIONS = ['students', 'groups', 'lessons', 'homework', 'ratings', 'team', 'messages'];
@@ -311,8 +312,7 @@ export default function Team() {
             </label>
             <label className="field">
               <span>{tm.newPassword}</span>
-              <input
-                type="password"
+              <PasswordInput
                 value={editForm.password}
                 onChange={(e) => setEditForm({ ...editForm, password: e.target.value })}
                 placeholder={tm.newPasswordPlaceholder}
@@ -364,8 +364,7 @@ export default function Team() {
             </label>
             <label className="field">
               <span>{tm.tempPassword}</span>
-              <input
-                type="password"
+              <PasswordInput
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
                 placeholder="••••••••"

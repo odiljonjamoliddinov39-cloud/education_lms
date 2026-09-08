@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { login } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 
 export default function Login({ onSuccess }) {
   const { t } = useLanguage();
@@ -34,7 +35,7 @@ export default function Login({ onSuccess }) {
         </label>
         <label className="login-field">
           <span>{t('login.password')}</span>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+          <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
         </label>
         {error && <p className="upload-error" style={{ margin: 0 }}>{error}</p>}
         <button type="submit" className="login-submit" disabled={busy}>{busy ? t('login.signingIn') : t('login.submit')}</button>

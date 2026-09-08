@@ -386,6 +386,15 @@ button.retry {
   border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; outline: none;
 }
 .login-field input:focus { border-color: var(--ink); }
+
+.password-field { position: relative; }
+.password-field input { width: 100%; padding-right: 40px; box-sizing: border-box; }
+.password-field__toggle {
+  position: absolute; top: 50%; right: 4px; transform: translateY(-50%);
+  width: 30px; height: 30px; border: none; background: none; cursor: pointer;
+  font-size: 16px; line-height: 1; display: flex; align-items: center; justify-content: center; opacity: 0.65;
+}
+.password-field__toggle:hover { opacity: 1; }
 .login-submit {
   border: none; border-radius: 12px; padding: 11px 16px; font-weight: 700; font-size: 14px; cursor: pointer;
   background: var(--btn-primary-bg); color: var(--accent-ink); box-shadow: var(--btn-primary-glow);

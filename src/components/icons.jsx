@@ -268,6 +268,23 @@ export function IconPlay(props) {
     </svg>
   );
 }
+export function IconEye(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M1.6 10S4.8 4 10 4s8.4 6 8.4 6-3.2 6-8.4 6-8.4-6-8.4-6Z" />
+      <circle cx="10" cy="10" r="2.6" />
+    </svg>
+  );
+}
+export function IconEyeOff(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M2.8 2.8l14.4 14.4" />
+      <path d="M8.3 4.3C8.9 4.1 9.4 4 10 4c5.2 0 8.4 6 8.4 6a15 15 0 0 1-2.9 3.6M5.6 5.7A15.6 15.6 0 0 0 1.6 10s3.2 6 8.4 6c1 0 1.9-.2 2.7-.5" />
+      <path d="M7.6 8.4a2.6 2.6 0 0 0 3.7 3.7" />
+    </svg>
+  );
+}
 export function IconStar(props) {
   return (
     <svg viewBox="0 0 20 20" {...base} {...props}>

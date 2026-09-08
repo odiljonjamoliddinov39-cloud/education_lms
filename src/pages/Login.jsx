@@ -3,6 +3,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import { IconLock } from '../components/icons.jsx';
 import LanguageSwitcher from '../components/LanguageSwitcher.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 
 export default function Login() {
   const { login } = useAuth();
@@ -52,8 +53,7 @@ export default function Login() {
         </label>
         <label className="field">
           <span>{t('login.password')}</span>
-          <input
-            type="password"
+          <PasswordInput
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="••••••••"
