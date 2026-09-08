@@ -69,17 +69,6 @@ export default function App() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           <LangToggle />
           {state.status === 'ready' && (
-            <button
-              className="chat-toggle-btn"
-              onClick={() => setView((v) => (v === 'chat' ? 'main' : 'chat'))}
-              aria-label={t('chat.title')}
-              data-active={view === 'chat'}
-            >
-              💬
-              {unread > 0 && <span className="chat-toggle-btn__badge">{unread > 9 ? '9+' : unread}</span>}
-            </button>
-          )}
-          {state.status === 'ready' && (
             <button className="logout-btn" onClick={logOut}>{t('common.logOut')}</button>
           )}
         </div>
@@ -94,6 +83,20 @@ export default function App() {
       {state.status === 'ready' && view === 'chat' && <Chat onUnreadChange={setUnread} />}
       {state.status === 'ready' && view === 'main' && state.role === 'parent' && <ParentView />}
       {state.status === 'ready' && view === 'main' && state.role === 'student' && <StudentView />}
+
+      {/* Fixed to the viewport (not the scrolling page), bottom-right —
+          same spot a chat widget sits on any normal site. */}
+      {state.status === 'ready' && (
+        <button
+          className="chat-fab"
+          onClick={() => setView((v) => (v === 'chat' ? 'main' : 'chat'))}
+          aria-label={t('chat.title')}
+          data-active={view === 'chat'}
+        >
+          💬
+          {unread > 0 && <span className="chat-fab__badge">{unread > 9 ? '9+' : unread}</span>}
+        </button>
+      )}
     </div>
   );
 }
