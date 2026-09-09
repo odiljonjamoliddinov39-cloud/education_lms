@@ -18,7 +18,7 @@ import path from 'node:path';
 import { createOrLinkParentAccount, resetParentPassword, parentAccountForStudent, generatePassword } from './parentAccounts.js';
 import { registerTelegramRoutes } from './telegram/routes.js';
 import { startBot } from './telegram/bot.js';
-import { isSipuniConfigured, requestCallback, getSipuniStatus, saveSipuniCredentials, disconnectSipuni } from './sipuni.js';
+import { isUtelConfigured, requestCallback, getUtelStatus, connectUtel, disconnectUtel } from './utel.js';
 
 function removeFilesFor(record, fieldName) {
   for (const file of record?.[fieldName] || []) {
@@ -205,27 +205,32 @@ app.delete('/api/roles/:id', requireAuth, requirePermission('team'), (req, res) 
   res.status(204).end();
 });
 
-// ---------- Sipuni integration settings (team permission) ----------
-// Lets an administrator connect Sipuni from the Team & Roles screen
-// instead of SSH-ing in to edit server env vars. The secret key is
-// write-only from the API's point of view — it's accepted on save but
-// never read back, only whether a connection exists and which user id
-// it's connected as.
-app.get('/api/settings/sipuni', requireAuth, requirePermission('team'), (req, res) => {
-  res.json(getSipuniStatus());
+// ---------- Utel integration settings (team permission) ----------
+// Lets an administrator connect Utel (utel.uz click-to-call) from the
+// Team & Roles screen instead of SSH-ing in to edit server env vars.
+// Connecting logs in against Utel's own API right away, so a bad domain
+// or wrong password fails immediately with a clear error instead of
+// silently saving something broken. Only the resulting access token is
+// stored — never the password.
+app.get('/api/settings/utel', requireAuth, requirePermission('team'), (req, res) => {
+  res.json(getUtelStatus());
 });
 
-app.put('/api/settings/sipuni', requireAuth, requirePermission('team'), (req, res) => {
-  const { user, secret } = req.body || {};
-  if (!user?.trim() || !secret?.trim()) {
-    return res.status(400).json({ error: 'Both the Sipuni user ID and secret key are required' });
+app.put('/api/settings/utel', requireAuth, requirePermission('team'), async (req, res) => {
+  const { domain, email, password } = req.body || {};
+  if (!domain?.trim() || !email?.trim() || !password?.trim()) {
+    return res.status(400).json({ error: 'Domain, email, and password are all required' });
   }
-  saveSipuniCredentials({ user: user.trim(), secret: secret.trim() });
-  res.json(getSipuniStatus());
+  try {
+    await connectUtel({ domain: domain.trim(), email: email.trim(), password: password.trim() });
+    res.json(getUtelStatus());
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
 });
 
-app.delete('/api/settings/sipuni', requireAuth, requirePermission('team'), (req, res) => {
-  disconnectSipuni();
+app.delete('/api/settings/utel', requireAuth, requirePermission('team'), async (req, res) => {
+  await disconnectUtel();
   res.status(204).end();
 });
 
@@ -434,7 +439,7 @@ app.post('/api/students/:id/parent-login/reset', requireAuth, requirePermission(
   res.json({ email: account.email, password });
 });
 
-// ---------- Telephony (Sipuni click-to-call) ----------
+// ---------- Telephony (Utel click-to-call) ----------
 // Any signed-in staff member can trigger a call — they can only reach this
 // route with a phone number the frontend already showed them (e.g. a
 // parent's number on the Parents page, itself gated by the students
@@ -442,19 +447,23 @@ app.post('/api/students/:id/parent-login/reset', requireAuth, requirePermission(
 app.post('/api/telephony/call', requireAuth, async (req, res) => {
   const { phone } = req.body || {};
   if (!phone) return res.status(400).json({ error: 'A phone number is required' });
-  if (!isSipuniConfigured()) {
-    return res.status(503).json({ error: 'Sipuni is not connected yet — ask an administrator to set it up' });
+  if (!isUtelConfigured()) {
+    return res.status(503).json({ error: 'Utel is not connected yet — ask an administrator to set it up' });
   }
   const me = findById(req.auth.sub);
   if (!me?.sipExtension) {
-    return res.status(400).json({ error: 'Set your Sipuni extension in Team & Roles before calling' });
+    return res.status(400).json({ error: 'Set your internal phone extension in Team & Roles before calling' });
   }
   try {
     await requestCallback({ phone, sipExtension: me.sipExtension });
     res.json({ ok: true });
   } catch (err) {
-    console.error('Sipuni callback failed:', err.message);
-    res.status(502).json({ error: 'Could not reach Sipuni — try again in a moment' });
+    if (err.message === 'unauthorized') {
+      console.error('Utel callback failed: connection expired');
+      return res.status(502).json({ error: 'Utel connection expired — ask an administrator to reconnect it' });
+    }
+    console.error('Utel callback failed:', err.message);
+    res.status(502).json({ error: err.message || 'Could not reach Utel — try again in a moment' });
   }
 });
 

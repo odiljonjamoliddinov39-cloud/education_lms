@@ -170,18 +170,18 @@ function RolesPanel({ tm, t, roles, loading, error, refresh }) {
   );
 }
 
-function SipuniPanel({ tm }) {
-  const sp = tm.sipuni;
+function UtelPanel({ tm }) {
+  const up = tm.utel;
   const [status, setStatus] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [form, setForm] = useState({ user: '', secret: '' });
+  const [form, setForm] = useState({ domain: '', email: '', password: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   async function refresh() {
     setLoading(true);
     try {
-      setStatus(await api('/settings/sipuni'));
+      setStatus(await api('/settings/utel'));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -198,19 +198,19 @@ function SipuniPanel({ tm }) {
     setError('');
     setBusy(true);
     try {
-      setStatus(await api('/settings/sipuni', { method: 'PUT', body: form }));
-      setForm({ user: '', secret: '' });
+      setStatus(await api('/settings/utel', { method: 'PUT', body: form }));
+      setForm({ domain: '', email: '', password: '' });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : sp.errorGeneric);
+      setError(err instanceof ApiError ? err.message : up.errorGeneric);
     } finally {
       setBusy(false);
     }
   }
 
   async function onDisconnect() {
-    if (!confirm(sp.confirmDisconnect)) return;
+    if (!confirm(up.confirmDisconnect)) return;
     try {
-      await api('/settings/sipuni', { method: 'DELETE' });
+      await api('/settings/utel', { method: 'DELETE' });
       await refresh();
     } catch (err) {
       alert(err.message);
@@ -220,8 +220,8 @@ function SipuniPanel({ tm }) {
   return (
     <div className="content" style={{ marginTop: 28 }}>
       <div className="section__head">
-        <span className="section__title">{sp.title}</span>
-        <span className="section__note">{sp.subtitle}</span>
+        <span className="section__title">{up.title}</span>
+        <span className="section__note">{up.subtitle}</span>
       </div>
 
       {!loading && status && (
@@ -229,32 +229,36 @@ function SipuniPanel({ tm }) {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
             <div>
               <Tag scheme={status.configured ? 'good' : 'neutral'} dot>
-                {status.configured ? sp.connected : sp.notConnected}
+                {status.configured ? up.connected : up.notConnected}
               </Tag>
-              {status.configured && status.user && (
-                <div className="section__note" style={{ marginTop: 6 }}>{sp.connectedAs(status.user)}</div>
+              {status.configured && status.domain && (
+                <div className="section__note" style={{ marginTop: 6 }}>{up.connectedAs(status.domain)}</div>
               )}
             </div>
             {status.configured && (
-              <button type="button" className="btn btn--ghost btn--sm" onClick={onDisconnect}>{sp.disconnect}</button>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={onDisconnect}>{up.disconnect}</button>
             )}
           </div>
         </div>
       )}
 
       <form className="panel-form" onSubmit={onSave}>
-        <div className="section__note" style={{ marginBottom: 8 }}>{sp.formHint}</div>
+        <div className="section__note" style={{ marginBottom: 8 }}>{up.formHint}</div>
         <div className="panel-form__grid">
           <label className="field">
-            <span>{sp.userLabel}</span>
-            <input value={form.user} onChange={(e) => setForm({ ...form, user: e.target.value })} placeholder={sp.userPlaceholder} required />
+            <span>{up.domainLabel}</span>
+            <input value={form.domain} onChange={(e) => setForm({ ...form, domain: e.target.value })} placeholder={up.domainPlaceholder} required />
           </label>
           <label className="field">
-            <span>{sp.secretLabel}</span>
+            <span>{up.emailLabel}</span>
+            <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder={up.emailPlaceholder} required />
+          </label>
+          <label className="field">
+            <span>{up.passwordLabel}</span>
             <PasswordInput
-              value={form.secret}
-              onChange={(e) => setForm({ ...form, secret: e.target.value })}
-              placeholder={sp.secretPlaceholder}
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              placeholder={up.passwordPlaceholder}
               required
             />
           </label>
@@ -262,7 +266,7 @@ function SipuniPanel({ tm }) {
         {error && <div className="login__error">{error}</div>}
         <div className="panel-form__actions">
           <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>
-            {busy ? sp.saving : sp.save}
+            {busy ? up.saving : up.save}
           </button>
         </div>
       </form>
@@ -573,7 +577,7 @@ export default function Team() {
       </div>
 
       <RolesPanel tm={tm} t={t} roles={roles} loading={rolesLoading} error={rolesError} refresh={refreshRoles} />
-      <SipuniPanel tm={tm} />
+      <UtelPanel tm={tm} />
     </div>
   );
 }
