@@ -499,17 +499,20 @@ app.get('/api/telephony/sip-credentials', requireAuth, async (req, res) => {
   });
 });
 
-// Read-only diagnostic for "Allocation failed" / calls that won't place —
-// team-permission gated since it exposes PBX routing configuration, not
-// just this account's own data. Requires the caller's own extension to be
-// set; checks that extension's outbound-calling setup on Utel's side.
+// Read-only diagnostic for "Allocation failed" / calls that won't place, or
+// for checking whether an extension is already provisioned before handing
+// it to someone — team-permission gated since it exposes PBX routing
+// configuration, not just one account's own data. Defaults to the caller's
+// own extension; ?extension=NNN checks any extension (e.g. to confirm one
+// is free before assigning it to a new phone/device).
 app.get('/api/telephony/diagnose', requireAuth, requirePermission('team'), async (req, res) => {
   const me = findById(req.auth.sub);
-  if (!me?.sipExtension) {
-    return res.status(400).json({ error: 'Set your internal phone extension in Team & Roles first' });
+  const extension = req.query.extension || me?.sipExtension;
+  if (!extension) {
+    return res.status(400).json({ error: 'Set your internal phone extension in Team & Roles first, or pass ?extension=' });
   }
   try {
-    const report = await diagnoseOutboundCalling(me.sipExtension);
+    const report = await diagnoseOutboundCalling(extension);
     res.json(report);
   } catch (err) {
     res.status(502).json({ error: err.message || 'Could not reach Utel' });
