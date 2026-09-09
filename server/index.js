@@ -18,7 +18,7 @@ import path from 'node:path';
 import { createOrLinkParentAccount, resetParentPassword, parentAccountForStudent, generatePassword } from './parentAccounts.js';
 import { registerTelegramRoutes } from './telegram/routes.js';
 import { startBot } from './telegram/bot.js';
-import { isUtelConfigured, requestCallback, getUtelStatus, connectUtel, disconnectUtel, diagnoseOutboundCalling, getSocketInfo, findFreeExtensions } from './utel.js';
+import { isUtelConfigured, requestCallback, getUtelStatus, connectUtel, disconnectUtel, diagnoseOutboundCalling, getSocketInfo, findFreeExtensions, createExtension } from './utel.js';
 
 function removeFilesFor(record, fieldName) {
   for (const file of record?.[fieldName] || []) {
@@ -529,6 +529,25 @@ app.get('/api/telephony/find-free-extension', requireAuth, requirePermission('te
   try {
     const results = await findFreeExtensions(numbers);
     res.json({ results });
+  } catch (err) {
+    res.status(502).json({ error: err.message || 'Could not reach Utel' });
+  }
+});
+
+// Provisions a brand-new extension on Utel's PBX — a number that came
+// back "available" from find-free-extension has no account yet, so a
+// phone can't register to it until one is created here.
+app.post('/api/telephony/extensions', requireAuth, requirePermission('team'), async (req, res) => {
+  const { number, title, password } = req.body || {};
+  if (!number || !password) {
+    return res.status(400).json({ error: 'A number and password are both required' });
+  }
+  if (password.length < 6) {
+    return res.status(400).json({ error: 'Password must be at least 6 characters' });
+  }
+  try {
+    const created = await createExtension({ number, title: title || `Extension ${number}`, password });
+    res.status(201).json(created);
   } catch (err) {
     res.status(502).json({ error: err.message || 'Could not reach Utel' });
   }

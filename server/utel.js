@@ -92,6 +92,30 @@ async function authedGet(path) {
   return data;
 }
 
+// Provisions a new extension (POST /ats/ps-user) — a "free" number found
+// by findFreeExtensions has no account yet, so nothing can register to it
+// until one is created here first.
+export async function createExtension({ number, title, password }) {
+  const conn = getConnection();
+  if (!conn?.domain || !conn?.accessToken) throw new Error('Utel is not connected');
+  const res = await fetch(`${apiBase(conn.domain)}/ats/ps-user`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      Authorization: `Bearer ${conn.accessToken}`,
+    },
+    body: JSON.stringify({ number, title, password }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) throw new Error('unauthorized');
+  if (!res.ok) {
+    const detail = data?.errors ? Object.values(data.errors).flat().join(' ') : data?.message;
+    throw new Error(detail || `Utel responded with ${res.status}`);
+  }
+  return data;
+}
+
 // Checks a range of extension numbers against /ats/ps-user/{n} to find
 // which are already provisioned (an operator's account) vs genuinely free
 // to assign — one round-trip instead of manually checking numbers one at
