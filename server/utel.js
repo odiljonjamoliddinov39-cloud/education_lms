@@ -75,6 +75,33 @@ export async function disconnectUtel() {
   clearSetting('utel');
 }
 
+async function authedGet(path) {
+  const conn = getConnection();
+  if (!conn?.domain || !conn?.accessToken) throw new Error('Utel is not connected');
+  const res = await fetch(`${apiBase(conn.domain)}${path}`, {
+    headers: { Accept: 'application/json', Authorization: `Bearer ${conn.accessToken}` },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) throw new Error('unauthorized');
+  if (!res.ok) throw new Error(data?.message || `Utel responded with ${res.status}`);
+  return data;
+}
+
+// Read-only outbound-calling diagnostic — pulls the extension's own PBX
+// record, the outgoing call rules (which numbers route out and through
+// which trunk, and which extensions each rule applies to), and trunk
+// status, so an "Allocation failed" originate error can be traced back to
+// a routing/permission/trunk problem on Utel's side without needing
+// MicroSIP or separate cabinet access.
+export async function diagnoseOutboundCalling(extension) {
+  const [psUser, rules, trunks] = await Promise.all([
+    authedGet(`/ats/ps-user/${extension}`).catch((e) => ({ error: e.message })),
+    authedGet('/ats/outgoing-call-rules').catch((e) => ({ error: e.message })),
+    authedGet('/ats/trunk').catch((e) => ({ error: e.message })),
+  ]);
+  return { extension, psUser, rules, trunks };
+}
+
 export async function requestCallback({ phone, sipExtension }) {
   const conn = getConnection();
   if (!conn?.domain || !conn?.accessToken) throw new Error('Utel is not connected');

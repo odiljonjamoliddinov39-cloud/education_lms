@@ -18,7 +18,7 @@ import path from 'node:path';
 import { createOrLinkParentAccount, resetParentPassword, parentAccountForStudent, generatePassword } from './parentAccounts.js';
 import { registerTelegramRoutes } from './telegram/routes.js';
 import { startBot } from './telegram/bot.js';
-import { isUtelConfigured, requestCallback, getUtelStatus, connectUtel, disconnectUtel } from './utel.js';
+import { isUtelConfigured, requestCallback, getUtelStatus, connectUtel, disconnectUtel, diagnoseOutboundCalling } from './utel.js';
 
 function removeFilesFor(record, fieldName) {
   for (const file of record?.[fieldName] || []) {
@@ -492,6 +492,23 @@ app.get('/api/telephony/sip-credentials', requireAuth, (req, res) => {
     extension: me.sipExtension,
     password: me.sipPassword,
   });
+});
+
+// Read-only diagnostic for "Allocation failed" / calls that won't place —
+// team-permission gated since it exposes PBX routing configuration, not
+// just this account's own data. Requires the caller's own extension to be
+// set; checks that extension's outbound-calling setup on Utel's side.
+app.get('/api/telephony/diagnose', requireAuth, requirePermission('team'), async (req, res) => {
+  const me = findById(req.auth.sub);
+  if (!me?.sipExtension) {
+    return res.status(400).json({ error: 'Set your internal phone extension in Team & Roles first' });
+  }
+  try {
+    const report = await diagnoseOutboundCalling(me.sipExtension);
+    res.json(report);
+  } catch (err) {
+    res.status(502).json({ error: err.message || 'Could not reach Utel' });
+  }
 });
 
 // Used by the Parents page's message button to jump straight into a chat
