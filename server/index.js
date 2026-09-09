@@ -18,7 +18,7 @@ import path from 'node:path';
 import { createOrLinkParentAccount, resetParentPassword, parentAccountForStudent, generatePassword } from './parentAccounts.js';
 import { registerTelegramRoutes } from './telegram/routes.js';
 import { startBot } from './telegram/bot.js';
-import { isSipuniConfigured, requestCallback } from './sipuni.js';
+import { isSipuniConfigured, requestCallback, getSipuniStatus, saveSipuniCredentials, disconnectSipuni } from './sipuni.js';
 
 function removeFilesFor(record, fieldName) {
   for (const file of record?.[fieldName] || []) {
@@ -202,6 +202,30 @@ app.delete('/api/roles/:id', requireAuth, requirePermission('team'), (req, res) 
     return res.status(400).json({ error: 'Cannot delete the last role with full, unscoped access — create another one first' });
   }
   deleteRole(req.params.id);
+  res.status(204).end();
+});
+
+// ---------- Sipuni integration settings (team permission) ----------
+// Lets an administrator connect Sipuni from the Team & Roles screen
+// instead of SSH-ing in to edit server env vars. The secret key is
+// write-only from the API's point of view — it's accepted on save but
+// never read back, only whether a connection exists and which user id
+// it's connected as.
+app.get('/api/settings/sipuni', requireAuth, requirePermission('team'), (req, res) => {
+  res.json(getSipuniStatus());
+});
+
+app.put('/api/settings/sipuni', requireAuth, requirePermission('team'), (req, res) => {
+  const { user, secret } = req.body || {};
+  if (!user?.trim() || !secret?.trim()) {
+    return res.status(400).json({ error: 'Both the Sipuni user ID and secret key are required' });
+  }
+  saveSipuniCredentials({ user: user.trim(), secret: secret.trim() });
+  res.json(getSipuniStatus());
+});
+
+app.delete('/api/settings/sipuni', requireAuth, requirePermission('team'), (req, res) => {
+  disconnectSipuni();
   res.status(204).end();
 });
 

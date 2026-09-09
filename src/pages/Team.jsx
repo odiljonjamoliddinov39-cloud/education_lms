@@ -170,6 +170,106 @@ function RolesPanel({ tm, t, roles, loading, error, refresh }) {
   );
 }
 
+function SipuniPanel({ tm }) {
+  const sp = tm.sipuni;
+  const [status, setStatus] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [form, setForm] = useState({ user: '', secret: '' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function refresh() {
+    setLoading(true);
+    try {
+      setStatus(await api('/settings/sipuni'));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    refresh();
+  }, []);
+
+  async function onSave(e) {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      setStatus(await api('/settings/sipuni', { method: 'PUT', body: form }));
+      setForm({ user: '', secret: '' });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : sp.errorGeneric);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onDisconnect() {
+    if (!confirm(sp.confirmDisconnect)) return;
+    try {
+      await api('/settings/sipuni', { method: 'DELETE' });
+      await refresh();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  return (
+    <div className="content" style={{ marginTop: 28 }}>
+      <div className="section__head">
+        <span className="section__title">{sp.title}</span>
+        <span className="section__note">{sp.subtitle}</span>
+      </div>
+
+      {!loading && status && (
+        <div className="card" style={{ padding: 16, marginBottom: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+            <div>
+              <Tag scheme={status.configured ? 'good' : 'neutral'} dot>
+                {status.configured ? sp.connected : sp.notConnected}
+              </Tag>
+              {status.configured && status.user && (
+                <div className="section__note" style={{ marginTop: 6 }}>{sp.connectedAs(status.user)}</div>
+              )}
+            </div>
+            {status.configured && (
+              <button type="button" className="btn btn--ghost btn--sm" onClick={onDisconnect}>{sp.disconnect}</button>
+            )}
+          </div>
+        </div>
+      )}
+
+      <form className="panel-form" onSubmit={onSave}>
+        <div className="section__note" style={{ marginBottom: 8 }}>{sp.formHint}</div>
+        <div className="panel-form__grid">
+          <label className="field">
+            <span>{sp.userLabel}</span>
+            <input value={form.user} onChange={(e) => setForm({ ...form, user: e.target.value })} placeholder={sp.userPlaceholder} required />
+          </label>
+          <label className="field">
+            <span>{sp.secretLabel}</span>
+            <PasswordInput
+              value={form.secret}
+              onChange={(e) => setForm({ ...form, secret: e.target.value })}
+              placeholder={sp.secretPlaceholder}
+              required
+            />
+          </label>
+        </div>
+        {error && <div className="login__error">{error}</div>}
+        <div className="panel-form__actions">
+          <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>
+            {busy ? sp.saving : sp.save}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 export default function Team() {
   const { user: me } = useAuth();
   const { t, tr } = useLanguage();
@@ -473,6 +573,7 @@ export default function Team() {
       </div>
 
       <RolesPanel tm={tm} t={t} roles={roles} loading={rolesLoading} error={rolesError} refresh={refreshRoles} />
+      <SipuniPanel tm={tm} />
     </div>
   );
 }
