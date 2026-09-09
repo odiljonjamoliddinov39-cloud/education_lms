@@ -89,18 +89,13 @@ export function WebphoneProvider({ children }) {
       try {
         creds = await api('/telephony/sip-credentials');
       } catch (err) {
-        // No browser-calling credentials set up for this account yet —
-        // fall back to the original flow (rings the staff member's
-        // MicroSIP extension first via Utel's REST API).
-        try {
-          await api('/telephony/call', { method: 'POST', body: { phone } });
-          setCall({ status: 'fallback', phone, label });
-          setTimeout(() => setCall(null), 3000);
-        } catch (fallbackErr) {
-          const message = fallbackErr instanceof ApiError ? fallbackErr.message : err instanceof ApiError ? err.message : 'Could not start the call';
-          setCall({ status: 'failed', phone, label, error: message });
-          setTimeout(() => setCall(null), 5000);
-        }
+        // No browser-calling credentials set up for this account — fail
+        // clearly instead of falling back to ringing the extension's
+        // MicroSIP line, which can be a real person's phone at an
+        // unexpected time.
+        const message = err instanceof ApiError ? err.message : 'Could not start the call';
+        setCall({ status: 'failed', phone, label, error: message });
+        setTimeout(() => setCall(null), 5000);
         return;
       }
 
