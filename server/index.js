@@ -296,7 +296,15 @@ app.delete('/api/groups/:id', requireAuth, requirePermission('groups'), (req, re
 // (name/group) to run their own pages, but not billing or contact details.
 // studentPasswordHash never goes out at all, regardless of permission —
 // stripped in publicStudentRecord below, not in this list.
-const SENSITIVE_STUDENT_FIELDS = ['paymentStatus', 'amountDue', 'dueDate', 'parentName', 'parentRelation', 'parentPhone', 'parentEmail', 'lastContact', 'studentEmail', 'parentLoginEmail'];
+const SENSITIVE_STUDENT_FIELDS = ['paymentStatus', 'amountDue', 'dueDate', 'receiptUrl', 'parentName', 'parentRelation', 'parentPhone', 'parentEmail', 'lastContact', 'studentEmail', 'parentLoginEmail'];
+
+function isValidHttpUrl(url) {
+  try {
+    return ['http:', 'https:'].includes(new URL(url).protocol);
+  } catch {
+    return false;
+  }
+}
 function redactStudent(s) {
   const copy = { ...s };
   for (const field of SENSITIVE_STUDENT_FIELDS) delete copy[field];
@@ -323,11 +331,14 @@ app.get('/api/students', requireAuth, (req, res) => {
 });
 
 app.post('/api/students', requireAuth, requirePermission('students'), (req, res) => {
-  const { name, groupId, paymentStatus, amountDue, dueDate, parentName, parentRelation, parentPhone, parentEmail, lastContact } = req.body || {};
+  const { name, groupId, paymentStatus, amountDue, dueDate, receiptUrl, parentName, parentRelation, parentPhone, parentEmail, lastContact } = req.body || {};
   if (!name || !groupId) return res.status(400).json({ error: 'Name and group are required' });
   if (!requireGroup(groupId, res)) return;
   if (paymentStatus && !PAYMENT_STATUSES.includes(paymentStatus)) {
     return res.status(400).json({ error: `paymentStatus must be one of: ${PAYMENT_STATUSES.join(', ')}` });
+  }
+  if (receiptUrl && !isValidHttpUrl(receiptUrl)) {
+    return res.status(400).json({ error: 'Enter a valid receipt URL' });
   }
   const row = students.create({
     name,
@@ -335,6 +346,7 @@ app.post('/api/students', requireAuth, requirePermission('students'), (req, res)
     paymentStatus: paymentStatus || 'pending',
     amountDue: Number(amountDue) || 0,
     dueDate: dueDate || '',
+    receiptUrl: receiptUrl || '',
     parentName: parentName || '',
     parentRelation: parentRelation || '',
     parentPhone: parentPhone || '',
@@ -350,12 +362,15 @@ app.post('/api/students', requireAuth, requirePermission('students'), (req, res)
 app.patch('/api/students/:id', requireAuth, requirePermission('students'), (req, res) => {
   const existing = students.get(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Student not found' });
-  const fields = ['name', 'groupId', 'paymentStatus', 'amountDue', 'dueDate', 'parentName', 'parentRelation', 'parentPhone', 'parentEmail', 'lastContact'];
+  const fields = ['name', 'groupId', 'paymentStatus', 'amountDue', 'dueDate', 'receiptUrl', 'parentName', 'parentRelation', 'parentPhone', 'parentEmail', 'lastContact'];
   const patch = {};
   for (const f of fields) if (req.body?.[f] !== undefined) patch[f] = req.body[f];
   if (patch.groupId && !requireGroup(patch.groupId, res)) return;
   if (patch.paymentStatus && !PAYMENT_STATUSES.includes(patch.paymentStatus)) {
     return res.status(400).json({ error: `paymentStatus must be one of: ${PAYMENT_STATUSES.join(', ')}` });
+  }
+  if (patch.receiptUrl && !isValidHttpUrl(patch.receiptUrl)) {
+    return res.status(400).json({ error: 'Enter a valid receipt URL' });
   }
   if (patch.amountDue !== undefined) patch.amountDue = Number(patch.amountDue) || 0;
   const updated = students.update(req.params.id, patch);

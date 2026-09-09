@@ -4,7 +4,7 @@ import { useApiList } from '../hooks/useApiList.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
-import { IconPlus, IconEdit, IconTrash } from '../components/icons.jsx';
+import { IconPlus, IconEdit, IconTrash, IconLink } from '../components/icons.jsx';
 
 function initialsFor(name) {
   return name.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
@@ -16,7 +16,7 @@ function tintFor(id) {
 }
 
 const emptyForm = {
-  name: '', groupId: '', paymentStatus: 'pending', amountDue: '', dueDate: '',
+  name: '', groupId: '', paymentStatus: 'pending', amountDue: '', dueDate: '', receiptUrl: '',
   parentName: '', parentRelation: '', parentPhone: '', parentEmail: '', lastContact: '',
 };
 
@@ -138,6 +138,10 @@ export default function Students() {
               <input value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} placeholder={fl.dueDatePlaceholder} />
             </label>
             <label className="field">
+              <span>{fl.receiptUrl}</span>
+              <input value={form.receiptUrl} onChange={(e) => setForm({ ...form, receiptUrl: e.target.value })} placeholder={fl.receiptUrlPlaceholder} />
+            </label>
+            <label className="field">
               <span>{fl.parentName}</span>
               <input value={form.parentName} onChange={(e) => setForm({ ...form, parentName: e.target.value })} />
             </label>
@@ -194,7 +198,16 @@ export default function Students() {
                       </div>
                     </td>
                     <td>{groupName(s.groupId)} <Tag scheme="neutral">{groupLevel(s.groupId)}</Tag></td>
-                    <td><Tag scheme={scheme} dot>{label}</Tag></td>
+                    <td>
+                      <div className="row-actions" style={{ alignItems: 'center' }}>
+                        <Tag scheme={scheme} dot>{label}</Tag>
+                        {s.receiptUrl && (
+                          <a className="iconbtn" title={st.viewReceipt} href={s.receiptUrl} target="_blank" rel="noreferrer">
+                            <IconLink />
+                          </a>
+                        )}
+                      </div>
+                    </td>
                     <td className="amt">{s.amountDue ? s.amountDue.toLocaleString() : '—'}</td>
                     <td className="date">{s.dueDate}</td>
                     <td>{s.parentName}</td>
