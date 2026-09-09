@@ -17,6 +17,34 @@ const WebphoneContext = createContext(null);
 // testing against an unreachable host directly.
 const CONNECT_TIMEOUT_MS = 8000;
 
+// Utel's /socket/info response shape isn't documented beyond "parameters
+// needed for the socket connection" — this pulls out ICE/TURN server info
+// under whatever field name it turns out to use, since MicroSIP (plain
+// SIP, no WebRTC) never needed one but a browser call might.
+function extractIceServers(socketInfo) {
+  if (!socketInfo || socketInfo.error) return null;
+  const raw = socketInfo.result ?? socketInfo.data ?? socketInfo;
+  const candidates = raw.ice_servers ?? raw.iceServers ?? raw.turn_servers ?? raw.turnServers;
+  if (Array.isArray(candidates) && candidates.length) {
+    return candidates.map((s) => ({
+      urls: s.urls ?? s.url ?? s.uri,
+      username: s.username ?? s.user,
+      credential: s.credential ?? s.password ?? s.credentials,
+    }));
+  }
+  const turnUrl = raw.turn_server ?? raw.turnServer ?? raw.turn?.url ?? raw.turn?.uri;
+  if (turnUrl) {
+    return [
+      {
+        urls: turnUrl,
+        username: raw.turn_username ?? raw.turnUsername ?? raw.turn?.username,
+        credential: raw.turn_password ?? raw.turnPassword ?? raw.turn?.password ?? raw.turn?.credential,
+      },
+    ];
+  }
+  return null;
+}
+
 export function WebphoneProvider({ children }) {
   const [call, setCall] = useState(null);
   const uaRef = useRef(null);
@@ -76,6 +104,10 @@ export function WebphoneProvider({ children }) {
         return;
       }
 
+      console.log('[webphone] socket/info from Utel:', creds.socketInfo);
+      const iceServers = extractIceServers(creds.socketInfo);
+      console.log('[webphone] ICE servers in use:', iceServers || '(none found — using browser defaults)');
+
       const socket = new JsSIP.WebSocketInterface(creds.wsUri);
       const ua = new JsSIP.UA({
         sockets: [socket],
@@ -93,6 +125,7 @@ export function WebphoneProvider({ children }) {
         clearConnectTimeout();
         const session = ua.call(`sip:${phone}@${creds.domain}`, {
           mediaConstraints: { audio: true, video: false },
+          ...(iceServers ? { pcConfig: { iceServers } } : {}),
         });
         sessionRef.current = session;
 

@@ -87,6 +87,16 @@ async function authedGet(path) {
   return data;
 }
 
+// Parameters Utel says are required for the browser SIP-over-WebSocket
+// channel (wss://<domain>:8089) — we'd been guessing that URL from their
+// docs' example without ever calling this. Likely carries session-specific
+// setup (possibly ICE/TURN relay servers a plain SIP client like MicroSIP
+// never needs but a WebRTC browser connection does) — "Allocation failed"
+// on the browser call path is a classic symptom of a missing TURN server.
+export async function getSocketInfo() {
+  return authedGet('/socket/info');
+}
+
 // Read-only outbound-calling diagnostic — pulls the extension's own PBX
 // record, the outgoing call rules (which numbers route out and through
 // which trunk, and which extensions each rule applies to), and trunk

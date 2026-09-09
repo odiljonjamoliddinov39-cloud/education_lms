@@ -18,7 +18,7 @@ import path from 'node:path';
 import { createOrLinkParentAccount, resetParentPassword, parentAccountForStudent, generatePassword } from './parentAccounts.js';
 import { registerTelegramRoutes } from './telegram/routes.js';
 import { startBot } from './telegram/bot.js';
-import { isUtelConfigured, requestCallback, getUtelStatus, connectUtel, disconnectUtel, diagnoseOutboundCalling } from './utel.js';
+import { isUtelConfigured, requestCallback, getUtelStatus, connectUtel, disconnectUtel, diagnoseOutboundCalling, getSocketInfo } from './utel.js';
 
 function removeFilesFor(record, fieldName) {
   for (const file of record?.[fieldName] || []) {
@@ -477,7 +477,7 @@ app.post('/api/telephony/call', requireAuth, async (req, res) => {
 // browser can place calls directly — no MicroSIP, no REST originate hop.
 // Deliberately scoped to "my own" credentials only: there is no endpoint
 // that returns another account's SIP password.
-app.get('/api/telephony/sip-credentials', requireAuth, (req, res) => {
+app.get('/api/telephony/sip-credentials', requireAuth, async (req, res) => {
   const status = getUtelStatus();
   if (!status.configured) {
     return res.status(503).json({ error: 'Utel is not connected yet — ask an administrator to set it up' });
@@ -486,11 +486,16 @@ app.get('/api/telephony/sip-credentials', requireAuth, (req, res) => {
   if (!me?.sipExtension || !me?.sipPassword) {
     return res.status(400).json({ error: 'Set your internal phone extension and SIP password in Team & Roles before calling' });
   }
+  // Best-effort — Utel's documented "parameters needed for socket
+  // connection" endpoint. If it fails, fall back to the WS URI pattern
+  // from their docs rather than blocking the call outright.
+  const socketInfo = await getSocketInfo().catch((err) => ({ error: err.message }));
   res.json({
     domain: status.domain,
     wsUri: `wss://${status.domain}:8089`,
     extension: me.sipExtension,
     password: me.sipPassword,
+    socketInfo,
   });
 });
 
