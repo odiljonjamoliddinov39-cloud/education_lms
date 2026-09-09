@@ -597,3 +597,24 @@ a.file-list__name:hover { text-decoration: underline; }
   .session-row__fields { grid-template-columns: 1fr; }
   .panel-form__actions { flex-wrap: wrap; }
 }
+
+/* ---------- In-browser call panel ---------- */
+.call-panel {
+  position: fixed; right: 20px; bottom: 20px; z-index: 80;
+  display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow);
+  min-width: 220px;
+}
+.call-panel__icon {
+  width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--good-soft); color: var(--good);
+}
+.call-panel[data-status='failed'] .call-panel__icon { background: var(--bad-soft); color: var(--bad); }
+.call-panel__body { min-width: 0; flex: 1; }
+.call-panel__who { font: 600 13px 'IBM Plex Sans'; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.call-panel__status { font: 500 11.5px 'IBM Plex Mono'; color: var(--muted); margin-top: 2px; }
+.call-panel__actions { display: flex; gap: 6px; flex-shrink: 0; }
+.call-panel__actions .iconbtn { width: 32px; height: 32px; }
+.call-panel__actions .iconbtn[data-active='true'] { background: var(--bad-soft); color: var(--bad); border-color: var(--bad); }
+.iconbtn--danger:hover { background: var(--bad-soft); color: var(--bad); border-color: var(--bad); }

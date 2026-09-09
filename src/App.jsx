@@ -15,6 +15,8 @@ import Login from './pages/Login.jsx';
 import { useAuth } from './auth/AuthContext.jsx';
 import { useLanguage } from './i18n/LanguageContext.jsx';
 import { pagesFor, canAccess, defaultPageFor } from './roles.js';
+import { WebphoneProvider } from './telephony/WebphoneContext.jsx';
+import CallPanel from './components/CallPanel.jsx';
 
 const PAGES = {
   overview: { navKey: 'overview', Component: Overview },
@@ -58,17 +60,20 @@ function Dashboard() {
   }
 
   return (
-    <div className="app">
-      <Sidebar active={active} onNavigate={navigate} allowedPages={allowedPages} open={navOpen} onClose={() => setNavOpen(false)} />
-      <div className="main">
-        <Topbar title={t(`nav.${navKey}`)} onMenuClick={() => setNavOpen(true)} openConversation={openConversation} onNavigate={navigate} />
-        <Component
-          openConversation={openConversation}
-          initialConversationId={active === 'messages' ? messagesTarget : null}
-          onConsumeInitialConversation={() => setMessagesTarget(null)}
-        />
+    <WebphoneProvider>
+      <div className="app">
+        <Sidebar active={active} onNavigate={navigate} allowedPages={allowedPages} open={navOpen} onClose={() => setNavOpen(false)} />
+        <div className="main">
+          <Topbar title={t(`nav.${navKey}`)} onMenuClick={() => setNavOpen(true)} openConversation={openConversation} onNavigate={navigate} />
+          <Component
+            openConversation={openConversation}
+            initialConversationId={active === 'messages' ? messagesTarget : null}
+            onConsumeInitialConversation={() => setMessagesTarget(null)}
+          />
+        </div>
       </div>
-    </div>
+      <CallPanel />
+    </WebphoneProvider>
   );
 }
 

@@ -42,8 +42,12 @@ app.use(express.json());
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
+// sipPassword is the extension's SIP registration secret (used only
+// server-side, to hand to the account's own owner via
+// /api/telephony/sip-credentials) — never returned in a user list/profile,
+// same treatment as passwordHash.
 function publicUser(u) {
-  const { passwordHash, ...rest } = u;
+  const { passwordHash, sipPassword, ...rest } = u;
   return rest;
 }
 
@@ -109,7 +113,7 @@ app.patch('/api/users/:id', requireAuth, requirePermission('team'), (req, res) =
   const target = findById(req.params.id);
   if (!target) return res.status(404).json({ error: 'Account not found' });
 
-  const { name, email, role, active, password, sipExtension } = req.body || {};
+  const { name, email, role, active, password, sipExtension, sipPassword } = req.body || {};
   const patch = {};
   if (name !== undefined) patch.name = name;
   if (email !== undefined) {
@@ -130,6 +134,7 @@ app.patch('/api/users/:id', requireAuth, requirePermission('team'), (req, res) =
     patch.passwordHash = bcrypt.hashSync(password, 10);
   }
   if (sipExtension !== undefined) patch.sipExtension = String(sipExtension).trim();
+  if (sipPassword !== undefined) patch.sipPassword = String(sipPassword).trim();
 
   const demotesOrDeactivatesLastAdmin =
     isUnscopedRole(target.role) &&
@@ -465,6 +470,28 @@ app.post('/api/telephony/call', requireAuth, async (req, res) => {
     console.error('Utel callback failed:', err.message);
     res.status(502).json({ error: err.message || 'Could not reach Utel — try again in a moment' });
   }
+});
+
+// Hands the signed-in user their own SIP registration details (extension +
+// its SIP password, and the WebSocket server to register with) so the
+// browser can place calls directly — no MicroSIP, no REST originate hop.
+// Deliberately scoped to "my own" credentials only: there is no endpoint
+// that returns another account's SIP password.
+app.get('/api/telephony/sip-credentials', requireAuth, (req, res) => {
+  const status = getUtelStatus();
+  if (!status.configured) {
+    return res.status(503).json({ error: 'Utel is not connected yet — ask an administrator to set it up' });
+  }
+  const me = findById(req.auth.sub);
+  if (!me?.sipExtension || !me?.sipPassword) {
+    return res.status(400).json({ error: 'Set your internal phone extension and SIP password in Team & Roles before calling' });
+  }
+  res.json({
+    domain: status.domain,
+    wsUri: `wss://${status.domain}:8089`,
+    extension: me.sipExtension,
+    password: me.sipPassword,
+  });
 });
 
 // Used by the Parents page's message button to jump straight into a chat

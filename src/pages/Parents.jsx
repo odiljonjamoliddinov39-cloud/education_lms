@@ -3,6 +3,7 @@ import { api, ApiError } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
+import { useWebphone } from '../telephony/WebphoneContext.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
 import { IconMessage, IconPhone, IconEdit, IconSend } from '../components/icons.jsx';
@@ -162,19 +163,11 @@ export default function Parents({ openConversation }) {
   const [busy, setBusy] = useState(false);
   const [loginPanelId, setLoginPanelId] = useState(null);
   const [messagingId, setMessagingId] = useState(null);
-  const [callingId, setCallingId] = useState(null);
+  const { startCall } = useWebphone();
 
-  async function onCall(s) {
-    if (!s.parentPhone || callingId) return;
-    setCallingId(s.id);
-    try {
-      await api('/telephony/call', { method: 'POST', body: { phone: s.parentPhone } });
-      alert(pa.callRequested);
-    } catch (err) {
-      alert(err instanceof ApiError ? err.message : pa.callError);
-    } finally {
-      setCallingId(null);
-    }
+  function onCall(s) {
+    if (!s.parentPhone) return;
+    startCall(s.parentPhone, s.parentName || s.name);
   }
 
   async function onMessage(s) {
@@ -311,7 +304,7 @@ export default function Parents({ openConversation }) {
                       <button
                         className="iconbtn"
                         title={s.parentPhone ? pa.call : pa.callNoPhone}
-                        disabled={!s.parentPhone || callingId === s.id}
+                        disabled={!s.parentPhone}
                         onClick={() => onCall(s)}
                       >
                         <IconPhone />

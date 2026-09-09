@@ -319,7 +319,7 @@ export default function Team() {
 
   function startEdit(u) {
     setEditingUser(u);
-    setEditForm({ name: u.name, email: u.email, role: u.role, password: '', sipExtension: u.sipExtension || '' });
+    setEditForm({ name: u.name, email: u.email, role: u.role, password: '', sipExtension: u.sipExtension || '', sipPassword: '' });
     setEditError('');
     setShowForm(false);
   }
@@ -331,6 +331,7 @@ export default function Team() {
     try {
       const body = { name: editForm.name, email: editForm.email, role: editForm.role, sipExtension: editForm.sipExtension };
       if (editForm.password) body.password = editForm.password;
+      if (editForm.sipPassword) body.sipPassword = editForm.sipPassword;
       await api(`/users/${editingUser.id}`, { method: 'PATCH', body });
       setEditingUser(null);
       await refresh();
@@ -437,6 +438,14 @@ export default function Team() {
                 value={editForm.sipExtension}
                 onChange={(e) => setEditForm({ ...editForm, sipExtension: e.target.value })}
                 placeholder={tm.sipExtensionPlaceholder}
+              />
+            </label>
+            <label className="field">
+              <span>{tm.sipPassword}</span>
+              <PasswordInput
+                value={editForm.sipPassword}
+                onChange={(e) => setEditForm({ ...editForm, sipPassword: e.target.value })}
+                placeholder={tm.sipPasswordPlaceholder}
               />
             </label>
           </div>
