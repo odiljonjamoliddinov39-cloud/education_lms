@@ -43,6 +43,7 @@ export const translations = {
       removeAccount: 'Remove account', creating: 'Creating…',
       editAccount: 'Edit account', newPassword: 'New password',
       newPasswordPlaceholder: 'Leave blank to keep current password',
+      sipExtension: 'Sipuni extension (SIP number)', sipExtensionPlaceholder: 'e.g. 101 — same as their MicroSIP login',
       rolesTitle: 'Roles & Permissions', rolesSubtitle: 'What each role can see and control.',
       newRole: 'New Role', roleName: 'Role name', permissions: 'Permissions',
       lockedRole: 'Built-in', lockedRoleHint: 'Built-in — cannot be renamed or edited', saveRole: 'Save Role', savingRole: 'Saving…',
@@ -113,6 +114,7 @@ export const translations = {
       title: 'Parent Directory', subtitle: 'Linked via student roster',
       colStudent: 'Student', colParent: 'Parent / Guardian', colPhone: 'Phone', colEmail: 'Email',
       colLastContact: 'Last Contact', editContact: 'Edit contact', message: 'Message', messageNoLogin: 'No parent login yet', call: 'Call',
+      callNoPhone: 'No phone number on file', callRequested: "Call requested — your phone will ring first, then the parent's.", callError: 'Could not start the call',
       loading: 'Loading…', errorGeneric: 'Could not save this contact', saveContact: 'Save Contact',
       login: {
         openPanel: 'Manage login', title: 'Parent & student login',
@@ -233,6 +235,7 @@ export const translations = {
       removeAccount: 'Удалить аккаунт', creating: 'Создание…',
       editAccount: 'Изменить аккаунт', newPassword: 'Новый пароль',
       newPasswordPlaceholder: 'Оставьте пустым, чтобы не менять пароль',
+      sipExtension: 'Внутренний номер Sipuni (SIP)', sipExtensionPlaceholder: 'напр. 101 — как в MicroSIP',
       rolesTitle: 'Роли и права', rolesSubtitle: 'Что видит и может делать каждая роль.',
       newRole: 'Новая роль', roleName: 'Название роли', permissions: 'Права доступа',
       lockedRole: 'Встроенная', lockedRoleHint: 'Встроенная — нельзя переименовать или изменить', saveRole: 'Сохранить роль', savingRole: 'Сохранение…',
@@ -303,6 +306,7 @@ export const translations = {
       title: 'Справочник родителей', subtitle: 'Связано со списком студентов',
       colStudent: 'Студент', colParent: 'Родитель / опекун', colPhone: 'Телефон', colEmail: 'Email',
       colLastContact: 'Последний контакт', editContact: 'Изменить контакт', message: 'Сообщение', messageNoLogin: 'У родителя ещё нет входа', call: 'Звонок',
+      callNoPhone: 'Номер телефона не указан', callRequested: 'Звонок запрошен — сначала позвонит ваш телефон, затем телефон родителя.', callError: 'Не удалось начать звонок',
       loading: 'Загрузка…', errorGeneric: 'Не удалось сохранить контакт', saveContact: 'Сохранить контакт',
       login: {
         openPanel: 'Управлять входом', title: 'Вход для родителя и студента',
@@ -423,6 +427,7 @@ export const translations = {
       removeAccount: "Hisobni o'chirish", creating: 'Yaratilmoqda…',
       editAccount: "Hisobni tahrirlash", newPassword: 'Yangi parol',
       newPasswordPlaceholder: "Parolni o'zgartirmaslik uchun bo'sh qoldiring",
+      sipExtension: 'Sipuni ichki raqami (SIP)', sipExtensionPlaceholder: "masalan 101 — MicroSIP'dagi kabi",
       rolesTitle: 'Rollar va huquqlar', rolesSubtitle: 'Har bir rol nimani ko\'ra oladi va boshqara oladi.',
       newRole: 'Yangi rol', roleName: 'Rol nomi', permissions: 'Huquqlar',
       lockedRole: "O'rnatilgan", lockedRoleHint: "O'rnatilgan — qayta nomlab yoki tahrirlab bo'lmaydi", saveRole: 'Rolni saqlash', savingRole: 'Saqlanmoqda…',
@@ -493,6 +498,7 @@ export const translations = {
       title: 'Ota-onalar ro\'yxati', subtitle: "O'quvchilar ro'yxati orqali bog'langan",
       colStudent: "O'quvchi", colParent: 'Ota-ona', colPhone: 'Telefon', colEmail: 'Email',
       colLastContact: "So'nggi aloqa", editContact: 'Aloqani tahrirlash', message: 'Xabar', messageNoLogin: "Ota-onaning hali kirishi yo'q", call: "Qo'ng'iroq",
+      callNoPhone: "Telefon raqami kiritilmagan", callRequested: "Qo'ng'iroq so'raldi — avval sizning telefoningiz, keyin ota-onaniki jiringlaydi.", callError: "Qo'ng'iroqni boshlab bo'lmadi",
       loading: 'Yuklanmoqda…', errorGeneric: "Aloqani saqlab bo'lmadi", saveContact: 'Aloqani saqlash',
       login: {
         openPanel: "Kirishni boshqarish", title: "Ota-ona va o'quvchi kirishi",

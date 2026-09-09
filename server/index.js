@@ -18,6 +18,7 @@ import path from 'node:path';
 import { createOrLinkParentAccount, resetParentPassword, parentAccountForStudent, generatePassword } from './parentAccounts.js';
 import { registerTelegramRoutes } from './telegram/routes.js';
 import { startBot } from './telegram/bot.js';
+import { isSipuniConfigured, requestCallback } from './sipuni.js';
 
 function removeFilesFor(record, fieldName) {
   for (const file of record?.[fieldName] || []) {
@@ -108,7 +109,7 @@ app.patch('/api/users/:id', requireAuth, requirePermission('team'), (req, res) =
   const target = findById(req.params.id);
   if (!target) return res.status(404).json({ error: 'Account not found' });
 
-  const { name, email, role, active, password } = req.body || {};
+  const { name, email, role, active, password, sipExtension } = req.body || {};
   const patch = {};
   if (name !== undefined) patch.name = name;
   if (email !== undefined) {
@@ -128,6 +129,7 @@ app.patch('/api/users/:id', requireAuth, requirePermission('team'), (req, res) =
     if (password.length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' });
     patch.passwordHash = bcrypt.hashSync(password, 10);
   }
+  if (sipExtension !== undefined) patch.sipExtension = String(sipExtension).trim();
 
   const demotesOrDeactivatesLastAdmin =
     isUnscopedRole(target.role) &&
@@ -406,6 +408,30 @@ app.post('/api/students/:id/parent-login/reset', requireAuth, requirePermission(
   if (!account) return res.status(404).json({ error: 'No parent login exists for this student yet' });
   const { password } = resetParentPassword(account.id);
   res.json({ email: account.email, password });
+});
+
+// ---------- Telephony (Sipuni click-to-call) ----------
+// Any signed-in staff member can trigger a call — they can only reach this
+// route with a phone number the frontend already showed them (e.g. a
+// parent's number on the Parents page, itself gated by the students
+// permission), so no extra permission check is needed here.
+app.post('/api/telephony/call', requireAuth, async (req, res) => {
+  const { phone } = req.body || {};
+  if (!phone) return res.status(400).json({ error: 'A phone number is required' });
+  if (!isSipuniConfigured()) {
+    return res.status(503).json({ error: 'Sipuni is not connected yet — ask an administrator to set it up' });
+  }
+  const me = findById(req.auth.sub);
+  if (!me?.sipExtension) {
+    return res.status(400).json({ error: 'Set your Sipuni extension in Team & Roles before calling' });
+  }
+  try {
+    await requestCallback({ phone, sipExtension: me.sipExtension });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Sipuni callback failed:', err.message);
+    res.status(502).json({ error: 'Could not reach Sipuni — try again in a moment' });
+  }
 });
 
 // Used by the Parents page's message button to jump straight into a chat

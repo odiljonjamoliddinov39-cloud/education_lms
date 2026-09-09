@@ -162,6 +162,20 @@ export default function Parents({ openConversation }) {
   const [busy, setBusy] = useState(false);
   const [loginPanelId, setLoginPanelId] = useState(null);
   const [messagingId, setMessagingId] = useState(null);
+  const [callingId, setCallingId] = useState(null);
+
+  async function onCall(s) {
+    if (!s.parentPhone || callingId) return;
+    setCallingId(s.id);
+    try {
+      await api('/telephony/call', { method: 'POST', body: { phone: s.parentPhone } });
+      alert(pa.callRequested);
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : pa.callError);
+    } finally {
+      setCallingId(null);
+    }
+  }
 
   async function onMessage(s) {
     if (!s.parentLoginEmail || messagingId) return;
@@ -294,7 +308,14 @@ export default function Parents({ openConversation }) {
                           <IconMessage />
                         </button>
                       )}
-                      <button className="iconbtn" title={pa.call}><IconPhone /></button>
+                      <button
+                        className="iconbtn"
+                        title={s.parentPhone ? pa.call : pa.callNoPhone}
+                        disabled={!s.parentPhone || callingId === s.id}
+                        onClick={() => onCall(s)}
+                      >
+                        <IconPhone />
+                      </button>
                     </div>
                   </td>
                 </tr>
