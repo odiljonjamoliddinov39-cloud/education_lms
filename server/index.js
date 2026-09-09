@@ -18,7 +18,7 @@ import path from 'node:path';
 import { createOrLinkParentAccount, resetParentPassword, parentAccountForStudent, generatePassword } from './parentAccounts.js';
 import { registerTelegramRoutes } from './telegram/routes.js';
 import { startBot } from './telegram/bot.js';
-import { isUtelConfigured, requestCallback, getUtelStatus, connectUtel, disconnectUtel, diagnoseOutboundCalling, getSocketInfo } from './utel.js';
+import { isUtelConfigured, requestCallback, getUtelStatus, connectUtel, disconnectUtel, diagnoseOutboundCalling, getSocketInfo, findFreeExtensions } from './utel.js';
 
 function removeFilesFor(record, fieldName) {
   for (const file of record?.[fieldName] || []) {
@@ -514,6 +514,21 @@ app.get('/api/telephony/diagnose', requireAuth, requirePermission('team'), async
   try {
     const report = await diagnoseOutboundCalling(extension);
     res.json(report);
+  } catch (err) {
+    res.status(502).json({ error: err.message || 'Could not reach Utel' });
+  }
+});
+
+// Scans a range of extension numbers (default 20, capped at 50 per call)
+// to find ones with no ps-user provisioned yet — so a new extension can be
+// assigned without guessing numbers one at a time.
+app.get('/api/telephony/find-free-extension', requireAuth, requirePermission('team'), async (req, res) => {
+  const start = parseInt(req.query.start, 10) || 103;
+  const span = Math.min(parseInt(req.query.count, 10) || 20, 50);
+  const numbers = Array.from({ length: span }, (_, i) => start + i);
+  try {
+    const results = await findFreeExtensions(numbers);
+    res.json({ results });
   } catch (err) {
     res.status(502).json({ error: err.message || 'Could not reach Utel' });
   }

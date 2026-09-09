@@ -75,16 +75,42 @@ export async function disconnectUtel() {
   clearSetting('utel');
 }
 
-async function authedGet(path) {
+async function authedGetRaw(path) {
   const conn = getConnection();
   if (!conn?.domain || !conn?.accessToken) throw new Error('Utel is not connected');
   const res = await fetch(`${apiBase(conn.domain)}${path}`, {
     headers: { Accept: 'application/json', Authorization: `Bearer ${conn.accessToken}` },
   });
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401) throw new Error('unauthorized');
-  if (!res.ok) throw new Error(data?.message || `Utel responded with ${res.status}`);
+  return { status: res.status, data };
+}
+
+async function authedGet(path) {
+  const { status, data } = await authedGetRaw(path);
+  if (status === 401) throw new Error('unauthorized');
+  if (status < 200 || status >= 300) throw new Error(data?.message || `Utel responded with ${status}`);
   return data;
+}
+
+// Checks a range of extension numbers against /ats/ps-user/{n} to find
+// which are already provisioned (an operator's account) vs genuinely free
+// to assign — one round-trip instead of manually checking numbers one at
+// a time through the diagnose endpoint.
+export async function findFreeExtensions(numbers) {
+  return Promise.all(
+    numbers.map(async (n) => {
+      try {
+        const { status, data } = await authedGetRaw(`/ats/ps-user/${n}`);
+        if (status === 404) return { number: n, available: true };
+        if (status >= 200 && status < 300) {
+          return { number: n, available: false, title: data?.data?.title ?? data?.title ?? null };
+        }
+        return { number: n, available: null, note: `Utel responded with ${status}` };
+      } catch (err) {
+        return { number: n, available: null, note: err.message };
+      }
+    })
+  );
 }
 
 // Parameters Utel says are required for the browser SIP-over-WebSocket
