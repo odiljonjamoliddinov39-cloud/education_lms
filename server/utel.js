@@ -10,12 +10,11 @@ import { getSetting, setSetting, clearSetting } from './settings.js';
 // Call origination (POST /integration/services/originate) rings the
 // staff member's own extension first (their MicroSIP line), then bridges
 // to the external number once they pick up — same two-leg model as any
-// PBX click-to-call. Utel's docs list this endpoint but not its exact
-// request fields; the field names below (sip_user_id, call_to) match what
-// Utel uses for the same concepts elsewhere in their own API (AmoCRM
-// originate, ps-user bind-users), so they're a well-founded guess rather
-// than a shot in the dark. If they're not quite right, Utel's API returns
-// a 422 naming the exact bad field — see requestCallback below.
+// PBX click-to-call. Confirmed against a live account: the fields are
+// ps_user (matches the /ats/ps-user module Utel registers extensions
+// under) and exten (matches the exten field their AmoCRM widget uses) —
+// their 422 response for a first guess (sip_user_id/call_to) named both
+// fields as missing, which is what pinned down the real names.
 
 function apiBase(domain) {
   return `https://api.${domain}/api/v1`;
@@ -87,7 +86,7 @@ export async function requestCallback({ phone, sipExtension }) {
       Accept: 'application/json',
       Authorization: `Bearer ${conn.accessToken}`,
     },
-    body: JSON.stringify({ sip_user_id: sipExtension, call_to: phone }),
+    body: JSON.stringify({ ps_user: sipExtension, exten: phone }),
   });
   const data = await res.json().catch(() => ({}));
 
