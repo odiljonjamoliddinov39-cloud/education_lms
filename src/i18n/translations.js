@@ -91,6 +91,7 @@ export const translations = {
       recentPaymentActivity: 'Recent Payment Activity', noPaidOverdue: 'No paid or overdue students yet.',
       paid: 'Paid', overdue: 'Overdue', loading: 'Loading dashboard…',
       studentsSuffix: 'students',
+      onlineGroups: 'Online Groups', onlineGroupsMeta: (n) => `${n} active member${n === 1 ? '' : 's'}`,
     },
     files: {
       materials: 'Materials', attachments: 'Attachments',
@@ -332,6 +333,7 @@ export const translations = {
       recentPaymentActivity: 'Недавние платежи', noPaidOverdue: 'Пока нет оплаченных или просроченных.',
       paid: 'Оплачено', overdue: 'Просрочено', loading: 'Загрузка панели…',
       studentsSuffix: 'студентов',
+      onlineGroups: 'Онлайн-группы', onlineGroupsMeta: (n) => `${n} активных участников`,
     },
     files: {
       materials: 'Материалы', attachments: 'Вложения',
@@ -573,6 +575,7 @@ export const translations = {
       recentPaymentActivity: "So'nggi to'lovlar", noPaidOverdue: "Hali to'langan yoki muddati o'tgan yo'q.",
       paid: "To'langan", overdue: "Muddati o'tgan", loading: 'Panel yuklanmoqda…',
       studentsSuffix: "o'quvchi",
+      onlineGroups: 'Onlayn guruhlar', onlineGroupsMeta: (n) => `${n} ta faol a'zo`,
     },
     files: {
       materials: 'Materiallar', attachments: 'Ilovalar',

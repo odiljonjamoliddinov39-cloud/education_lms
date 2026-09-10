@@ -1,20 +1,51 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useApiList } from '../hooks/useApiList.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { computeProgress } from '../lib/progress.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
-import { IconUsers, IconWallet, IconAlertTriangle, IconGrid, IconCheckCircle } from '../components/icons.jsx';
+import { api } from '../api.js';
+import { IconUsers, IconWallet, IconAlertTriangle, IconGrid, IconCheckCircle, IconGlobe } from '../components/icons.jsx';
 import Tag from '../components/Tag.jsx';
+
+// Separate from the students/groups/homework loading gate below: the
+// online-groups integration lives on another server and may not be
+// connected at all, so this fetches independently and just omits its
+// stat card rather than blocking (or erroring out) the whole dashboard.
+function useOnlineGroupsStat(enabled) {
+  const [stat, setStat] = useState(null);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    api('/online/groups')
+      .then(({ items }) => {
+        if (cancelled) return;
+        const totalActive = items.reduce((sum, g) => sum + (g.activeMemberCount || 0), 0);
+        setStat({ groupCount: items.length, activeMemberCount: totalActive });
+      })
+      .catch(() => {
+        // Not connected, no permission, or the remote API is unreachable
+        // right now — any of those just means "don't show the card".
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled]);
+
+  return stat;
+}
 
 export default function Overview() {
   const { role } = useAuth();
   const canSeeBilling = Boolean(role?.permissions?.students);
+  const canSeeOnline = Boolean(role?.permissions?.online);
   const { t, tr } = useLanguage();
   const ov = tr.overview;
   const { items: students, loading: loadingStudents } = useApiList('/students');
   const { items: groups, loading: loadingGroups } = useApiList('/groups');
   const { items: homework, loading: loadingHomework } = useApiList('/homework');
   const loading = loadingStudents || loadingGroups || loadingHomework;
+  const onlineStat = useOnlineGroupsStat(canSeeOnline);
 
   const stats = useMemo(() => {
     const overdue = students.filter((s) => s.paymentStatus === 'overdue');
@@ -65,6 +96,9 @@ export default function Overview() {
     ] : []),
     { Icon: IconGrid, tone: 'accent', value: String(stats.activeGroups), label: ov.activeGroups, meta: ov.activeGroupsMeta(students.length) },
     { Icon: IconCheckCircle, tone: 'good', value: `${stats.homeworkPct}%`, label: ov.homeworkCompletion, meta: ov.homeworkMeta(homework.length) },
+    ...(onlineStat ? [
+      { Icon: IconGlobe, tone: 'accent', value: String(onlineStat.groupCount), label: ov.onlineGroups, meta: ov.onlineGroupsMeta(onlineStat.activeMemberCount) },
+    ] : []),
   ];
 
   return (
