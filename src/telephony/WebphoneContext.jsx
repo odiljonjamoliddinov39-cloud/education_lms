@@ -4,12 +4,16 @@ import { api, ApiError } from '../api.js';
 
 const WebphoneContext = createContext(null);
 
-// Outbound-only in-browser calling over Utel's SIP-over-WebSocket channel
-// (wss://<domain>.utel.uz:8089, per their docs) — the browser itself
-// registers as the staff member's extension and dials out, no MicroSIP
-// involved. Falls back to the old REST click-to-call (which rings
-// MicroSIP first) when the signed-in account has no SIP password set —
-// see /api/telephony/sip-credentials on the backend.
+// Two calling modes share the same floating status panel:
+//  - 'microsip' (current default): every call goes through the REST
+//    click-to-call API, which rings the staff member's MicroSIP extension
+//    first, then bridges to the external number.
+//  - browser calling (JsSIP, direct WebRTC over Utel's wss://…:8089
+//    socket) is fully built below and tested working, but disabled for
+//    now — flip BROWSER_CALLING_ENABLED to true to re-enable it without
+//    rebuilding anything.
+const BROWSER_CALLING_ENABLED = false;
+
 // JsSIP retries a failed WebSocket connection internally instead of
 // promptly firing 'registrationFailed', so without our own deadline the
 // call panel would sit on "Connecting…" forever if Utel's WSS endpoint is
@@ -84,6 +88,19 @@ export function WebphoneProvider({ children }) {
     async (phone, label) => {
       if (!phone) return;
       setCall((current) => (current && !['ended', 'failed', 'fallback'].includes(current.status) ? current : { status: 'connecting', phone, label, startedAt: null, muted: false }));
+
+      if (!BROWSER_CALLING_ENABLED) {
+        try {
+          await api('/telephony/call', { method: 'POST', body: { phone } });
+          setCall({ status: 'fallback', phone, label });
+          setTimeout(() => setCall(null), 3000);
+        } catch (err) {
+          const message = err instanceof ApiError ? err.message : 'Could not start the call';
+          setCall({ status: 'failed', phone, label, error: message });
+          setTimeout(() => setCall(null), 5000);
+        }
+        return;
+      }
 
       let creds;
       try {
