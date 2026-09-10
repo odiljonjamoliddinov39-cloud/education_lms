@@ -1075,18 +1075,56 @@ app.get('/api/online/groups/:id/roster', requireAuth, requirePermission('online'
   }
 });
 
+function summarizePayments(paymentRows) {
+  let totalAmount = 0, totalPaid = 0, totalDebt = 0, fullyPaidCount = 0;
+  for (const row of paymentRows) {
+    totalAmount += Number(pick(row, ['amount'])) || 0;
+    totalPaid += Number(pick(row, ['paid_amount'])) || 0;
+    totalDebt += Number(pick(row, ['debt'])) || 0;
+    if (pick(row, ['is_fully_paid']) === true) fullyPaidCount += 1;
+  }
+  return { count: paymentRows.length, totalAmount, totalPaid, totalDebt, fullyPaidCount };
+}
+
 app.get('/api/online/payments/summary', requireAuth, requirePermission('online'), async (req, res) => {
   if (!requireOnlineConfigured(res)) return;
   try {
-    const paymentRows = await syncResource('payments');
-    let totalAmount = 0, totalPaid = 0, totalDebt = 0, fullyPaidCount = 0;
-    for (const row of paymentRows) {
-      totalAmount += Number(pick(row, ['amount'])) || 0;
-      totalPaid += Number(pick(row, ['paid_amount'])) || 0;
-      totalDebt += Number(pick(row, ['debt'])) || 0;
-      if (pick(row, ['is_fully_paid']) === true) fullyPaidCount += 1;
-    }
-    res.json({ count: paymentRows.length, totalAmount, totalPaid, totalDebt, fullyPaidCount });
+    res.json(summarizePayments(await syncResource('payments')));
+  } catch (err) {
+    res.status(502).json({ error: err.message || 'Could not reach the online-groups API' });
+  }
+});
+
+// One combined call for the main dashboard — group/student/teacher/money
+// headcounts for the online program, so Overview doesn't need to make
+// four separate round trips (and burn four times the rate-limit budget)
+// just to render a handful of stat tiles.
+app.get('/api/online/dashboard-stats', requireAuth, requirePermission('online'), async (req, res) => {
+  if (!requireOnlineConfigured(res)) return;
+  try {
+    const [groupRows, membershipRows, staffRows, paymentRows] = await Promise.all([
+      syncResource('groups'),
+      syncResource('memberships'),
+      syncResource('staff'),
+      syncResource('payments'),
+    ]);
+    // A student can hold active memberships in more than one group, so
+    // this dedupes by student id rather than summing per-group counts
+    // (which is what the Groups tab's activeMemberCount does, and can
+    // double-count on purpose there).
+    const activeStudentIds = new Set(
+      membershipRows
+        .filter((m) => pick(m, ['is_active']) === true)
+        .map((m) => pick(m, ['student', 'student_id', 'telegram_id', 'user', 'user_id']))
+        .filter((id) => id !== undefined)
+    );
+    const teacherCount = staffRows.filter((s) => pick(s, ['role']) === 'teacher').length;
+    res.json({
+      groupCount: groupRows.length,
+      studentCount: activeStudentIds.size,
+      teacherCount,
+      ...summarizePayments(paymentRows),
+    });
   } catch (err) {
     res.status(502).json({ error: err.message || 'Could not reach the online-groups API' });
   }

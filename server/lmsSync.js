@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR } from './collection.js';
 import { getSetting, setSetting } from './settings.js';
-import { fetchGroups, fetchMemberships, fetchStudents, fetchPayments } from './lmsApi.js';
+import { fetchGroups, fetchMemberships, fetchStudents, fetchPayments, fetchStaff } from './lmsApi.js';
 
 // A local mirror of the external online-groups data, kept fresh with the
 // API's own ?updated_after= incremental sync (see the docs' section 5) —
@@ -19,6 +19,7 @@ const RESOURCES = {
   memberships: { file: 'online_memberships.json', fetch: fetchMemberships },
   students: { file: 'online_students.json', fetch: fetchStudents },
   payments: { file: 'online_payments.json', fetch: fetchPayments },
+  staff: { file: 'online_staff.json', fetch: fetchStaff },
 };
 
 function fileFor(name) {

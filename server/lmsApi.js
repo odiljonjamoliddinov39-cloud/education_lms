@@ -107,6 +107,9 @@ export function fetchStudents(params) {
 export function fetchPayments(params) {
   return fetchAllPages('/payments/', params);
 }
+export function fetchStaff(params) {
+  return fetchAllPages('/staff/', params);
+}
 export function fetchSummary() {
   return authedGet('/summary/');
 }

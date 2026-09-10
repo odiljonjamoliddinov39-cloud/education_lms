@@ -7,38 +7,44 @@ import { api } from '../api.js';
 import { IconUsers, IconWallet, IconAlertTriangle, IconGrid, IconCheckCircle, IconGlobe, IconBook } from '../components/icons.jsx';
 import Tag from '../components/Tag.jsx';
 
-// Separate from the students/groups/homework loading gate below: the
-// online-groups integration lives on another server and may not be
-// connected at all, so this fetches independently and just omits its
-// stat card rather than blocking (or erroring out) the whole dashboard.
-function useOnlineGroupsStat(enabled) {
-  const [stat, setStat] = useState(null);
+const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+function sessionDays(s) {
+  return Array.isArray(s.days) ? s.days : s.day ? [s.day] : [];
+}
+
+// One combined call for the whole online-program picture (group/student/
+// teacher headcounts + payment totals) — separate from the students/
+// groups/homework loading gate below, since the online integration lives
+// on another server and may not be connected at all. Fetches
+// independently and just omits its stat cards rather than blocking (or
+// erroring out) the whole dashboard.
+function useOnlineDashboardStats(enabled) {
+  const [stats, setStats] = useState(null);
 
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
-    api('/online/groups')
-      .then(({ items }) => {
-        if (cancelled) return;
-        const totalActive = items.reduce((sum, g) => sum + (g.activeMemberCount || 0), 0);
-        setStat({ groupCount: items.length, activeMemberCount: totalActive });
+    api('/online/dashboard-stats')
+      .then((data) => {
+        if (!cancelled) setStats(data);
       })
       .catch(() => {
         // Not connected, no permission, or the remote API is unreachable
-        // right now — any of those just means "don't show the card".
+        // right now — any of those just means "don't show the cards".
       });
     return () => {
       cancelled = true;
     };
   }, [enabled]);
 
-  return stat;
+  return stats;
 }
 
 // Counts accounts whose role is literally named "Teacher" — not every
 // account with lessons permission (that would include admins). Requires
 // the 'groups' permission like the /api/teachers picker it sits next to;
-// fetched the same way as the online stat: skipped silently rather than
+// fetched the same way as the online stats: skipped silently rather than
 // showing a 403 on the dashboard.
 function useTeacherCount(enabled) {
   const [count, setCount] = useState(null);
@@ -64,14 +70,14 @@ export default function Overview() {
   const canSeeBilling = Boolean(role?.permissions?.students);
   const canSeeOnline = Boolean(role?.permissions?.online);
   const canSeeTeachers = Boolean(role?.permissions?.groups);
-  const { t, tr } = useLanguage();
+  const { tr } = useLanguage();
   const ov = tr.overview;
   const { items: students, loading: loadingStudents } = useApiList('/students');
   const { items: groups, loading: loadingGroups } = useApiList('/groups');
   const { items: homework, loading: loadingHomework } = useApiList('/homework');
   const loading = loadingStudents || loadingGroups || loadingHomework;
-  const onlineStat = useOnlineGroupsStat(canSeeOnline);
-  const teacherCount = useTeacherCount(canSeeTeachers);
+  const onlineStats = useOnlineDashboardStats(canSeeOnline);
+  const offlineTeacherCount = useTeacherCount(canSeeTeachers);
 
   const stats = useMemo(() => {
     const overdue = students.filter((s) => s.paymentStatus === 'overdue');
@@ -91,55 +97,84 @@ export default function Overview() {
     return { totalStudents: students.length, outstanding, overdueCount: overdue.length, overdueSum, activeGroups: groups.length, homeworkPct };
   }, [students, groups, homework]);
 
-  const todaysSessions = useMemo(
-    () =>
-      groups.flatMap((g) =>
-        (g.sessions || [])
-          .filter((s) => (Array.isArray(s.days) ? s.days : s.day ? [s.day] : []).includes('Mon'))
-          .map((s) => ({ ...s, group: g }))
-      ),
-    [groups]
-  );
+  // Every group's sessions, bucketed by weekday, so the dashboard can show
+  // a full week instead of just Monday. The online program has no
+  // schedule/session data in its API, so this is offline-only.
+  const sessionsByDay = useMemo(() => {
+    const byDay = Object.fromEntries(DAY_CODES.map((d) => [d, []]));
+    for (const g of groups) {
+      for (const s of g.sessions || []) {
+        for (const day of sessionDays(s)) {
+          if (byDay[day]) byDay[day].push({ ...s, group: g });
+        }
+      }
+    }
+    for (const day of DAY_CODES) byDay[day].sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+    return byDay;
+  }, [groups]);
 
   // Payment fields are stripped from /students for roles without the
-  // students permission, so this list (and the two billing stat tiles
-  // below) would be misleading rather than merely empty — skip them.
+  // students permission, so this list (and the billing stat tiles/
+  // payments overview below) would be misleading rather than merely
+  // empty — skip them.
   const recentActivity = useMemo(
     () => (canSeeBilling ? students.filter((s) => s.paymentStatus !== 'pending').slice(0, 5) : []),
     [students, canSeeBilling]
   );
+  const offlineByCurrency = useMemo(() => {
+    if (!canSeeBilling) return {};
+    const map = {};
+    for (const s of students) {
+      const cur = s.currency || 'UZS';
+      if (!map[cur]) map[cur] = { paid: 0, unpaid: 0 };
+      if (s.paymentStatus === 'paid') map[cur].paid += s.amountDue || 0;
+      else map[cur].unpaid += s.amountDue || 0;
+    }
+    return map;
+  }, [students, canSeeBilling]);
   const groupName = (id) => groups.find((g) => g.id === id)?.name || 'Unassigned';
 
   if (loading) {
     return <div className="content"><p className="section__note">{ov.loading}</p></div>;
   }
 
-  const offlineCount = stats.totalStudents;
-  const onlineCount = onlineStat?.activeMemberCount ?? 0;
-  const combinedTotal = offlineCount + onlineCount;
+  const offlineStudents = stats.totalStudents;
+  const onlineStudents = onlineStats?.studentCount ?? 0;
+  const offlineGroups = stats.activeGroups;
+  const onlineGroups = onlineStats?.groupCount ?? 0;
 
   const STATS = [
-    { Icon: IconUsers, tone: 'accent', value: String(combinedTotal), label: ov.totalStudents, meta: ov.totalStudentsMeta(offlineCount, onlineCount) },
-    { Icon: IconUsers, tone: 'accent', value: String(offlineCount), label: ov.offlineStudents, meta: ov.offlineStudentsMeta(stats.activeGroups) },
+    { Icon: IconUsers, tone: 'accent', value: String(offlineStudents + onlineStudents), label: ov.totalStudents, meta: ov.totalStudentsMeta(offlineStudents, onlineStudents) },
+    { Icon: IconUsers, tone: 'accent', value: String(offlineStudents), label: ov.offlineStudents, meta: ov.offlineStudentsMeta(offlineGroups) },
+    ...(onlineStats ? [
+      { Icon: IconGlobe, tone: 'accent', value: String(onlineStudents), label: ov.onlineStudentsLabel, meta: ov.onlineStudentsMeta(onlineGroups) },
+    ] : []),
     ...(canSeeBilling ? [
       { Icon: IconWallet, tone: 'accent', value: stats.outstanding.toLocaleString(), label: ov.outstandingBalance, meta: ov.outstandingMeta },
       { Icon: IconAlertTriangle, tone: 'bad', value: stats.overdueSum.toLocaleString(), label: ov.overdueLabel(stats.overdueCount), meta: stats.overdueCount ? ov.overdueNeedsFollowup : ov.overdueAllClear },
     ] : []),
-    { Icon: IconGrid, tone: 'accent', value: String(stats.activeGroups), label: ov.activeGroups, meta: ov.activeGroupsMeta(students.length) },
+    { Icon: IconGrid, tone: 'accent', value: String(offlineGroups + onlineGroups), label: ov.totalGroups, meta: ov.totalGroupsMeta(offlineGroups, onlineGroups) },
+    { Icon: IconGrid, tone: 'accent', value: String(offlineGroups), label: ov.activeGroups, meta: ov.activeGroupsMeta(students.length) },
+    ...(onlineStats ? [
+      { Icon: IconGlobe, tone: 'accent', value: String(onlineGroups), label: ov.onlineGroups, meta: ov.onlineGroupsMeta(onlineStudents) },
+    ] : []),
+    ...(offlineTeacherCount !== null ? [
+      { Icon: IconBook, tone: 'accent', value: String(offlineTeacherCount + (onlineStats?.teacherCount ?? 0)), label: ov.totalTeachers, meta: ov.totalTeachersMeta(offlineTeacherCount, onlineStats?.teacherCount ?? 0) },
+      { Icon: IconBook, tone: 'accent', value: String(offlineTeacherCount), label: ov.teacherCount, meta: ov.teacherCountMeta },
+      ...(onlineStats ? [
+        { Icon: IconGlobe, tone: 'accent', value: String(onlineStats.teacherCount), label: ov.onlineTeachersLabel, meta: ov.onlineTeachersMeta },
+      ] : []),
+    ] : []),
     { Icon: IconCheckCircle, tone: 'good', value: `${stats.homeworkPct}%`, label: ov.homeworkCompletion, meta: ov.homeworkMeta(homework.length) },
-    ...(teacherCount !== null ? [
-      { Icon: IconBook, tone: 'accent', value: String(teacherCount), label: ov.teacherCount, meta: ov.teacherCountMeta },
-    ] : []),
-    ...(onlineStat ? [
-      { Icon: IconGlobe, tone: 'accent', value: String(onlineStat.groupCount), label: ov.onlineGroups, meta: ov.onlineGroupsMeta(onlineStat.activeMemberCount) },
-    ] : []),
   ];
+
+  const showPaymentsOverview = canSeeBilling || (canSeeOnline && onlineStats);
 
   return (
     <div className="content">
       <div className="stat-grid">
-        {STATS.map((s) => (
-          <div className="stat-card" key={s.label}>
+        {STATS.map((s, i) => (
+          <div className="stat-card" key={i}>
             <div className="stat-card__icon" data-tone={s.tone}><s.Icon /></div>
             <div>
               <div className="stat-card__value mono">{s.value}</div>
@@ -150,27 +185,69 @@ export default function Overview() {
         ))}
       </div>
 
-      <section className={canSeeBilling ? 'split' : undefined}>
-        <div className="card">
-          <div className="card__head">
-            <span className="card__title">{ov.mondaySessions}</span>
-            <span className="section__note mono">{ov.acrossAllGroups}</span>
-          </div>
-          <ul className="list">
-            {todaysSessions.length === 0 && <li className="section__note" style={{ padding: '12px 18px' }}>{ov.noMondaySessions}</li>}
-            {todaysSessions.map((s, i) => (
-              <li key={i}>
-                <span className="list__time mono">{s.time}</span>
-                <div className="list__main">
-                  <div className="list__title">{s.group.name} — {s.group.level}</div>
-                  <div className="list__sub">
-                    {s.room} · {s.group.teacherNames?.length ? s.group.teacherNames.join(', ') : tr.groups.noTeachers} · {s.group.studentCount} {ov.studentsSuffix}
+      <div className="card" style={{ marginBottom: 20 }}>
+        <div className="card__head">
+          <span className="card__title">{ov.weeklyTimetable}</span>
+          <span className="section__note mono">{ov.acrossAllGroups}</span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
+          {DAY_CODES.map((day) => (
+            <div key={day} style={{ borderInlineStart: '1px solid var(--line)' }}>
+              <div className="section__note" style={{ padding: '10px 18px 0', fontWeight: 700 }}>{tr.groups.days[day]}</div>
+              <ul className="list">
+                {sessionsByDay[day].length === 0 ? (
+                  <li className="section__note" style={{ padding: '10px 18px' }}>{ov.noSessionsThisDay}</li>
+                ) : (
+                  sessionsByDay[day].map((s, i) => (
+                    <li key={i}>
+                      <span className="list__time mono">{s.time}</span>
+                      <div className="list__main">
+                        <div className="list__title">{s.group.name} — {s.group.level}</div>
+                        <div className="list__sub">{s.room}</div>
+                      </div>
+                    </li>
+                  ))
+                )}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <section className={canSeeBilling || showPaymentsOverview ? 'split' : undefined}>
+        {showPaymentsOverview && (
+          <div className="card">
+            <div className="card__head">
+              <span className="card__title">{ov.paymentsOverview}</span>
+            </div>
+            <div style={{ padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {canSeeBilling && (
+                <div>
+                  <div className="section__note" style={{ marginBottom: 6, fontWeight: 700 }}>{ov.offlinePayments}</div>
+                  {Object.keys(offlineByCurrency).length === 0 ? (
+                    <div className="section__note">{ov.noPaidOverdue}</div>
+                  ) : (
+                    Object.entries(offlineByCurrency).map(([currency, sums]) => (
+                      <div key={currency} className="list__sub" style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                        <span>{currency}</span>
+                        <span className="mono">{ov.paidUnpaid(sums.paid.toLocaleString(), sums.unpaid.toLocaleString())}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+              {canSeeOnline && onlineStats && (
+                <div>
+                  <div className="section__note" style={{ marginBottom: 6, fontWeight: 700 }}>{ov.onlinePayments}</div>
+                  <div className="list__sub" style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                    <span>{ov.paidUnpaidCount(onlineStats.fullyPaidCount, onlineStats.count)}</span>
+                    <span className="mono">{ov.paidUnpaid(onlineStats.totalPaid.toLocaleString(), onlineStats.totalDebt.toLocaleString())}</span>
                   </div>
                 </div>
-              </li>
-            ))}
-          </ul>
-        </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {canSeeBilling && (
           <div className="card">
