@@ -80,7 +80,8 @@ export const translations = {
     },
     roles: { administrator: 'Administrator', sales_manager: 'Sales Manager', teacher: 'Teacher' },
     overview: {
-      totalStudents: 'Total Students', totalStudentsMeta: (n) => `across ${n} groups`,
+      totalStudents: 'Total Students', totalStudentsMeta: (offline, online) => `${offline} offline + ${online} online`,
+      offlineStudents: 'Offline Students', offlineStudentsMeta: (n) => `across ${n} groups`,
       outstandingBalance: 'Outstanding Balance', outstandingMeta: 'pending + overdue',
       overdueLabel: (n) => `Overdue · ${n} student${n === 1 ? '' : 's'}`,
       overdueNeedsFollowup: 'needs follow-up', overdueAllClear: 'all clear',
@@ -322,7 +323,8 @@ export const translations = {
     },
     roles: { administrator: 'Администратор', sales_manager: 'Менеджер по продажам', teacher: 'Преподаватель' },
     overview: {
-      totalStudents: 'Всего студентов', totalStudentsMeta: (n) => `в ${n} группах`,
+      totalStudents: 'Всего студентов', totalStudentsMeta: (offline, online) => `${offline} офлайн + ${online} онлайн`,
+      offlineStudents: 'Офлайн-студенты', offlineStudentsMeta: (n) => `в ${n} группах`,
       outstandingBalance: 'Задолженность', outstandingMeta: 'ожидает + просрочено',
       overdueLabel: (n) => `Просрочено · ${n} студ.`,
       overdueNeedsFollowup: 'требует внимания', overdueAllClear: 'всё чисто',
@@ -564,7 +566,8 @@ export const translations = {
     },
     roles: { administrator: 'Administrator', sales_manager: 'Sotuv menejeri', teacher: "O'qituvchi" },
     overview: {
-      totalStudents: "Jami o'quvchilar", totalStudentsMeta: (n) => `${n} ta guruh bo'yicha`,
+      totalStudents: "Jami o'quvchilar", totalStudentsMeta: (offline, online) => `${offline} oflayn + ${online} onlayn`,
+      offlineStudents: 'Oflayn o\'quvchilar', offlineStudentsMeta: (n) => `${n} ta guruh bo'yicha`,
       outstandingBalance: "To'lanmagan qarz", outstandingMeta: "kutilmoqda + muddati o'tgan",
       overdueLabel: (n) => `Muddati o'tgan · ${n} o'quvchi`,
       overdueNeedsFollowup: "e'tibor talab qiladi", overdueAllClear: 'hammasi joyida',

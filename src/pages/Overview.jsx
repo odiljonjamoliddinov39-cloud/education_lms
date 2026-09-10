@@ -88,8 +88,13 @@ export default function Overview() {
     return <div className="content"><p className="section__note">{ov.loading}</p></div>;
   }
 
+  const offlineCount = stats.totalStudents;
+  const onlineCount = onlineStat?.activeMemberCount ?? 0;
+  const combinedTotal = offlineCount + onlineCount;
+
   const STATS = [
-    { Icon: IconUsers, tone: 'accent', value: String(stats.totalStudents), label: ov.totalStudents, meta: ov.totalStudentsMeta(stats.activeGroups) },
+    { Icon: IconUsers, tone: 'accent', value: String(combinedTotal), label: ov.totalStudents, meta: ov.totalStudentsMeta(offlineCount, onlineCount) },
+    { Icon: IconUsers, tone: 'accent', value: String(offlineCount), label: ov.offlineStudents, meta: ov.offlineStudentsMeta(stats.activeGroups) },
     ...(canSeeBilling ? [
       { Icon: IconWallet, tone: 'accent', value: stats.outstanding.toLocaleString(), label: ov.outstandingBalance, meta: ov.outstandingMeta },
       { Icon: IconAlertTriangle, tone: 'bad', value: stats.overdueSum.toLocaleString(), label: ov.overdueLabel(stats.overdueCount), meta: stats.overdueCount ? ov.overdueNeedsFollowup : ov.overdueAllClear },
