@@ -363,7 +363,8 @@ app.delete('/api/groups/:id', requireAuth, requirePermission('groups'), (req, re
 // (name/group) to run their own pages, but not billing or contact details.
 // studentPasswordHash never goes out at all, regardless of permission —
 // stripped in publicStudentRecord below, not in this list.
-const SENSITIVE_STUDENT_FIELDS = ['paymentStatus', 'amountDue', 'dueDate', 'receiptUrl', 'parentName', 'parentRelation', 'parentPhone', 'parentEmail', 'lastContact', 'studentEmail', 'parentLoginEmail'];
+const SENSITIVE_STUDENT_FIELDS = ['paymentStatus', 'amountDue', 'discount', 'currency', 'dueDate', 'receiptUrl', 'parentName', 'parentRelation', 'parentPhone', 'parentEmail', 'lastContact', 'studentEmail', 'parentLoginEmail'];
+const CURRENCIES = ['UZS', 'USD', 'RUB'];
 
 function isValidHttpUrl(url) {
   try {
@@ -398,11 +399,14 @@ app.get('/api/students', requireAuth, (req, res) => {
 });
 
 app.post('/api/students', requireAuth, requirePermission('students'), (req, res) => {
-  const { name, groupId, paymentStatus, amountDue, dueDate, receiptUrl, parentName, parentRelation, parentPhone, parentEmail, lastContact } = req.body || {};
+  const { name, groupId, paymentStatus, amountDue, discount, currency, dueDate, receiptUrl, parentName, parentRelation, parentPhone, parentEmail, lastContact } = req.body || {};
   if (!name || !groupId) return res.status(400).json({ error: 'Name and group are required' });
   if (!requireGroup(groupId, res)) return;
   if (paymentStatus && !PAYMENT_STATUSES.includes(paymentStatus)) {
     return res.status(400).json({ error: `paymentStatus must be one of: ${PAYMENT_STATUSES.join(', ')}` });
+  }
+  if (currency && !CURRENCIES.includes(currency)) {
+    return res.status(400).json({ error: `currency must be one of: ${CURRENCIES.join(', ')}` });
   }
   if (receiptUrl && !isValidHttpUrl(receiptUrl)) {
     return res.status(400).json({ error: 'Enter a valid receipt URL' });
@@ -412,6 +416,8 @@ app.post('/api/students', requireAuth, requirePermission('students'), (req, res)
     groupId,
     paymentStatus: paymentStatus || 'pending',
     amountDue: Number(amountDue) || 0,
+    discount: Number(discount) || 0,
+    currency: currency || 'UZS',
     dueDate: dueDate || '',
     receiptUrl: receiptUrl || '',
     parentName: parentName || '',
@@ -429,17 +435,21 @@ app.post('/api/students', requireAuth, requirePermission('students'), (req, res)
 app.patch('/api/students/:id', requireAuth, requirePermission('students'), (req, res) => {
   const existing = students.get(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Student not found' });
-  const fields = ['name', 'groupId', 'paymentStatus', 'amountDue', 'dueDate', 'receiptUrl', 'parentName', 'parentRelation', 'parentPhone', 'parentEmail', 'lastContact'];
+  const fields = ['name', 'groupId', 'paymentStatus', 'amountDue', 'discount', 'currency', 'dueDate', 'receiptUrl', 'parentName', 'parentRelation', 'parentPhone', 'parentEmail', 'lastContact'];
   const patch = {};
   for (const f of fields) if (req.body?.[f] !== undefined) patch[f] = req.body[f];
   if (patch.groupId && !requireGroup(patch.groupId, res)) return;
   if (patch.paymentStatus && !PAYMENT_STATUSES.includes(patch.paymentStatus)) {
     return res.status(400).json({ error: `paymentStatus must be one of: ${PAYMENT_STATUSES.join(', ')}` });
   }
+  if (patch.currency && !CURRENCIES.includes(patch.currency)) {
+    return res.status(400).json({ error: `currency must be one of: ${CURRENCIES.join(', ')}` });
+  }
   if (patch.receiptUrl && !isValidHttpUrl(patch.receiptUrl)) {
     return res.status(400).json({ error: 'Enter a valid receipt URL' });
   }
   if (patch.amountDue !== undefined) patch.amountDue = Number(patch.amountDue) || 0;
+  if (patch.discount !== undefined) patch.discount = Number(patch.discount) || 0;
   const updated = students.update(req.params.id, patch);
   if (patch.paymentStatus === 'overdue' && existing.paymentStatus !== 'overdue') {
     createNotification({ type: 'payment_overdue', meta: { studentId: updated.id, studentName: updated.name, amountDue: updated.amountDue }, actorId: req.auth.sub });

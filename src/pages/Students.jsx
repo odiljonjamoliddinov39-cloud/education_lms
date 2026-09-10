@@ -15,8 +15,10 @@ function tintFor(id) {
   return hash + 1;
 }
 
+const CURRENCIES = ['UZS', 'USD', 'RUB'];
+
 const emptyForm = {
-  name: '', groupId: '', paymentStatus: 'pending', amountDue: '', dueDate: '', receiptUrl: '',
+  name: '', groupId: '', paymentStatus: 'pending', amountDue: '', discount: '', currency: 'UZS', dueDate: '', receiptUrl: '',
   parentName: '', parentRelation: '', parentPhone: '', parentEmail: '', lastContact: '',
 };
 
@@ -60,7 +62,7 @@ export default function Students() {
   }
   function startEdit(s) {
     setEditingId(s.id);
-    setForm({ ...emptyForm, ...s, amountDue: String(s.amountDue ?? '') });
+    setForm({ ...emptyForm, ...s, amountDue: String(s.amountDue ?? ''), discount: String(s.discount || '') });
     setFormError('');
     setShowForm(true);
   }
@@ -70,7 +72,7 @@ export default function Students() {
     setFormError('');
     setBusy(true);
     try {
-      const body = { ...form, amountDue: Number(form.amountDue) || 0 };
+      const body = { ...form, amountDue: Number(form.amountDue) || 0, discount: Number(form.discount) || 0 };
       if (editingId) await api(`/students/${editingId}`, { method: 'PATCH', body });
       else await api('/students', { method: 'POST', body });
       setShowForm(false);
@@ -132,6 +134,16 @@ export default function Students() {
             <label className="field">
               <span>{fl.amountDue}</span>
               <input type="number" min="0" value={form.amountDue} onChange={(e) => setForm({ ...form, amountDue: e.target.value })} />
+            </label>
+            <label className="field">
+              <span>{fl.discount}</span>
+              <input type="number" min="0" value={form.discount} onChange={(e) => setForm({ ...form, discount: e.target.value })} placeholder={fl.discountPlaceholder} />
+            </label>
+            <label className="field">
+              <span>{fl.currency}</span>
+              <select value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })}>
+                {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
             </label>
             <label className="field">
               <span>{fl.dueDate}</span>
@@ -208,7 +220,12 @@ export default function Students() {
                         )}
                       </div>
                     </td>
-                    <td className="amt">{s.amountDue ? s.amountDue.toLocaleString() : '—'}</td>
+                    <td className="amt">
+                      {s.amountDue ? `${s.amountDue.toLocaleString()} ${s.currency || 'UZS'}` : '—'}
+                      {Boolean(s.discount) && (
+                        <div className="section__note">-{s.discount.toLocaleString()} {s.currency || 'UZS'}</div>
+                      )}
+                    </td>
                     <td className="date">{s.dueDate}</td>
                     <td>{s.parentName}</td>
                     <td>
