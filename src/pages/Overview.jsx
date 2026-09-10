@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { computeProgress } from '../lib/progress.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import { api } from '../api.js';
-import { IconUsers, IconWallet, IconAlertTriangle, IconGrid, IconCheckCircle, IconGlobe } from '../components/icons.jsx';
+import { IconUsers, IconWallet, IconAlertTriangle, IconGrid, IconCheckCircle, IconGlobe, IconBook } from '../components/icons.jsx';
 import Tag from '../components/Tag.jsx';
 
 // Separate from the students/groups/homework loading gate below: the
@@ -35,10 +35,34 @@ function useOnlineGroupsStat(enabled) {
   return stat;
 }
 
+// /api/teachers requires the 'groups' permission (it's built for the
+// group-teacher picker on the Groups page) — fetched the same way as the
+// online stat: only when the role can actually reach it, and silently
+// skipped rather than showing a 403 on the dashboard.
+function useTeacherCount(enabled) {
+  const [count, setCount] = useState(null);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    api('/teachers')
+      .then(({ items }) => {
+        if (!cancelled) setCount(items.length);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled]);
+
+  return count;
+}
+
 export default function Overview() {
   const { role } = useAuth();
   const canSeeBilling = Boolean(role?.permissions?.students);
   const canSeeOnline = Boolean(role?.permissions?.online);
+  const canSeeTeachers = Boolean(role?.permissions?.groups);
   const { t, tr } = useLanguage();
   const ov = tr.overview;
   const { items: students, loading: loadingStudents } = useApiList('/students');
@@ -46,6 +70,7 @@ export default function Overview() {
   const { items: homework, loading: loadingHomework } = useApiList('/homework');
   const loading = loadingStudents || loadingGroups || loadingHomework;
   const onlineStat = useOnlineGroupsStat(canSeeOnline);
+  const teacherCount = useTeacherCount(canSeeTeachers);
 
   const stats = useMemo(() => {
     const overdue = students.filter((s) => s.paymentStatus === 'overdue');
@@ -101,6 +126,9 @@ export default function Overview() {
     ] : []),
     { Icon: IconGrid, tone: 'accent', value: String(stats.activeGroups), label: ov.activeGroups, meta: ov.activeGroupsMeta(students.length) },
     { Icon: IconCheckCircle, tone: 'good', value: `${stats.homeworkPct}%`, label: ov.homeworkCompletion, meta: ov.homeworkMeta(homework.length) },
+    ...(teacherCount !== null ? [
+      { Icon: IconBook, tone: 'accent', value: String(teacherCount), label: ov.teacherCount, meta: ov.teacherCountMeta },
+    ] : []),
     ...(onlineStat ? [
       { Icon: IconGlobe, tone: 'accent', value: String(onlineStat.groupCount), label: ov.onlineGroups, meta: ov.onlineGroupsMeta(onlineStat.activeMemberCount) },
     ] : []),

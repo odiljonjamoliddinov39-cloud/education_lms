@@ -93,6 +93,7 @@ export const translations = {
       paid: 'Paid', overdue: 'Overdue', loading: 'Loading dashboard…',
       studentsSuffix: 'students',
       onlineGroups: 'Online Groups', onlineGroupsMeta: (n) => `${n} active member${n === 1 ? '' : 's'}`,
+      teacherCount: 'Teachers', teacherCountMeta: 'active teaching staff',
     },
     files: {
       materials: 'Materials', attachments: 'Attachments',
@@ -338,6 +339,7 @@ export const translations = {
       paid: 'Оплачено', overdue: 'Просрочено', loading: 'Загрузка панели…',
       studentsSuffix: 'студентов',
       onlineGroups: 'Онлайн-группы', onlineGroupsMeta: (n) => `${n} активных участников`,
+      teacherCount: 'Преподаватели', teacherCountMeta: 'активных преподавателей',
     },
     files: {
       materials: 'Материалы', attachments: 'Вложения',
@@ -583,6 +585,7 @@ export const translations = {
       paid: "To'langan", overdue: "Muddati o'tgan", loading: 'Panel yuklanmoqda…',
       studentsSuffix: "o'quvchi",
       onlineGroups: 'Onlayn guruhlar', onlineGroupsMeta: (n) => `${n} ta faol a'zo`,
+      teacherCount: "O'qituvchilar", teacherCountMeta: "faol o'qituvchilar",
     },
     files: {
       materials: 'Materiallar', attachments: 'Ilovalar',
