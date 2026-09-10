@@ -321,6 +321,15 @@ app.get('/api/teachers', requireAuth, requirePermission('groups'), (req, res) =>
   res.json({ items });
 });
 
+// Deliberately narrower than the picker above: the dashboard's "Teachers"
+// stat means literally the Teacher role headcount, not every account that
+// happens to carry lessons permission (which includes admins) — so this
+// counts by role *name* rather than by permission.
+app.get('/api/teachers/count', requireAuth, requirePermission('groups'), (req, res) => {
+  const count = listUsers().filter((u) => u.active && getRole(u.role)?.name === 'Teacher').length;
+  res.json({ count });
+});
+
 app.post('/api/groups', requireAuth, requirePermission('groups'), (req, res) => {
   const { name, level, teacherIds, sessions } = req.body || {};
   if (!name || !level) return res.status(400).json({ error: 'Name and level are required' });

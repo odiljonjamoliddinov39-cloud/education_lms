@@ -35,19 +35,20 @@ function useOnlineGroupsStat(enabled) {
   return stat;
 }
 
-// /api/teachers requires the 'groups' permission (it's built for the
-// group-teacher picker on the Groups page) — fetched the same way as the
-// online stat: only when the role can actually reach it, and silently
-// skipped rather than showing a 403 on the dashboard.
+// Counts accounts whose role is literally named "Teacher" — not every
+// account with lessons permission (that would include admins). Requires
+// the 'groups' permission like the /api/teachers picker it sits next to;
+// fetched the same way as the online stat: skipped silently rather than
+// showing a 403 on the dashboard.
 function useTeacherCount(enabled) {
   const [count, setCount] = useState(null);
 
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
-    api('/teachers')
-      .then(({ items }) => {
-        if (!cancelled) setCount(items.length);
+    api('/teachers/count')
+      .then(({ count }) => {
+        if (!cancelled) setCount(count);
       })
       .catch(() => {});
     return () => {
