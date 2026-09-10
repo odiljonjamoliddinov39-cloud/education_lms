@@ -293,6 +293,14 @@ export function IconMegaphone(props) {
     </svg>
   );
 }
+export function IconGlobe(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <circle cx="10" cy="10" r="7.4" />
+      <path d="M2.6 10h14.8M10 2.6c2.2 2.1 3.4 4.7 3.4 7.4s-1.2 5.3-3.4 7.4c-2.2-2.1-3.4-4.7-3.4-7.4s1.2-5.3 3.4-7.4Z" />
+    </svg>
+  );
+}
 export function IconStar(props) {
   return (
     <svg viewBox="0 0 20 20" {...base} {...props}>

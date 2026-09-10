@@ -19,6 +19,8 @@ import { createOrLinkParentAccount, resetParentPassword, parentAccountForStudent
 import { registerTelegramRoutes } from './telegram/routes.js';
 import { startBot } from './telegram/bot.js';
 import { isUtelConfigured, requestCallback, getUtelStatus, connectUtel, disconnectUtel, diagnoseOutboundCalling, getSocketInfo, findFreeExtensions, createExtension } from './utel.js';
+import { isLmsApiConfigured, getLmsApiStatus, connectLmsApi, disconnectLmsApi, fetchSummary as fetchLmsSummary, fetchOperatorsKpi } from './lmsApi.js';
+import { syncResource, syncAll, clearCache as clearLmsCache } from './lmsSync.js';
 
 function removeFilesFor(record, fieldName) {
   for (const file of record?.[fieldName] || []) {
@@ -236,6 +238,35 @@ app.put('/api/settings/utel', requireAuth, requirePermission('team'), async (req
 
 app.delete('/api/settings/utel', requireAuth, requirePermission('team'), async (req, res) => {
   await disconnectUtel();
+  res.status(204).end();
+});
+
+// ---------- Online-groups LMS integration settings (team permission) ----------
+// A separate system (a different Toshqondiy Academy offering — online
+// rather than in-person groups) exposes a read-only API keyed by a single
+// long-lived Bearer token, not a login handshake like Utel. Connecting
+// validates the key immediately and, on success, kicks off a first full
+// sync in the background rather than blocking this request on it — an
+// initial pull can cover ~1800 students and would otherwise leave the
+// Team page hanging for several seconds.
+app.get('/api/settings/lms-api', requireAuth, requirePermission('team'), (req, res) => {
+  res.json(getLmsApiStatus());
+});
+
+app.put('/api/settings/lms-api', requireAuth, requirePermission('team'), async (req, res) => {
+  const { apiKey } = req.body || {};
+  try {
+    await connectLmsApi({ apiKey });
+    res.json(getLmsApiStatus());
+    syncAll({ force: true }).catch((err) => console.error('Initial online-groups sync failed:', err.message));
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.delete('/api/settings/lms-api', requireAuth, requirePermission('team'), (req, res) => {
+  disconnectLmsApi();
+  clearLmsCache();
   res.status(204).end();
 });
 
@@ -925,6 +956,144 @@ app.post('/api/notifications/:id/read', requireAuth, (req, res) => {
 app.post('/api/notifications/read-all', requireAuth, (req, res) => {
   markAllNotificationsRead(req.auth.sub);
   res.status(204).end();
+});
+
+// ---------- Online groups (read-only mirror of a separate LMS) ----------
+// This whole section reflects a system this app doesn't own — field names
+// beyond what that API's own docs spell out explicitly (state, days_left,
+// is_active, price_amount, sale_price, amount/paid_amount/debt) are best
+// guesses at the join keys between groups/memberships/students, tried in
+// a defensive order rather than hard-coded to one name. `raw` is included
+// on every returned row specifically so nothing is hidden if a guess here
+// turns out wrong — confirm the real key names against a live response and
+// tighten `pick()` below rather than guessing further blind.
+function pick(row, keys) {
+  for (const key of keys) {
+    if (row && row[key] !== undefined && row[key] !== null) return row[key];
+  }
+  return undefined;
+}
+
+function requireOnlineConfigured(res) {
+  if (!isLmsApiConfigured()) {
+    res.status(503).json({ error: 'The online-groups API is not connected yet — ask an administrator to set it up in Team & Roles' });
+    return false;
+  }
+  return true;
+}
+
+app.get('/api/online/summary', requireAuth, requirePermission('online'), async (req, res) => {
+  if (!requireOnlineConfigured(res)) return;
+  try {
+    res.json(await fetchLmsSummary());
+  } catch (err) {
+    res.status(502).json({ error: err.message || 'Could not reach the online-groups API' });
+  }
+});
+
+app.get('/api/online/groups', requireAuth, requirePermission('online'), async (req, res) => {
+  if (!requireOnlineConfigured(res)) return;
+  try {
+    const [groupRows, membershipRows] = await Promise.all([
+      syncResource('groups'),
+      syncResource('memberships'),
+    ]);
+    const items = groupRows.map((group) => {
+      const groupId = pick(group, ['id', 'group_id']);
+      const members = membershipRows.filter((m) => pick(m, ['group', 'group_id', 'groupId', 'online_group', 'online_group_id']) === groupId);
+      return {
+        id: groupId,
+        title: pick(group, ['title', 'name']),
+        level: pick(group, ['level']),
+        capacity: pick(group, ['capacity', 'max_students', 'seats']),
+        priceAmount: pick(group, ['price_amount']),
+        salePrice: pick(group, ['sale_price']),
+        memberCount: members.length,
+        activeMemberCount: members.filter((m) => pick(m, ['is_active']) === true).length,
+        raw: group,
+      };
+    });
+    res.json({ items });
+  } catch (err) {
+    res.status(502).json({ error: err.message || 'Could not reach the online-groups API' });
+  }
+});
+
+app.get('/api/online/groups/:id/roster', requireAuth, requirePermission('online'), async (req, res) => {
+  if (!requireOnlineConfigured(res)) return;
+  try {
+    const [membershipRows, studentRows] = await Promise.all([
+      syncResource('memberships'),
+      syncResource('students'),
+    ]);
+    const groupId = req.params.id;
+    // group_id/etc come from the external API as numbers; the route param
+    // arrives as a string, so compare loosely rather than missing every row.
+    const members = membershipRows.filter((m) => String(pick(m, ['group', 'group_id', 'groupId', 'online_group', 'online_group_id'])) === String(groupId));
+    const studentsById = new Map(studentRows.map((s) => [String(pick(s, ['id', 'telegram_id'])), s]));
+
+    const items = members.map((m) => {
+      const studentId = pick(m, ['student', 'student_id', 'telegram_id', 'user', 'user_id']);
+      const student = studentsById.get(String(studentId));
+      const firstName = pick(student, ['first_name']);
+      const lastName = pick(student, ['last_name']);
+      const name = pick(student, ['name']) || [firstName, lastName].filter(Boolean).join(' ') || null;
+      return {
+        studentId,
+        name,
+        phone: pick(student, ['phone', 'phone_number']),
+        state: pick(m, ['state']),
+        isActive: pick(m, ['is_active']),
+        daysLeft: pick(m, ['days_left']),
+        frozenDaysRemaining: pick(m, ['frozen_days_remaining']),
+        pendingDays: pick(m, ['pending_days']),
+        raw: { membership: m, student: student || null },
+      };
+    });
+    res.json({ items });
+  } catch (err) {
+    res.status(502).json({ error: err.message || 'Could not reach the online-groups API' });
+  }
+});
+
+app.get('/api/online/payments/summary', requireAuth, requirePermission('online'), async (req, res) => {
+  if (!requireOnlineConfigured(res)) return;
+  try {
+    const paymentRows = await syncResource('payments');
+    let totalAmount = 0, totalPaid = 0, totalDebt = 0, fullyPaidCount = 0;
+    for (const row of paymentRows) {
+      totalAmount += Number(pick(row, ['amount'])) || 0;
+      totalPaid += Number(pick(row, ['paid_amount'])) || 0;
+      totalDebt += Number(pick(row, ['debt'])) || 0;
+      if (pick(row, ['is_fully_paid']) === true) fullyPaidCount += 1;
+    }
+    res.json({ count: paymentRows.length, totalAmount, totalPaid, totalDebt, fullyPaidCount });
+  } catch (err) {
+    res.status(502).json({ error: err.message || 'Could not reach the online-groups API' });
+  }
+});
+
+app.get('/api/online/operators-kpi', requireAuth, requirePermission('online'), async (req, res) => {
+  if (!requireOnlineConfigured(res)) return;
+  try {
+    res.json(await fetchOperatorsKpi({ from: req.query.from, to: req.query.to }));
+  } catch (err) {
+    res.status(502).json({ error: err.message || 'Could not reach the online-groups API' });
+  }
+});
+
+// Manual refresh button — everything already syncs incrementally on
+// demand, but this lets staff force a catch-up without waiting for the
+// next page visit (force:true in the body re-pulls each table from
+// scratch instead of just what changed).
+app.post('/api/online/sync', requireAuth, requirePermission('online'), async (req, res) => {
+  if (!requireOnlineConfigured(res)) return;
+  try {
+    await syncAll({ force: Boolean(req.body?.force) });
+    res.status(204).end();
+  } catch (err) {
+    res.status(502).json({ error: err.message || 'Could not reach the online-groups API' });
+  }
 });
 
 registerTelegramRoutes(app);

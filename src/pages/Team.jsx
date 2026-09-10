@@ -274,6 +274,99 @@ function UtelPanel({ tm }) {
   );
 }
 
+function LmsApiPanel({ tm }) {
+  const lp = tm.lmsApi;
+  const [status, setStatus] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [apiKey, setApiKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function refresh() {
+    setLoading(true);
+    try {
+      setStatus(await api('/settings/lms-api'));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    refresh();
+  }, []);
+
+  async function onSave(e) {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      setStatus(await api('/settings/lms-api', { method: 'PUT', body: { apiKey } }));
+      setApiKey('');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : lp.errorGeneric);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onDisconnect() {
+    if (!confirm(lp.confirmDisconnect)) return;
+    try {
+      await api('/settings/lms-api', { method: 'DELETE' });
+      await refresh();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  return (
+    <div className="content" style={{ marginTop: 28 }}>
+      <div className="section__head">
+        <span className="section__title">{lp.title}</span>
+        <span className="section__note">{lp.subtitle}</span>
+      </div>
+
+      {!loading && status && (
+        <div className="card" style={{ padding: 16, marginBottom: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+            <div>
+              <Tag scheme={status.configured ? 'good' : 'neutral'} dot>
+                {status.configured ? lp.connected : lp.notConnected}
+              </Tag>
+            </div>
+            {status.configured && (
+              <button type="button" className="btn btn--ghost btn--sm" onClick={onDisconnect}>{lp.disconnect}</button>
+            )}
+          </div>
+        </div>
+      )}
+
+      <form className="panel-form" onSubmit={onSave}>
+        <div className="section__note" style={{ marginBottom: 8 }}>{lp.formHint}</div>
+        <div className="panel-form__grid">
+          <label className="field">
+            <span>{lp.keyLabel}</span>
+            <PasswordInput
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+              placeholder={lp.keyPlaceholder}
+              required
+            />
+          </label>
+        </div>
+        {error && <div className="login__error">{error}</div>}
+        <div className="panel-form__actions">
+          <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>
+            {busy ? lp.saving : lp.save}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 export default function Team() {
   const { user: me } = useAuth();
   const { t, tr } = useLanguage();
@@ -587,6 +680,7 @@ export default function Team() {
 
       <RolesPanel tm={tm} t={t} roles={roles} loading={rolesLoading} error={rolesError} refresh={refreshRoles} />
       <UtelPanel tm={tm} />
+      <LmsApiPanel tm={tm} />
     </div>
   );
 }

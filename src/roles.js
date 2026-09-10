@@ -17,10 +17,11 @@ const PAGE_PERMISSION = {
   // Events.jsx and on the backend.
   events: null,
   messages: 'messages',
+  online: 'online',
   team: 'team',
 };
 
-const PAGE_ORDER = ['overview', 'students', 'groups', 'parents', 'lessons', 'homework', 'ratings', 'events', 'messages', 'team'];
+const PAGE_ORDER = ['overview', 'students', 'groups', 'parents', 'lessons', 'homework', 'ratings', 'events', 'messages', 'online', 'team'];
 
 export function canAccess(role, pageKey) {
   const permission = PAGE_PERMISSION[pageKey];
