@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import ProgressPanel from '../components/ProgressPanel.jsx';
 import RatingStars from '../components/RatingStars.jsx';
+import PaymentCard from '../components/PaymentCard.jsx';
 
 export default function StudentView() {
   const { t } = useLanguage();
@@ -21,6 +22,12 @@ export default function StudentView() {
           <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>
             {t('student.group')}: {profile.groupName || '—'}
           </div>
+        </div>
+      )}
+
+      {profile && (
+        <div style={{ marginTop: 12 }}>
+          <PaymentCard child={profile} t={t} />
         </div>
       )}
 

@@ -38,6 +38,12 @@ export const translations = {
     rating: {
       title: 'Rating', notRated: 'Not rated yet',
     },
+    files: {
+      attachedFile: 'Attached File',
+      attachedLink: 'Attached Link',
+      open: 'Open',
+      download: 'Download',
+    },
     parent: {
       title: 'Your children',
       empty: 'No children linked to this account yet.',
@@ -108,6 +114,12 @@ export const translations = {
     rating: {
       title: 'Оценка', notRated: 'Ещё не оценено',
     },
+    files: {
+      attachedFile: 'Прикреплённый файл',
+      attachedLink: 'Прикреплённая ссылка',
+      open: 'Открыть',
+      download: 'Скачать',
+    },
     parent: {
       title: 'Ваши дети',
       empty: 'К этому аккаунту пока не привязаны дети.',
@@ -177,6 +189,12 @@ export const translations = {
     },
     rating: {
       title: 'Baho', notRated: 'Hali baholanmagan',
+    },
+    files: {
+      attachedFile: 'Biriktirilgan fayl',
+      attachedLink: 'Biriktirilgan havola',
+      open: 'Ochish',
+      download: 'Yuklash',
     },
     parent: {
       title: 'Farzandlaringiz',

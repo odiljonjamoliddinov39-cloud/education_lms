@@ -13,7 +13,12 @@ function formatSize(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function FileList({ files, basePath, subPath }) {
+// Student-only (ParentView uses the file-free StatusPanel instead). Each
+// row leads with what kind of thing this is — "Attached File" / "Attached
+// Link" — rather than the filename, with the actual name as a smaller
+// second line and an explicit Open/Download button, rather than a bare
+// icon, so it reads clearly at a glance.
+function FileList({ files, basePath, subPath, t }) {
   const [busyId, setBusyId] = useState(null);
 
   async function handleDownload(file) {
@@ -34,26 +39,27 @@ function FileList({ files, basePath, subPath }) {
       {files.map((f) => {
         const KindIcon = KIND_ICON[f.kind] || IconFile;
         const isLink = f.type === 'link';
-        const content = (
-          <>
-            <div className="file-icon" data-kind={f.kind}><KindIcon /></div>
-            <div className="file-info">
-              <span className="file-name">{f.name}</span>
-              {!isLink && <span className="file-meta">{formatSize(f.size)}</span>}
-            </div>
-            <div className="file-action">
-              {isLink ? <IconExternal /> : busyId === f.id ? <span className="file-action-spinner" /> : <IconDownload />}
-            </div>
-          </>
+        const busy = busyId === f.id;
+        const info = (
+          <div className="file-info">
+            <span className="file-kind">{isLink ? t('files.attachedLink') : t('files.attachedFile')}</span>
+            <span className="file-name">{f.name}{!isLink && f.size ? ` · ${formatSize(f.size)}` : ''}</span>
+          </div>
         );
-        return isLink ? (
-          <a key={f.id} className="file-row" href={f.url} target="_blank" rel="noreferrer">
-            {content}
-          </a>
-        ) : (
-          <button key={f.id} className="file-row" onClick={() => handleDownload(f)} disabled={busyId === f.id}>
-            {content}
-          </button>
+        return (
+          <div key={f.id} className="file-row">
+            <div className="file-icon" data-kind={f.kind}><KindIcon /></div>
+            {info}
+            {isLink ? (
+              <a className="file-btn" href={f.url} target="_blank" rel="noreferrer">
+                <IconExternal /> {t('files.open')}
+              </a>
+            ) : (
+              <button type="button" className="file-btn" onClick={() => handleDownload(f)} disabled={busy}>
+                {busy ? <span className="file-action-spinner" /> : <IconDownload />} {t('files.download')}
+              </button>
+            )}
+          </div>
         );
       })}
     </div>
@@ -107,7 +113,7 @@ function LessonRow({ lesson, lessonsPath, t }) {
         </div>
         <span className={`pill ${status.cls}`}>{status.label}</span>
       </div>
-      <FileList files={lesson.materials} basePath={`${lessonsPath}/${lesson.id}`} subPath="materials" />
+      <FileList files={lesson.materials} basePath={`${lessonsPath}/${lesson.id}`} subPath="materials" t={t} />
     </div>
   );
 }
@@ -127,7 +133,7 @@ function HomeworkRow({ item, homeworkPath, onSubmissionUpdate, t }) {
         </span>
       </div>
 
-      <FileList files={item.attachments} basePath={basePath} subPath="attachments" />
+      <FileList files={item.attachments} basePath={basePath} subPath="attachments" t={t} />
 
       {item.comment && (
         <div className="teacher-note">
@@ -138,7 +144,7 @@ function HomeworkRow({ item, homeworkPath, onSubmissionUpdate, t }) {
 
       <div className="submission-block">
         <div className="submission-label">{t('homework.yourSubmission')}</div>
-        <FileList files={item.submissionFiles} basePath={basePath} subPath="files" />
+        <FileList files={item.submissionFiles} basePath={basePath} subPath="files" t={t} />
         <UploadButton path={`${basePath}/files`} onUploaded={(patch) => onSubmissionUpdate(item.id, patch)} t={t} />
       </div>
     </div>

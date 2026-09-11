@@ -165,42 +165,12 @@ export function registerTelegramRoutes(app) {
     res.json({ items: homeworkForStudent(child) });
   });
 
-  app.get('/api/telegram/parent/children/:studentId/lessons/:lessonId/materials/:fileId', requireAuth, requireRole('parent'), (req, res) => {
-    const child = ownedChild(req, res);
-    if (!child) return;
-    const lesson = lessons.get(req.params.lessonId);
-    if (!lesson || lesson.groupId !== child.groupId) return res.status(404).json({ error: 'Not found' });
-    sendFile(res, lesson.materials?.find((f) => f.id === req.params.fileId));
-  });
-
-  app.get('/api/telegram/parent/children/:studentId/homework/:homeworkId/attachments/:fileId', requireAuth, requireRole('parent'), (req, res) => {
-    const child = ownedChild(req, res);
-    if (!child) return;
-    const hw = homework.get(req.params.homeworkId);
-    if (!hw || hw.groupId !== child.groupId) return res.status(404).json({ error: 'Not found' });
-    sendFile(res, hw.attachments?.find((f) => f.id === req.params.fileId));
-  });
-
-  app.post(
-    '/api/telegram/parent/children/:studentId/homework/:homeworkId/files',
-    requireAuth, requireRole('parent'), upload.single('file'), handleUploadError,
-    (req, res) => {
-      const child = ownedChild(req, res);
-      if (!child) return;
-      const hw = homework.get(req.params.homeworkId);
-      if (!hw || hw.groupId !== child.groupId) return res.status(404).json({ error: 'Not found' });
-      if (!req.file) return res.status(400).json({ error: 'No file was uploaded' });
-      res.status(201).json({ item: addSubmissionFile(hw, child.id, req.file) });
-    },
-  );
-
-  app.get('/api/telegram/parent/children/:studentId/homework/:homeworkId/files/:fileId', requireAuth, requireRole('parent'), (req, res) => {
-    const child = ownedChild(req, res);
-    if (!child) return;
-    const hw = homework.get(req.params.homeworkId);
-    if (!hw || hw.groupId !== child.groupId) return res.status(404).json({ error: 'Not found' });
-    sendFile(res, hw.submissions?.[child.id]?.files?.find((f) => f.id === req.params.fileId));
-  });
+  // Deliberately no file-serving or upload routes for parents beyond this
+  // point — the parent view is read-only status/attendance/rating, not a
+  // way to open links or pull file bytes off the server. lessonsForStudent/
+  // homeworkForStudent above still include material/attachment metadata in
+  // their JSON (harmless — names and, for links, the URL text), but there
+  // is nothing here for the frontend to call to fetch actual file bytes.
 
   // ---------- Student ----------
   function selfStudent(req, res) {

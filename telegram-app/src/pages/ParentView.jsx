@@ -1,32 +1,9 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
-import ProgressPanel from '../components/ProgressPanel.jsx';
+import StatusPanel from '../components/StatusPanel.jsx';
 import RatingStars from '../components/RatingStars.jsx';
-
-function PaymentCard({ child, t }) {
-  const statusKey = child.paymentStatus === 'paid' ? 'paid' : child.paymentStatus === 'overdue' ? 'overdue' : 'pending';
-  const cls = statusKey === 'paid' ? 'good' : statusKey === 'overdue' ? 'bad' : 'warn';
-
-  return (
-    <div className="card">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span className="section-title" style={{ margin: 0 }}>{t('parent.payment.title')}</span>
-        <span className={`pill ${cls}`}>{t(`parent.payment.${statusKey}`)}</span>
-      </div>
-      <div className="payment-grid">
-        <div>
-          <div className="k">{t('parent.payment.amountDue')}</div>
-          <div className="v">{(child.amountDue ?? 0).toLocaleString()}</div>
-        </div>
-        <div>
-          <div className="k">{t('parent.payment.dueDate')}</div>
-          <div className="v">{child.dueDate || '—'}</div>
-        </div>
-      </div>
-    </div>
-  );
-}
+import PaymentCard from '../components/PaymentCard.jsx';
 
 export default function ParentView() {
   const { t } = useLanguage();
@@ -52,7 +29,7 @@ export default function ParentView() {
           <RatingStars rating={selected.rating || 0} />
         </div>
         <div style={{ marginTop: 16 }}>
-          <ProgressPanel
+          <StatusPanel
             lessonsPath={`/telegram/parent/children/${selected.id}/lessons`}
             homeworkPath={`/telegram/parent/children/${selected.id}/homework`}
           />
