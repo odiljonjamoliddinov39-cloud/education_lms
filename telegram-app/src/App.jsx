@@ -65,7 +65,15 @@ export default function App() {
   return (
     <div className="app">
       <div className="topbar">
-        <span className="brand">Toshqondiy Academy</span>
+        <div className="brand-row">
+          <span className="brand-avatar" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="10" cy="7" r="3.2" />
+              <path d="M3.6 17c.6-3.4 3.2-5.2 6.4-5.2s5.8 1.8 6.4 5.2" />
+            </svg>
+          </span>
+          <span className="brand">Toshqondiy Academy</span>
+        </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           <LangToggle />
           {state.status === 'ready' && (

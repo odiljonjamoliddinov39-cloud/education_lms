@@ -1,38 +1,38 @@
 :root {
-  --paper: #fafafa;
+  --paper: #67DDEE;
   --surface: #ffffff;
-  --surface-2: #f2f2f2;
-  --line: #e4e4e4;
-  --ink: #0a0a0a;
-  --muted: #666666;
-  --accent: #0a0a0a;
+  --surface-2: #EAF9FC;
+  --line: #BFEAF1;
+  --ink: #0B2C36;
+  --muted: #4C7480;
+  --accent: #0E7490;
   --accent-ink: #ffffff;
-  --accent-soft: #ececec;
+  --accent-soft: #DCF3F8;
   --good: #2e8b57;
   --good-soft: #e3f1e9;
   --warn: #b9791a;
   --warn-soft: #f8edd8;
   --bad: #c1432e;
   --bad-soft: #f8e1dc;
-  --shadow: 0 1px 2px rgba(10, 10, 10, 0.05), 0 12px 30px -16px rgba(10, 10, 10, 0.14);
+  --shadow: 0 1px 2px rgba(11, 44, 54, 0.08), 0 16px 34px -18px rgba(11, 44, 54, 0.35);
   --glass-blur: 0px;
   --card-sheen: none;
-  --body-wash: none;
-  --btn-primary-bg: linear-gradient(180deg, #262626, #000000);
-  --btn-primary-glow: 0 10px 24px -10px rgba(10, 10, 10, 0.45);
+  --body-wash: radial-gradient(900px 480px at 20% -8%, rgba(255, 255, 255, 0.35), transparent 60%);
+  --btn-primary-bg: linear-gradient(180deg, #22C3DC, #0E7490);
+  --btn-primary-glow: 0 10px 24px -10px rgba(14, 116, 144, 0.45);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #09090a;
-    --surface: rgba(255, 255, 255, 0.04);
-    --surface-2: rgba(255, 255, 255, 0.07);
-    --line: rgba(255, 255, 255, 0.13);
-    --ink: #f5f5f5;
-    --muted: #9a9a9f;
-    --accent: #ffffff;
-    --accent-ink: #0a0a0a;
-    --accent-soft: rgba(255, 255, 255, 0.1);
+    --paper: #071820;
+    --surface: rgba(255, 255, 255, 0.05);
+    --surface-2: rgba(34, 211, 238, 0.07);
+    --line: rgba(103, 221, 238, 0.16);
+    --ink: #eaf9fc;
+    --muted: #86b3bd;
+    --accent: #22D3EE;
+    --accent-ink: #04252B;
+    --accent-soft: rgba(34, 211, 238, 0.14);
     --good: #4fbe85;
     --good-soft: rgba(79, 190, 133, 0.14);
     --warn: #e0a63c;
@@ -42,9 +42,9 @@
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 20px 44px -20px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.06);
     --glass-blur: 22px;
     --card-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 55%);
-    --body-wash: radial-gradient(900px 480px at 20% -12%, rgba(255, 255, 255, 0.06), transparent 60%);
-    --btn-primary-bg: linear-gradient(180deg, #ffffff, #dcdcdc);
-    --btn-primary-glow: 0 10px 28px -8px rgba(255, 255, 255, 0.28);
+    --body-wash: radial-gradient(900px 480px at 20% -12%, rgba(34, 211, 238, 0.08), transparent 60%);
+    --btn-primary-bg: linear-gradient(180deg, #22D3EE, #0E7490);
+    --btn-primary-glow: 0 10px 28px -8px rgba(34, 211, 238, 0.35);
   }
 }
 
@@ -92,6 +92,21 @@ body {
   gap: 8px;
   padding-top: 16px;
 }
+
+.brand-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+
+.brand-avatar {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.brand-avatar svg { width: 17px; height: 17px; }
 
 .brand {
   font-family: 'Archivo', sans-serif;
