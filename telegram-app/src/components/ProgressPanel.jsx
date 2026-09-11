@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, downloadFile, uploadFile } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
+import { IconFile, IconImage, IconVideo, IconLink, IconDownload, IconUpload, IconExternal } from './icons.jsx';
 
 const ACCEPTED_TYPES = '.pdf,image/jpeg,image/png,video/mp4,video/webm,video/quicktime';
+
+const KIND_ICON = { image: IconImage, video: IconVideo, link: IconLink };
 
 function formatSize(bytes) {
   if (!bytes) return '';
@@ -28,19 +31,31 @@ function FileList({ files, basePath, subPath }) {
 
   return (
     <div className="file-list">
-      {files.map((f) =>
-        f.type === 'link' ? (
+      {files.map((f) => {
+        const KindIcon = KIND_ICON[f.kind] || IconFile;
+        const isLink = f.type === 'link';
+        const content = (
+          <>
+            <div className="file-icon" data-kind={f.kind}><KindIcon /></div>
+            <div className="file-info">
+              <span className="file-name">{f.name}</span>
+              {!isLink && <span className="file-meta">{formatSize(f.size)}</span>}
+            </div>
+            <div className="file-action">
+              {isLink ? <IconExternal /> : busyId === f.id ? <span className="file-action-spinner" /> : <IconDownload />}
+            </div>
+          </>
+        );
+        return isLink ? (
           <a key={f.id} className="file-row" href={f.url} target="_blank" rel="noreferrer">
-            <span className="file-row-name">{f.name}</span>
-            <span className="file-row-meta">🔗</span>
+            {content}
           </a>
         ) : (
           <button key={f.id} className="file-row" onClick={() => handleDownload(f)} disabled={busyId === f.id}>
-            <span className="file-row-name">{f.name}</span>
-            <span className="file-row-meta">{busyId === f.id ? '…' : `⬇ ${formatSize(f.size)}`}</span>
+            {content}
           </button>
-        )
-      )}
+        );
+      })}
     </div>
   );
 }
@@ -70,7 +85,7 @@ function UploadButton({ path, onUploaded, t }) {
     <div>
       <input ref={inputRef} type="file" accept={ACCEPTED_TYPES} style={{ display: 'none' }} onChange={handleChange} />
       <button type="button" className="upload-btn" onClick={() => inputRef.current?.click()} disabled={busy}>
-        {busy ? t('homework.uploading') : `+ ${t('homework.addFile')}`}
+        <IconUpload /> {busy ? t('homework.uploading') : t('homework.addFile')}
       </button>
       {error && <div className="upload-error">{error}</div>}
     </div>
