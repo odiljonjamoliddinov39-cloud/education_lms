@@ -120,8 +120,7 @@ export const translations = {
     },
     fields: {
       fullName: 'Full name', group: 'Group', selectGroup: 'Select a group',
-      paymentStatus: 'Payment status', amountDue: 'Amount due', dueDate: 'Due date (free text)',
-      dueDatePlaceholder: 'Nov 5, or Paid Nov 1',
+      paymentStatus: 'Payment status', amountDue: 'Amount due', dueDate: 'Due date',
       discount: 'Discount', discountPlaceholder: 'e.g. 50000 — leave blank if none',
       currency: 'Currency',
       receiptUrl: 'Receipt link', receiptUrlPlaceholder: 'Link to the payment receipt (optional)',
@@ -376,8 +375,7 @@ export const translations = {
     },
     fields: {
       fullName: 'Полное имя', group: 'Группа', selectGroup: 'Выберите группу',
-      paymentStatus: 'Статус оплаты', amountDue: 'Сумма долга', dueDate: 'Срок оплаты (текст)',
-      dueDatePlaceholder: 'напр. 5 ноя, или Оплачено 1 ноя',
+      paymentStatus: 'Статус оплаты', amountDue: 'Сумма долга', dueDate: 'Срок оплаты',
       discount: 'Скидка', discountPlaceholder: 'напр. 50000 — оставьте пустым, если нет',
       currency: 'Валюта',
       receiptUrl: 'Ссылка на чек', receiptUrlPlaceholder: 'Ссылка на квитанцию об оплате (необязательно)',
@@ -632,8 +630,7 @@ export const translations = {
     },
     fields: {
       fullName: "To'liq ism", group: 'Guruh', selectGroup: 'Guruhni tanlang',
-      paymentStatus: "To'lov holati", amountDue: 'Qarz miqdori', dueDate: "To'lov muddati (matn)",
-      dueDatePlaceholder: '5-noyabr, yoki 1-noyabrda to\'landi',
+      paymentStatus: "To'lov holati", amountDue: 'Qarz miqdori', dueDate: "To'lov muddati",
       discount: 'Chegirma', discountPlaceholder: "masalan 50000 — yo'q bo'lsa bo'sh qoldiring",
       currency: 'Valyuta',
       receiptUrl: 'Chek havolasi', receiptUrlPlaceholder: "To'lov chekiga havola (ixtiyoriy)",

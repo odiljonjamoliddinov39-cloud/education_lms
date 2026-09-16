@@ -147,7 +147,7 @@ export default function Students() {
             </label>
             <label className="field">
               <span>{fl.dueDate}</span>
-              <input value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} placeholder={fl.dueDatePlaceholder} />
+              <input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} />
             </label>
             <label className="field">
               <span>{fl.receiptUrl}</span>

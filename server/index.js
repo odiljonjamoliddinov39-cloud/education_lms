@@ -21,6 +21,7 @@ import { startBot } from './telegram/bot.js';
 import { isUtelConfigured, requestCallback, getUtelStatus, connectUtel, disconnectUtel, diagnoseOutboundCalling, getSocketInfo, findFreeExtensions, createExtension } from './utel.js';
 import { isLmsApiConfigured, getLmsApiStatus, connectLmsApi, disconnectLmsApi, fetchSummary as fetchLmsSummary, fetchOperatorsKpi } from './lmsApi.js';
 import { syncResource, syncAll, clearCache as clearLmsCache } from './lmsSync.js';
+import { applyOverduePayments } from './paymentSweep.js';
 
 function removeFilesFor(record, fieldName) {
   for (const file of record?.[fieldName] || []) {
@@ -1158,6 +1159,14 @@ registerTelegramRoutes(app);
 // Must run before app.listen so the webhook route (if the bot ends up in
 // webhook mode) exists before Telegram can hit it.
 startBot(app);
+
+// Payment due dates are date-only and staff don't necessarily open the
+// dashboard the moment one passes, so this is the one background timer
+// in this app outside the Telegram bot's own polling — an hourly check
+// is far more often than needed for day-granularity dates, but cheap
+// against this dataset size.
+applyOverduePayments();
+setInterval(applyOverduePayments, 60 * 60 * 1000);
 
 app.listen(PORT, () => {
   console.log(`Toshqondiy Academy API listening on http://localhost:${PORT}`);
