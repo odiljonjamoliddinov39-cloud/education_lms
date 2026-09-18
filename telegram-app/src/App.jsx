@@ -39,8 +39,13 @@ export default function App() {
   useEffect(() => {
     if (state.status !== 'ready') return;
     const initData = getInitData();
-    if (!initData) return;
-    api('/telegram/link-chat', { method: 'POST', body: { initData } }).catch(() => {});
+    if (!initData) {
+      alert('DEBUG: no Telegram initData present on this launch');
+      return;
+    }
+    api('/telegram/link-chat', { method: 'POST', body: { initData } })
+      .then(() => alert('DEBUG: link-chat succeeded'))
+      .catch((err) => alert(`DEBUG: link-chat failed — ${err.message} (status ${err.status})`));
   }, [state.status]);
 
   // Background-polls the unread count so the chat icon carries a badge
