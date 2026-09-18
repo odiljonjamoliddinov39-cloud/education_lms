@@ -102,6 +102,15 @@ function addSubmissionFile(hw, studentId, file) {
 }
 
 export function registerTelegramRoutes(app) {
+  // TEMP diagnostic — exposes only whether TELEGRAM_BOT_TOKEN is set and
+  // its first 6 characters (never the full secret), to check from a
+  // browser whether production's token matches the bot actually issuing
+  // initData. Remove once the chat-linking issue is diagnosed.
+  app.get('/api/telegram/debug-token', (req, res) => {
+    const token = process.env.TELEGRAM_BOT_TOKEN || '';
+    res.json({ tokenSet: Boolean(token), tokenPrefix: token ? token.slice(0, 6) : null, tokenLength: token.length });
+  });
+
   // ---------- Auth: email + password, for both parents and students ----------
   app.post('/api/telegram/login', (req, res) => {
     const { email, password } = req.body || {};
