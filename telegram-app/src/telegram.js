@@ -8,6 +8,13 @@ export function getWebApp() {
   return window.Telegram?.WebApp || null;
 }
 
+// The raw, signed initData string — verified server-side before it's
+// trusted for anything (see server/telegram/initData.js). Empty outside
+// an actual Telegram chat (e.g. testing the app in a plain browser tab).
+export function getInitData() {
+  return getWebApp()?.initData || null;
+}
+
 export function initWebApp() {
   const webApp = getWebApp();
   if (!webApp) return;

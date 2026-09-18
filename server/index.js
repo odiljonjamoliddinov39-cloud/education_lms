@@ -17,7 +17,7 @@ import { unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { createOrLinkParentAccount, resetParentPassword, parentAccountForStudent, generatePassword } from './parentAccounts.js';
 import { registerTelegramRoutes } from './telegram/routes.js';
-import { startBot } from './telegram/bot.js';
+import { startBot, sendMessage } from './telegram/bot.js';
 import { isUtelConfigured, requestCallback, getUtelStatus, connectUtel, disconnectUtel, diagnoseOutboundCalling, getSocketInfo, findFreeExtensions, createExtension } from './utel.js';
 import { isLmsApiConfigured, getLmsApiStatus, connectLmsApi, disconnectLmsApi, fetchSummary as fetchLmsSummary, fetchOperatorsKpi } from './lmsApi.js';
 import { syncResource, syncAll, clearCache as clearLmsCache } from './lmsSync.js';
@@ -29,6 +29,28 @@ function removeFilesFor(record, fieldName) {
       unlinkSync(path.join(UPLOAD_DIR, file.storedName));
     } catch {
       // Already gone — nothing to clean up.
+    }
+  }
+}
+
+// Pushes a Telegram DM to every linked student/parent in a group when a
+// teacher adds a lesson material or homework attachment — best-effort
+// (sendMessage swallows its own errors) so a missing/blocked chat never
+// affects the upload itself.
+function notifyGroupOfNewMaterial(record, meta, kindLabel, subject) {
+  const name = meta.type === 'link' ? meta.label : meta.originalName;
+  const text = `📎 New ${kindLabel}${subject ? ` for "${subject}"` : ''}: ${name}`;
+  const sentTo = new Set();
+  for (const student of students.list()) {
+    if (student.groupId !== record.groupId) continue;
+    if (student.telegramChatId && !sentTo.has(student.telegramChatId)) {
+      sentTo.add(student.telegramChatId);
+      sendMessage(student.telegramChatId, text);
+    }
+    const parent = parentAccountForStudent(student.id);
+    if (parent?.telegramChatId && !sentTo.has(parent.telegramChatId)) {
+      sentTo.add(parent.telegramChatId);
+      sendMessage(parent.telegramChatId, text);
     }
   }
 }
@@ -693,6 +715,7 @@ app.delete('/api/lessons/:id', requireAuth, requirePermission('lessons'), (req, 
 registerFileRoutes(app, {
   basePath: 'lessons', collection: lessons, fieldName: 'materials', permission: 'lessons',
   canManage: (req, record) => canManageGroup(req, record.groupId),
+  onFileAdded: (record, meta) => notifyGroupOfNewMaterial(record, meta, 'lesson material', record.topic),
 });
 
 app.patch('/api/lessons/:id/attendance/:studentId', requireAuth, requirePermission('lessons'), (req, res) => {
@@ -807,6 +830,7 @@ app.get('/api/homework/:id/submissions/:studentId/files/:fileId', requireAuth, r
 registerFileRoutes(app, {
   basePath: 'homework', collection: homework, fieldName: 'attachments', permission: 'homework',
   canManage: (req, record) => canManageGroup(req, record.groupId),
+  onFileAdded: (record, meta) => notifyGroupOfNewMaterial(record, meta, 'homework attachment', record.title),
 });
 
 // ---------- Ratings (read/write: ratings permission, scoped to assigned groups) ----------

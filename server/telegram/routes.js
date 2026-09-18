@@ -2,8 +2,9 @@ import path from 'node:path';
 import bcrypt from 'bcryptjs';
 import { requireAuth, requireRole, signPortalToken } from '../auth.js';
 import { groups, students, lessons, homework } from '../entities.js';
-import { getParentAccount, studentsForParent, verifyParentLogin } from '../parentAccounts.js';
+import { getParentAccount, studentsForParent, verifyParentLogin, setParentTelegramChatId } from '../parentAccounts.js';
 import { UPLOAD_DIR, upload, handleUploadError, buildFileMeta } from '../uploads.js';
+import { verifyInitData } from './initData.js';
 import {
   findOrCreateConversation, listMessages, addMessage, markRead,
   setTyping, isTyping, getMessageFile, conversationSummaryForParty,
@@ -133,6 +134,28 @@ export function registerTelegramRoutes(app) {
       const student = students.get(req.auth.sub);
       if (!student) return res.status(401).json({ error: 'Session invalid' });
       return res.json({ role: 'student', profile: publicStudent(student) });
+    }
+    res.status(401).json({ error: 'Session invalid' });
+  });
+
+  // Links the signed-in portal account to the Telegram chat it's currently
+  // open in, so the backend can push upload notifications there later.
+  // initData is verified against the bot token (HMAC, per Telegram's
+  // WebApp docs) rather than trusted as sent — a client can't spoof
+  // someone else's chat id this way.
+  app.post('/api/telegram/link-chat', requireAuth, (req, res) => {
+    const { initData } = req.body || {};
+    const botToken = process.env.TELEGRAM_BOT_TOKEN;
+    const result = verifyInitData(initData, botToken);
+    if (!result.ok) return res.status(400).json({ error: 'Could not verify Telegram data' });
+
+    if (req.auth.role === 'parent') {
+      setParentTelegramChatId(req.auth.sub, result.chatId);
+      return res.json({ ok: true });
+    }
+    if (req.auth.role === 'student') {
+      students.update(req.auth.sub, { telegramChatId: result.chatId });
+      return res.json({ ok: true });
     }
     res.status(401).json({ error: 'Session invalid' });
   });

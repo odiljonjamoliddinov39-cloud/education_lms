@@ -43,6 +43,10 @@ export const translations = {
       attachedLink: 'Attached Link',
       open: 'Open',
       download: 'Download',
+      close: 'Close', loadingPreview: 'Loading preview…',
+      previewUnavailable: "This file type can't be previewed here.",
+      downloadToView: 'Download to view it',
+      previewError: 'Could not load the preview',
     },
     parent: {
       title: 'Your children',
@@ -119,6 +123,10 @@ export const translations = {
       attachedLink: 'Прикреплённая ссылка',
       open: 'Открыть',
       download: 'Скачать',
+      close: 'Закрыть', loadingPreview: 'Загрузка предпросмотра…',
+      previewUnavailable: 'Предпросмотр для этого типа файла недоступен.',
+      downloadToView: 'Скачайте, чтобы просмотреть',
+      previewError: 'Не удалось загрузить предпросмотр',
     },
     parent: {
       title: 'Ваши дети',
@@ -195,6 +203,10 @@ export const translations = {
       attachedLink: 'Biriktirilgan havola',
       open: 'Ochish',
       download: 'Yuklash',
+      close: 'Yopish', loadingPreview: "Ko'rib chiqish yuklanmoqda…",
+      previewUnavailable: "Bu fayl turi uchun ko'rib chiqish mavjud emas.",
+      downloadToView: "Ko'rish uchun yuklab oling",
+      previewError: "Ko'rib chiqishni yuklab bo'lmadi",
     },
     parent: {
       title: 'Farzandlaringiz',

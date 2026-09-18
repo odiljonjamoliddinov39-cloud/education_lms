@@ -76,4 +76,8 @@ export function verifyParentLogin(email, password) {
   return account;
 }
 
+export function setParentTelegramChatId(accountId, chatId) {
+  return parentAccounts.update(accountId, { telegramChatId: chatId });
+}
+
 export { generatePassword };

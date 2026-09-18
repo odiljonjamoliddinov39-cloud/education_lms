@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
 import { api, ApiError, downloadFile, uploadFile } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
-import { IconFile, IconVideo, IconImage, IconLink, IconUpload, IconDownload, IconTrash, IconPlus } from './icons.jsx';
+import { IconFile, IconVideo, IconImage, IconLink, IconUpload, IconDownload, IconTrash, IconPlus, IconSheet, IconMusic } from './icons.jsx';
+import FilePreviewModal from './FilePreviewModal.jsx';
 
-const KIND_ICON = { pdf: IconFile, doc: IconFile, video: IconVideo, image: IconImage, link: IconLink, other: IconFile };
+const KIND_ICON = { pdf: IconFile, doc: IconFile, sheet: IconSheet, video: IconVideo, image: IconImage, audio: IconMusic, link: IconLink, other: IconFile };
 
 function formatSize(bytes) {
   if (bytes < 1024) return `${bytes} B`;
@@ -22,6 +23,7 @@ export default function FileManager({ basePath, recordId, fieldName, files, labe
   const [linkUrl, setLinkUrl] = useState('');
   const [linkBusy, setLinkBusy] = useState(false);
   const [linkError, setLinkError] = useState('');
+  const [previewFile, setPreviewFile] = useState(null);
 
   async function onPick(e) {
     const file = e.target.files?.[0];
@@ -94,7 +96,7 @@ export default function FileManager({ basePath, recordId, fieldName, files, labe
         <input
           ref={inputRef}
           type="file"
-          accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.mp4,.webm,.mov"
+          accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.mp4,.webm,.mov"
           style={{ display: 'none' }}
           onChange={onPick}
         />
@@ -138,7 +140,9 @@ export default function FileManager({ basePath, recordId, fieldName, files, labe
                 {isLink ? (
                   <a className="file-list__name" href={f.url} target="_blank" rel="noreferrer">{f.label}</a>
                 ) : (
-                  <span className="file-list__name">{f.originalName}</span>
+                  <button type="button" className="file-list__name file-list__name--clickable" onClick={() => setPreviewFile(f)}>
+                    {f.originalName}
+                  </button>
                 )}
                 {!isLink && <span className="mono section__note" style={{ flexShrink: 0 }}>{formatSize(f.size)}</span>}
                 {isLink ? (
@@ -159,6 +163,14 @@ export default function FileManager({ basePath, recordId, fieldName, files, labe
             );
           })}
         </ul>
+      )}
+
+      {previewFile && (
+        <FilePreviewModal
+          file={previewFile}
+          downloadPath={`/${basePath}/${recordId}/${fieldName}/${previewFile.id}`}
+          onClose={() => setPreviewFile(null)}
+        />
       )}
     </div>
   );

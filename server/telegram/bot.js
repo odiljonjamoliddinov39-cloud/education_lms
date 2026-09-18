@@ -99,3 +99,17 @@ export function startBot(app) {
 
   return bot;
 }
+
+// Best-effort push notification to a linked chat — swallows errors (bot
+// blocked by the user, chat id stale, bot not running) since a failed
+// notification should never break the upload/comment/etc. it's attached to.
+export async function sendMessage(chatId, text) {
+  if (!bot || !chatId) return false;
+  try {
+    await bot.telegram.sendMessage(chatId, text);
+    return true;
+  } catch (err) {
+    console.error(`Could not send Telegram message to ${chatId}:`, err.message);
+    return false;
+  }
+}

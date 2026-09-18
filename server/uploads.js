@@ -13,6 +13,8 @@ const ALLOWED_MIME_TYPES = new Set([
   'application/pdf',
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'video/mp4', 'video/webm', 'video/quicktime',
   'image/jpeg', 'image/png',
   // Voice messages (chat) — MediaRecorder's output varies by browser/OS.
@@ -22,6 +24,7 @@ const ALLOWED_MIME_TYPES = new Set([
 function classifyFile(mimeType) {
   if (mimeType === 'application/pdf') return 'pdf';
   if (mimeType === 'application/msword' || mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'doc';
+  if (mimeType === 'application/vnd.ms-excel' || mimeType === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') return 'sheet';
   if (mimeType.startsWith('video/')) return 'video';
   if (mimeType.startsWith('image/')) return 'image';
   if (mimeType.startsWith('audio/')) return 'audio';
@@ -41,7 +44,7 @@ export const upload = multer({
   limits: { fileSize: MAX_FILE_SIZE },
   fileFilter: (req, file, cb) => {
     if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
-      return cb(new Error('Only PDF, DOC/DOCX, JPG/PNG images, and MP4/WebM/MOV video files are allowed'));
+      return cb(new Error('Only PDF, DOC/DOCX, XLS/XLSX, JPG/PNG images, and MP4/WebM/MOV video files are allowed'));
     }
     cb(null, true);
   },
@@ -95,8 +98,13 @@ export function deleteStoredFile(storedName) {
  * canManage(req, record), when given, is an extra ownership check run
  * after the permission check — used to scope lesson/homework materials
  * to the teacher(s) actually assigned to that record's group.
+ *
+ * onFileAdded(record, meta), when given, fires after a file or link is
+ * successfully added (not on delete) — used to push a Telegram
+ * notification to the affected group without coupling this generic
+ * module to student/parent lookups.
  */
-export function registerFileRoutes(app, { basePath, collection, fieldName, permission, canManage }) {
+export function registerFileRoutes(app, { basePath, collection, fieldName, permission, canManage, onFileAdded }) {
   const prefix = `/api/${basePath}/:id/${fieldName}`;
   const allowed = (req, record) => !canManage || canManage(req, record);
 
@@ -106,8 +114,10 @@ export function registerFileRoutes(app, { basePath, collection, fieldName, permi
     if (!allowed(req, record)) return res.status(403).json({ error: 'You are not assigned to this group' });
     if (!req.file) return res.status(400).json({ error: 'No file was uploaded' });
 
-    const files = [...(record[fieldName] || []), buildFileMeta(req.file)];
+    const meta = buildFileMeta(req.file);
+    const files = [...(record[fieldName] || []), meta];
     const updated = collection.update(req.params.id, { [fieldName]: files });
+    onFileAdded?.(updated, meta);
     res.status(201).json({ item: updated });
   });
 
@@ -149,8 +159,10 @@ export function registerFileRoutes(app, { basePath, collection, fieldName, permi
       return res.status(400).json({ error: 'Enter a valid URL' });
     }
 
-    const files = [...(record[fieldName] || []), buildLinkMeta({ label: label?.trim() || url, url })];
+    const meta = buildLinkMeta({ label: label?.trim() || url, url });
+    const files = [...(record[fieldName] || []), meta];
     const updated = collection.update(req.params.id, { [fieldName]: files });
+    onFileAdded?.(updated, meta);
     res.status(201).json({ item: updated });
   });
 }

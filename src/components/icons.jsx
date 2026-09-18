@@ -301,6 +301,23 @@ export function IconGlobe(props) {
     </svg>
   );
 }
+export function IconSheet(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <rect x="2.4" y="3.6" width="15.2" height="12.8" rx="1.6" />
+      <path d="M2.4 8.2h15.2M8.2 8.2v8.2M13 8.2v8.2" />
+    </svg>
+  );
+}
+export function IconMusic(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M7.4 14.6a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4Z" />
+      <path d="M9.6 12.4V3.8l6-1.2v8" />
+      <path d="M13.6 12.8a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4Z" />
+    </svg>
+  );
+}
 export function IconStar(props) {
   return (
     <svg viewBox="0 0 20 20" {...base} {...props}>

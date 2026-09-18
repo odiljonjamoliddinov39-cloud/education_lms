@@ -7,6 +7,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import Tag from '../components/Tag.jsx';
 import Avatar from '../components/Avatar.jsx';
 import FileManager from '../components/FileManager.jsx';
+import FilePreviewModal from '../components/FilePreviewModal.jsx';
 import { IconPlus, IconEdit, IconTrash, IconDownload } from '../components/icons.jsx';
 
 const emptyForm = { title: '', groupId: '', assignedDate: '', dueDate: '' };
@@ -17,6 +18,7 @@ function SubmissionDetail({ hw, student, submission, onSaved }) {
   const fl = tr.files;
   const [comment, setComment] = useState(submission.comment || '');
   const [busy, setBusy] = useState(false);
+  const [previewFile, setPreviewFile] = useState(null);
   const files = submission.files || [];
 
   async function onDownload(f) {
@@ -47,13 +49,23 @@ function SubmissionDetail({ hw, student, submission, onSaved }) {
         <ul className="file-list">
           {files.map((f) => (
             <li key={f.id} className="file-list__row">
-              <span className="file-list__name">{f.originalName}</span>
+              <button type="button" className="file-list__name file-list__name--clickable" onClick={() => setPreviewFile(f)}>
+                {f.originalName}
+              </button>
               <button type="button" className="iconbtn" title={fl.download} onClick={() => onDownload(f)}>
                 <IconDownload />
               </button>
             </li>
           ))}
         </ul>
+      )}
+
+      {previewFile && (
+        <FilePreviewModal
+          file={previewFile}
+          downloadPath={`/homework/${hw.id}/submissions/${student.id}/files/${previewFile.id}`}
+          onClose={() => setPreviewFile(null)}
+        />
       )}
       <label className="field">
         <span>{hw_.comment}</span>

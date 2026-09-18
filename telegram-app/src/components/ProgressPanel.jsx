@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, downloadFile, uploadFile } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
-import { IconFile, IconImage, IconVideo, IconLink, IconDownload, IconUpload, IconExternal } from './icons.jsx';
+import { IconFile, IconImage, IconVideo, IconLink, IconDownload, IconUpload, IconExternal, IconSheet, IconMusic } from './icons.jsx';
+import FilePreviewModal from './FilePreviewModal.jsx';
 
-const ACCEPTED_TYPES = '.pdf,image/jpeg,image/png,video/mp4,video/webm,video/quicktime';
+const ACCEPTED_TYPES = '.pdf,.doc,.docx,.xls,.xlsx,image/jpeg,image/png,video/mp4,video/webm,video/quicktime';
 
-const KIND_ICON = { image: IconImage, video: IconVideo, link: IconLink };
+const KIND_ICON = { image: IconImage, video: IconVideo, audio: IconMusic, sheet: IconSheet, link: IconLink };
 
 function formatSize(bytes) {
   if (!bytes) return '';
@@ -20,6 +21,7 @@ function formatSize(bytes) {
 // icon, so it reads clearly at a glance.
 function FileList({ files, basePath, subPath, t }) {
   const [busyId, setBusyId] = useState(null);
+  const [previewFile, setPreviewFile] = useState(null);
 
   async function handleDownload(file) {
     setBusyId(file.id);
@@ -47,7 +49,12 @@ function FileList({ files, basePath, subPath, t }) {
           </div>
         );
         return (
-          <div key={f.id} className="file-row">
+          <div
+            key={f.id}
+            className="file-row"
+            data-clickable={!isLink}
+            onClick={!isLink ? () => setPreviewFile(f) : undefined}
+          >
             <div className="file-icon" data-kind={f.kind}><KindIcon /></div>
             {info}
             {isLink ? (
@@ -55,13 +62,26 @@ function FileList({ files, basePath, subPath, t }) {
                 <IconExternal /> {t('files.open')}
               </a>
             ) : (
-              <button type="button" className="file-btn" onClick={() => handleDownload(f)} disabled={busy}>
+              <button
+                type="button"
+                className="file-btn"
+                onClick={(e) => { e.stopPropagation(); handleDownload(f); }}
+                disabled={busy}
+              >
                 {busy ? <span className="file-action-spinner" /> : <IconDownload />} {t('files.download')}
               </button>
             )}
           </div>
         );
       })}
+
+      {previewFile && (
+        <FilePreviewModal
+          file={previewFile}
+          downloadPath={`${basePath}/${subPath}/${previewFile.id}`}
+          onClose={() => setPreviewFile(null)}
+        />
+      )}
     </div>
   );
 }

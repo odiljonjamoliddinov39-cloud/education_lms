@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { initWebApp } from './telegram.js';
+import { initWebApp, getInitData } from './telegram.js';
 import { whoami, setToken, getToken, api } from './api.js';
 import { useLanguage } from './i18n/LanguageContext.jsx';
 import LangToggle from './components/LangToggle.jsx';
@@ -32,6 +32,16 @@ export default function App() {
   useEffect(() => {
     restoreSession();
   }, []);
+
+  // Links this account to the Telegram chat it's open in, so uploads can
+  // push a notification there — best-effort and silent (no-ops outside an
+  // actual Telegram chat, e.g. testing in a plain browser tab).
+  useEffect(() => {
+    if (state.status !== 'ready') return;
+    const initData = getInitData();
+    if (!initData) return;
+    api('/telegram/link-chat', { method: 'POST', body: { initData } }).catch(() => {});
+  }, [state.status]);
 
   // Background-polls the unread count so the chat icon carries a badge
   // even while the parent/student is looking at their lessons, not chat.
