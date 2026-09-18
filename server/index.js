@@ -33,16 +33,14 @@ function removeFilesFor(record, fieldName) {
   }
 }
 
-// Pushes a Telegram DM to every linked student/parent in a group when a
-// teacher adds a lesson material or homework attachment — best-effort
-// (sendMessage swallows its own errors) so a missing/blocked chat never
-// affects the upload itself.
-function notifyGroupOfNewMaterial(record, meta, kindLabel, subject) {
-  const name = meta.type === 'link' ? meta.label : meta.originalName;
-  const text = `📎 New ${kindLabel}${subject ? ` for "${subject}"` : ''}: ${name}`;
+// Pushes a Telegram DM to every linked student/parent in a group — used
+// for new lesson materials/homework attachments and for new lessons/
+// assignments themselves. Best-effort (sendMessage swallows its own
+// errors) so a missing/blocked chat never affects the action it's attached to.
+function notifyGroup(groupId, text) {
   const sentTo = new Set();
   for (const student of students.list()) {
-    if (student.groupId !== record.groupId) continue;
+    if (student.groupId !== groupId) continue;
     if (student.telegramChatId && !sentTo.has(student.telegramChatId)) {
       sentTo.add(student.telegramChatId);
       sendMessage(student.telegramChatId, text);
@@ -53,6 +51,11 @@ function notifyGroupOfNewMaterial(record, meta, kindLabel, subject) {
       sendMessage(parent.telegramChatId, text);
     }
   }
+}
+
+function notifyGroupOfNewMaterial(record, meta, kindLabel, subject) {
+  const name = meta.type === 'link' ? meta.label : meta.originalName;
+  notifyGroup(record.groupId, `📎 New ${kindLabel}${subject ? ` for "${subject}"` : ''}: ${name}`);
 }
 
 const PORT = process.env.PORT || 4000;
@@ -684,6 +687,7 @@ app.post('/api/lessons', requireAuth, requirePermission('lessons'), (req, res) =
   if (!date || !topic || !groupId) return res.status(400).json({ error: 'Date, topic, and group are required' });
   if (!requireManageableGroup(req, groupId, res)) return;
   const row = lessons.create({ date, topic, groupId, materials: [], attendance: {}, status: status === 'published' ? 'published' : 'draft' });
+  notifyGroup(row.groupId, `📚 New lesson: "${row.topic}"${row.date ? ` — ${row.date}` : ''}`);
   res.status(201).json({ item: row });
 });
 
@@ -766,6 +770,7 @@ app.post('/api/homework', requireAuth, requirePermission('homework'), (req, res)
   }
   if (!requireManageableGroup(req, groupId, res)) return;
   const row = homework.create({ title, groupId, assignedDate, dueDate, submissions: {}, attachments: [] });
+  notifyGroup(row.groupId, `📝 New assignment: "${row.title}" — due ${row.dueDate}`);
   res.status(201).json({ item: row });
 });
 
