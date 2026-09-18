@@ -48,7 +48,10 @@ function ParentLoginRow({ student, lg, onDone }) {
     <div className="tg-role">
       <div className="tg-role__head">
         <span className="tg-role__label">{lg.parentRole}</span>
-        <Tag scheme={linkedEmail ? 'good' : 'neutral'}>{linkedEmail ? lg.linked : lg.notLinked}</Tag>
+        <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          <Tag scheme={linkedEmail ? 'good' : 'neutral'}>{linkedEmail ? lg.linked : lg.notLinked}</Tag>
+          <Tag scheme={student.parentTelegramLinked ? 'good' : 'neutral'}>{student.parentTelegramLinked ? lg.telegramLinked : lg.telegramNotLinked}</Tag>
+        </span>
       </div>
       {linkedEmail ? (
         <div className="section__note mono">{linkedEmail}</div>
@@ -99,7 +102,10 @@ function StudentLoginRow({ student, lg, onDone }) {
     <div className="tg-role">
       <div className="tg-role__head">
         <span className="tg-role__label">{lg.studentRole}</span>
-        <Tag scheme={linkedEmail ? 'good' : 'neutral'}>{linkedEmail ? lg.linked : lg.notLinked}</Tag>
+        <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          <Tag scheme={linkedEmail ? 'good' : 'neutral'}>{linkedEmail ? lg.linked : lg.notLinked}</Tag>
+          <Tag scheme={student.studentTelegramLinked ? 'good' : 'neutral'}>{student.studentTelegramLinked ? lg.telegramLinked : lg.telegramNotLinked}</Tag>
+        </span>
       </div>
       <label className="field">
         <span>{lg.emailLabel}</span>

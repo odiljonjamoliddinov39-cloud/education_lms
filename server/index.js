@@ -416,10 +416,18 @@ function redactStudent(s) {
 
 // students.update() returns the full stored row, password hash included —
 // every response that hands a student record back to a client goes
-// through here first so that hash never actually leaves the server.
+// through here first so that hash never actually leaves the server. The
+// raw telegramChatId is stripped the same way — staff only need to know
+// whether a chat is linked, not the numeric id itself.
 function publicStudentRecord(s) {
-  const { studentPasswordHash, ...rest } = s;
-  return { ...rest, parentLoginEmail: parentAccountForStudent(s.id)?.email || null };
+  const { studentPasswordHash, telegramChatId, ...rest } = s;
+  const parentAccount = parentAccountForStudent(s.id);
+  return {
+    ...rest,
+    parentLoginEmail: parentAccount?.email || null,
+    studentTelegramLinked: Boolean(telegramChatId),
+    parentTelegramLinked: Boolean(parentAccount?.telegramChatId),
+  };
 }
 
 // ---------- Students & payments ----------
