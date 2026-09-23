@@ -1,6 +1,17 @@
-const MAX_ENTRIES = 500;
+const MAX_ENTRIES = 2000;
 const entries = [];
 let nextId = 1;
+
+// Captured at import time, before installConsoleCapture() ever wraps
+// console.* — for the handful of call sites (the one-time admin seed
+// password, most notably) that must still print to the real terminal but
+// must never sit in a buffer every 'team'-permission admin can browse.
+export const rawConsole = {
+  log: console.log.bind(console),
+  info: console.info.bind(console),
+  warn: console.warn.bind(console),
+  error: console.error.bind(console),
+};
 
 function stringifyArg(arg) {
   if (typeof arg === 'string') return arg;

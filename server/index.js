@@ -22,7 +22,7 @@ import { isUtelConfigured, requestCallback, getUtelStatus, connectUtel, disconne
 import { isLmsApiConfigured, getLmsApiStatus, connectLmsApi, disconnectLmsApi, fetchSummary as fetchLmsSummary, fetchOperatorsKpi } from './lmsApi.js';
 import { syncResource, syncAll, clearCache as clearLmsCache } from './lmsSync.js';
 import { applyOverduePayments } from './paymentSweep.js';
-import { installConsoleCapture, getLogs, clearLogs } from './logStore.js';
+import { installConsoleCapture, getLogs, clearLogs, rawConsole } from './logStore.js';
 
 // Installed before any other startup code runs, so every console.log/warn/
 // error from here on (role seeding, bot startup, the payment sweep, every
@@ -75,6 +75,22 @@ const allowedOrigins = (process.env.CORS_ORIGINS || '').split(',').map((o) => o.
 app.use(cors(allowedOrigins.length ? { origin: allowedOrigins } : {}));
 app.use(express.json());
 
+// Every request, logged after it finishes (by then req.auth is set if the
+// route required it, so the actor is attributed) — this is what makes the
+// admin Logs page show every button press as "every button press ends up
+// as an API call" rather than needing separate client-side click tracking.
+// Health checks and the Logs page's own 5s poll are skipped so they don't
+// crowd out everything else in the fixed-size ring buffer.
+app.use((req, res, next) => {
+  const startedAt = Date.now();
+  res.on('finish', () => {
+    if (req.path === '/api/health' || (req.method === 'GET' && req.path === '/api/logs')) return;
+    const who = req.auth ? `${req.auth.role}:${req.auth.sub}` : 'anon';
+    console.log(`${req.method} ${req.path} ${res.statusCode} ${Date.now() - startedAt}ms — ${who}`);
+  });
+  next();
+});
+
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
 // sipPassword is the extension's SIP registration secret (used only
@@ -100,10 +116,13 @@ if (listUsers().length === 0) {
   const password = generatePassword();
   const passwordHash = bcrypt.hashSync(password, 10);
   createUser({ name: 'Administrator', email: DEFAULT_ADMIN_EMAIL, passwordHash, role: 'administrator' });
-  console.log('No accounts found — seeded a default administrator:');
-  console.log(`  email:    ${DEFAULT_ADMIN_EMAIL}`);
-  console.log(`  password: ${password}`);
-  console.log('  (sign in, then create real accounts and change this one)');
+  // rawConsole, not console — this password must reach the real terminal
+  // once and never sit in the shared log buffer (server/logStore.js) any
+  // 'team'-permission admin can browse from the dashboard.
+  rawConsole.log('No accounts found — seeded a default administrator:');
+  rawConsole.log(`  email:    ${DEFAULT_ADMIN_EMAIL}`);
+  rawConsole.log(`  password: ${password}`);
+  rawConsole.log('  (sign in, then create real accounts and change this one)');
 }
 
 // ---------- Auth ----------
