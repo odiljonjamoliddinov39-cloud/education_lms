@@ -85,6 +85,10 @@ export const translations = {
       refresh: 'Refresh', clear: 'Clear', clearing: 'Clearing…',
       confirmClear: 'Clear all logs? This only clears the view — nothing is undone.',
       empty: 'No log entries yet.', errorGeneric: 'Could not clear the logs',
+      searchPlaceholder: 'Search by path, action, or user…',
+      noMatches: 'No log entries match this filter.',
+      countShown: (shown, total) => `Showing ${shown} of ${total}`,
+      levels: { all: 'All', info: 'Info', warn: 'Warnings', error: 'Errors' },
     },
     roles: { administrator: 'Administrator', sales_manager: 'Sales Manager', teacher: 'Teacher' },
     overview: {
@@ -354,6 +358,10 @@ export const translations = {
       refresh: 'Обновить', clear: 'Очистить', clearing: 'Очистка…',
       confirmClear: 'Очистить весь журнал? Это очищает только отображение — ничего не отменяется.',
       empty: 'Записей пока нет.', errorGeneric: 'Не удалось очистить журнал',
+      searchPlaceholder: 'Поиск по пути, действию или пользователю…',
+      noMatches: 'Нет записей, соответствующих фильтру.',
+      countShown: (shown, total) => `Показано ${shown} из ${total}`,
+      levels: { all: 'Все', info: 'Инфо', warn: 'Предупреждения', error: 'Ошибки' },
     },
     roles: { administrator: 'Администратор', sales_manager: 'Менеджер по продажам', teacher: 'Преподаватель' },
     overview: {
@@ -623,6 +631,10 @@ export const translations = {
       refresh: 'Yangilash', clear: "Tozalash", clearing: 'Tozalanmoqda…',
       confirmClear: "Barcha jurnal yozuvlari tozalansinmi? Bu faqat ko'rinishni tozalaydi — hech narsa bekor qilinmaydi.",
       empty: "Hali jurnal yozuvlari yo'q.", errorGeneric: "Jurnalni tozalab bo'lmadi",
+      searchPlaceholder: "Yo'l, amal yoki foydalanuvchi bo'yicha qidiring…",
+      noMatches: "Bu filtrga mos yozuvlar yo'q.",
+      countShown: (shown, total) => `${total} tadan ${shown} tasi ko'rsatilmoqda`,
+      levels: { all: 'Barchasi', info: 'Info', warn: 'Ogohlantirishlar', error: 'Xatolar' },
     },
     roles: { administrator: 'Administrator', sales_manager: 'Sotuv menejeri', teacher: "O'qituvchi" },
     overview: {
