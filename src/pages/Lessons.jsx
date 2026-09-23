@@ -6,6 +6,7 @@ import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Tag from '../components/Tag.jsx';
 import Avatar from '../components/Avatar.jsx';
 import FileManager from '../components/FileManager.jsx';
+import StarRating from '../components/StarRating.jsx';
 import { IconPlus, IconEdit, IconTrash } from '../components/icons.jsx';
 
 const emptyForm = { date: '', topic: '', groupId: '', status: 'draft' };
@@ -17,9 +18,11 @@ function initialsFor(name) {
 export default function Lessons() {
   const { role } = useAuth();
   const canEdit = Boolean(role?.permissions?.lessons);
+  const canRate = Boolean(role?.permissions?.ratings);
   const { t, tr } = useLanguage();
   const le = tr.lessons;
   const fl = tr.fields;
+  const rt = tr.ratings;
 
   const { items: lessons, loading, error, refresh } = useApiList('/lessons');
   const { items: groups } = useApiList('/groups');
@@ -33,6 +36,7 @@ export default function Lessons() {
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(() => new Set());
+  const [busyRatingId, setBusyRatingId] = useState(null);
 
   function startCreate() {
     setEditingId(null);
@@ -87,6 +91,18 @@ export default function Lessons() {
       await refresh();
     } catch (err) {
       alert(err.message);
+    }
+  }
+
+  async function rateStudent(lesson, studentId, stars) {
+    setBusyRatingId(studentId);
+    try {
+      await api(`/lessons/${lesson.id}/rating/${studentId}`, { method: 'PATCH', body: { stars } });
+      await refresh();
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setBusyRatingId(null);
     }
   }
 
@@ -200,6 +216,28 @@ export default function Lessons() {
             allowLink
             onChange={refresh}
           />
+          {canRate && (
+            <div className="roster">
+              <div className="section__note" style={{ fontWeight: 700, color: 'var(--ink)', padding: '10px 0 4px' }}>{le.rating}</div>
+              {rosterFor(l.groupId).length === 0 && <div className="section__note">{le.noStudentsInGroup}</div>}
+              {rosterFor(l.groupId).map((s) => {
+                const ratingRecord = l.ratings?.[s.id];
+                const stars = ratingRecord ? ratingRecord.stars : 0;
+                return (
+                  <div className="roster__row" style={{ cursor: 'default' }} key={s.id}>
+                    <div className="roster__who">
+                      <Avatar tint={1} initials={initialsFor(s.name)} />
+                      <span className="roster__name">{s.name}</span>
+                    </div>
+                    <div className="roster__attend">
+                      {stars === 0 && <span className="section__note">{rt.notRated}</span>}
+                      <StarRating value={stars} busy={busyRatingId === s.id} onRate={(n) => rateStudent(l, s.id, n)} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
           <div className="roster">
             <div className="section__note" style={{ fontWeight: 700, color: 'var(--ink)', padding: '10px 0 4px' }}>{le.attendance}</div>
             {rosterFor(l.groupId).length === 0 && <div className="section__note">{le.noStudentsInGroup}</div>}

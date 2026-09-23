@@ -10,7 +10,8 @@ const PAGE_PERMISSION = {
   groups: 'groups',
   lessons: 'lessons',
   homework: 'homework',
-  ratings: 'ratings',
+  // Ratings has no page of its own — it's marked per lesson, inline in the
+  // Lessons roster, gated there directly by role.permissions.ratings.
   // Events itself is universal — every signed-in role can see and comment
   // on the announcement board — only *creating* one is gated, by the
   // 'events' permission, checked separately (not via canAccess) in
@@ -24,7 +25,7 @@ const PAGE_PERMISSION = {
   logs: 'team',
 };
 
-const PAGE_ORDER = ['overview', 'students', 'groups', 'parents', 'lessons', 'homework', 'ratings', 'events', 'messages', 'online', 'team', 'logs'];
+const PAGE_ORDER = ['overview', 'students', 'groups', 'parents', 'lessons', 'homework', 'events', 'messages', 'online', 'team', 'logs'];
 
 export function canAccess(role, pageKey) {
   const permission = PAGE_PERMISSION[pageKey];

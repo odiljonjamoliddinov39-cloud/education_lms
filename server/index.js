@@ -731,7 +731,7 @@ app.post('/api/lessons', requireAuth, requirePermission('lessons'), (req, res) =
   const { date, topic, groupId, status } = req.body || {};
   if (!date || !topic || !groupId) return res.status(400).json({ error: 'Date, topic, and group are required' });
   if (!requireManageableGroup(req, groupId, res)) return;
-  const row = lessons.create({ date, topic, groupId, materials: [], attendance: {}, status: status === 'published' ? 'published' : 'draft' });
+  const row = lessons.create({ date, topic, groupId, materials: [], attendance: {}, ratings: {}, status: status === 'published' ? 'published' : 'draft' });
   notifyGroup(row.groupId, `📚 New lesson: "${row.topic}"${row.date ? ` — ${row.date}` : ''}`);
   res.status(201).json({ item: row });
 });
@@ -778,6 +778,32 @@ app.patch('/api/lessons/:id/attendance/:studentId', requireAuth, requirePermissi
   attendance[req.params.studentId] = { present, markedAt: new Date().toISOString() };
 
   res.json({ item: lessons.update(req.params.id, { attendance }) });
+});
+
+// Rated per lesson, right alongside attendance, so every student gets a
+// score for that specific lesson rather than one overall standing. The
+// student record still carries a cached rating/ratedAt (surfaced to the
+// parent/student Mini App) which this keeps pointed at whichever lesson
+// was rated most recently.
+app.patch('/api/lessons/:id/rating/:studentId', requireAuth, requirePermission('ratings'), (req, res) => {
+  const lesson = lessons.get(req.params.id);
+  if (!lesson) return res.status(404).json({ error: 'Lesson not found' });
+  if (!canManageGroup(req, lesson.groupId)) return res.status(403).json({ error: 'You are not assigned to this group' });
+  const student = students.get(req.params.studentId);
+  if (!student) return res.status(404).json({ error: 'Student not found' });
+
+  const stars = Number(req.body?.stars);
+  if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
+    return res.status(400).json({ error: 'stars must be a whole number from 1 to 5' });
+  }
+
+  const ratedAt = new Date().toISOString();
+  const ratings = { ...(lesson.ratings || {}) };
+  ratings[req.params.studentId] = { stars, ratedAt };
+  const updated = lessons.update(req.params.id, { ratings });
+  students.update(student.id, { rating: stars, ratedAt });
+
+  res.json({ item: updated });
 });
 
 // Overview's completion stat only ever needs submitted/submittedAt per
@@ -881,37 +907,6 @@ registerFileRoutes(app, {
   basePath: 'homework', collection: homework, fieldName: 'attachments', permission: 'homework',
   canManage: (req, record) => canManageGroup(req, record.groupId),
   onFileAdded: (record, meta) => notifyGroupOfNewMaterial(record, meta, 'homework attachment', record.title),
-});
-
-// ---------- Ratings (read/write: ratings permission, scoped to assigned groups) ----------
-// A single 1-5 star score per student, set by the teacher(s) assigned to
-// their group and visible to that student's parent/student Mini App
-// accounts. Not tied to individual lessons — see the roles conversation:
-// this is one overall, teacher-updatable score, not a per-lesson history.
-app.get('/api/ratings', requireAuth, requirePermission('ratings'), (req, res) => {
-  let items = students.list();
-  if (isScopedToOwnGroups(req.auth)) {
-    const allowed = new Set(assignedGroupIds(req.auth.sub));
-    items = items.filter((s) => allowed.has(s.groupId));
-  }
-  res.json({
-    items: items.map((s) => ({
-      id: s.id, name: s.name, groupId: s.groupId, groupName: groups.get(s.groupId)?.name || null,
-      rating: s.rating || 0, ratedAt: s.ratedAt || null,
-    })),
-  });
-});
-
-app.patch('/api/students/:id/rating', requireAuth, requirePermission('ratings'), (req, res) => {
-  const student = students.get(req.params.id);
-  if (!student) return res.status(404).json({ error: 'Student not found' });
-  if (!canManageGroup(req, student.groupId)) return res.status(403).json({ error: 'You are not assigned to this group' });
-  const stars = Number(req.body?.stars);
-  if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
-    return res.status(400).json({ error: 'stars must be a whole number from 1 to 5' });
-  }
-  const updated = students.update(student.id, { rating: stars, ratedAt: new Date().toISOString() });
-  res.json({ item: { id: updated.id, rating: updated.rating, ratedAt: updated.ratedAt } });
 });
 
 // ---------- Messages (direct chat between staff and a parent/student account) ----------

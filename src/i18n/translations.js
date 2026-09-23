@@ -204,7 +204,7 @@ export const translations = {
       confirmDelete: (topic) => `Delete "${topic}"? This can't be undone.`,
       errorGeneric: 'Could not save the lesson',
       attendance: 'Attendance', present: 'Present', absent: 'Absent', notMarked: 'Not marked yet',
-      noStudentsInGroup: 'No students in this group yet.',
+      rating: 'Rating', noStudentsInGroup: 'No students in this group yet.',
     },
     homework: {
       title: 'Assignments', newAssignment: 'New Assignment',
@@ -222,10 +222,10 @@ export const translations = {
       comment: 'Feedback for the student', commentPlaceholder: 'Add a note the student and parent will see…',
       saveComment: 'Save feedback',
     },
+    // No page of its own anymore — rated per lesson, inline in the Lessons
+    // roster. nav.ratings is still used as the permission's checkbox label
+    // on the Team page.
     ratings: {
-      title: 'Ratings', subtitle: 'Rate each student in your assigned groups — parents and students see this score.',
-      colStudent: 'Student', colGroup: 'Group', colRating: 'Rating', colUpdated: 'Last updated',
-      noStudents: 'No students in your assigned groups yet.', loading: 'Loading…',
       notRated: 'Not rated yet', saving: 'Saving…', errorGeneric: 'Could not save the rating',
     },
     messages: {
@@ -477,7 +477,7 @@ export const translations = {
       confirmDelete: (topic) => `Удалить «${topic}»? Это действие необратимо.`,
       errorGeneric: 'Не удалось сохранить урок',
       attendance: 'Посещаемость', present: 'Присутствовал', absent: 'Отсутствовал', notMarked: 'Ещё не отмечено',
-      noStudentsInGroup: 'В этой группе пока нет студентов.',
+      rating: 'Оценка', noStudentsInGroup: 'В этой группе пока нет студентов.',
     },
     homework: {
       title: 'Задания', newAssignment: 'Новое задание',
@@ -496,9 +496,6 @@ export const translations = {
       saveComment: 'Сохранить комментарий',
     },
     ratings: {
-      title: 'Оценки', subtitle: 'Оцените каждого студента в ваших группах — родители и студенты увидят эту оценку.',
-      colStudent: 'Студент', colGroup: 'Группа', colRating: 'Оценка', colUpdated: 'Обновлено',
-      noStudents: 'В ваших группах пока нет студентов.', loading: 'Загрузка…',
       notRated: 'Ещё не оценено', saving: 'Сохранение…', errorGeneric: 'Не удалось сохранить оценку',
     },
     messages: {
@@ -750,7 +747,7 @@ export const translations = {
       confirmDelete: (topic) => `"${topic}" o'chirilsinmi? Buni ortga qaytarib bo'lmaydi.`,
       errorGeneric: "Darsni saqlab bo'lmadi",
       attendance: "Yo'qlama", present: 'Keldi', absent: 'Kelmadi', notMarked: 'Hali belgilanmagan',
-      noStudentsInGroup: "Bu guruhda hali o'quvchilar yo'q.",
+      rating: 'Baho', noStudentsInGroup: "Bu guruhda hali o'quvchilar yo'q.",
     },
     homework: {
       title: 'Topshiriqlar', newAssignment: 'Yangi topshiriq',
@@ -769,9 +766,6 @@ export const translations = {
       saveComment: 'Izohni saqlash',
     },
     ratings: {
-      title: 'Baholar', subtitle: "O'z guruhlaringizdagi har bir o'quvchini baholang — ota-ona va o'quvchi bu bahoni ko'radi.",
-      colStudent: "O'quvchi", colGroup: 'Guruh', colRating: 'Baho', colUpdated: 'Yangilangan',
-      noStudents: "Sizning guruhlaringizda hali o'quvchilar yo'q.", loading: 'Yuklanmoqda…',
       notRated: 'Hali baholanmagan', saving: 'Saqlanmoqda…', errorGeneric: "Bahoni saqlab bo'lmadi",
     },
     messages: {

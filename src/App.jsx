@@ -7,7 +7,6 @@ import Groups from './pages/Groups.jsx';
 import Parents from './pages/Parents.jsx';
 import Lessons from './pages/Lessons.jsx';
 import Homework from './pages/Homework.jsx';
-import Ratings from './pages/Ratings.jsx';
 import Events from './pages/Events.jsx';
 import Messages from './pages/Messages.jsx';
 import Online from './pages/Online.jsx';
@@ -27,7 +26,6 @@ const PAGES = {
   parents: { navKey: 'parents', Component: Parents },
   lessons: { navKey: 'lessons', Component: Lessons },
   homework: { navKey: 'homework', Component: Homework },
-  ratings: { navKey: 'ratings', Component: Ratings },
   events: { navKey: 'events', Component: Events },
   messages: { navKey: 'messages', Component: Messages },
   online: { navKey: 'online', Component: Online },
