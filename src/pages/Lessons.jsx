@@ -216,40 +216,26 @@ export default function Lessons() {
             allowLink
             onChange={refresh}
           />
-          {canRate && (
-            <div className="roster">
-              <div className="section__note" style={{ fontWeight: 700, color: 'var(--ink)', padding: '10px 0 4px' }}>{le.rating}</div>
-              {rosterFor(l.groupId).length === 0 && <div className="section__note">{le.noStudentsInGroup}</div>}
-              {rosterFor(l.groupId).map((s) => {
-                const ratingRecord = l.ratings?.[s.id];
-                const stars = ratingRecord ? ratingRecord.stars : 0;
-                return (
-                  <div className="roster__row" style={{ cursor: 'default' }} key={s.id}>
-                    <div className="roster__who">
-                      <Avatar tint={1} initials={initialsFor(s.name)} />
-                      <span className="roster__name">{s.name}</span>
-                    </div>
-                    <div className="roster__attend">
-                      {stars === 0 && <span className="section__note">{rt.notRated}</span>}
-                      <StarRating value={stars} busy={busyRatingId === s.id} onRate={(n) => rateStudent(l, s.id, n)} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
           <div className="roster">
             <div className="section__note" style={{ fontWeight: 700, color: 'var(--ink)', padding: '10px 0 4px' }}>{le.attendance}</div>
             {rosterFor(l.groupId).length === 0 && <div className="section__note">{le.noStudentsInGroup}</div>}
             {rosterFor(l.groupId).map((s) => {
               const record = l.attendance?.[s.id];
               const present = record ? record.present : null;
+              const ratingRecord = l.ratings?.[s.id];
+              const stars = ratingRecord ? ratingRecord.stars : 0;
               return (
                 <div className="roster__row" style={{ cursor: 'default' }} key={s.id}>
                   <div className="roster__who">
                     <Avatar tint={1} initials={initialsFor(s.name)} />
                     <span className="roster__name">{s.name}</span>
                   </div>
+                  {canRate && (
+                    <div className="roster__attend">
+                      {stars === 0 && <span className="section__note">{rt.notRated}</span>}
+                      <StarRating value={stars} busy={busyRatingId === s.id} onRate={(n) => rateStudent(l, s.id, n)} />
+                    </div>
+                  )}
                   <div className="roster__attend">
                     {present === null && <span className="section__note">{le.notMarked}</span>}
                     <div className="row-actions">
