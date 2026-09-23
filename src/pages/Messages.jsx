@@ -4,6 +4,7 @@ import { useApiList } from '../hooks/useApiList.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Avatar from '../components/Avatar.jsx';
 import { IconSend, IconUpload, IconMic, IconStop, IconPlay, IconDownload, IconFile } from '../components/icons.jsx';
+import FilePreviewModal from '../components/FilePreviewModal.jsx';
 
 function initialsFor(name) {
   return (name || '?').split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
@@ -57,11 +58,14 @@ function VoiceBubble({ conversationId, message }) {
 
 function FileBubble({ conversationId, message }) {
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const downloadPath = `/conversations/${conversationId}/messages/${message.id}/file`;
 
-  async function onDownload() {
+  async function onDownload(e) {
+    e.stopPropagation();
     setBusy(true);
     try {
-      await downloadFile(`/conversations/${conversationId}/messages/${message.id}/file`, message.file.originalName);
+      await downloadFile(downloadPath, message.file.originalName);
     } catch (err) {
       alert(err.message);
     } finally {
@@ -70,12 +74,19 @@ function FileBubble({ conversationId, message }) {
   }
 
   return (
-    <button type="button" className="msg-file-btn" onClick={onDownload} disabled={busy}>
-      <IconFile />
-      <span className="msg-file-btn__name">{message.file.originalName}</span>
-      <span className="msg-file-btn__size">{formatSize(message.file.size)}</span>
-      <IconDownload />
-    </button>
+    <>
+      <div className="msg-file-btn" role="button" tabIndex={0} onClick={() => setPreview(true)} onKeyDown={(e) => e.key === 'Enter' && setPreview(true)}>
+        <IconFile />
+        <span className="msg-file-btn__name">{message.file.originalName}</span>
+        <span className="msg-file-btn__size">{formatSize(message.file.size)}</span>
+        <button type="button" className="msg-file-btn__dl" onClick={onDownload} disabled={busy}>
+          <IconDownload />
+        </button>
+      </div>
+      {preview && (
+        <FilePreviewModal file={message.file} downloadPath={downloadPath} onClose={() => setPreview(false)} />
+      )}
+    </>
   );
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, downloadFile, fetchBlobUrl, uploadFile } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
+import FilePreviewModal from '../components/FilePreviewModal.jsx';
 
 function formatTime(iso) {
   if (!iso) return '';
@@ -40,11 +41,18 @@ function VoiceBubble({ message, t }) {
 
 function FileBubble({ message }) {
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const downloadPath = `/telegram/conversation/messages/${message.id}/file`;
+  // FilePreviewModal expects .name (matching the shape lessons/homework
+  // materials already come in as) — the chat file object still carries
+  // the raw upload shape (.originalName), so adapt it here.
+  const previewFile = { ...message.file, name: message.file.originalName };
 
-  async function onDownload() {
+  async function onDownload(e) {
+    e.stopPropagation();
     setBusy(true);
     try {
-      await downloadFile(`/telegram/conversation/messages/${message.id}/file`, message.file.originalName);
+      await downloadFile(downloadPath, message.file.originalName);
     } catch (err) {
       alert(err.message);
     } finally {
@@ -53,10 +61,16 @@ function FileBubble({ message }) {
   }
 
   return (
-    <button type="button" className="chat-file-btn" onClick={onDownload} disabled={busy}>
-      ⬇ {message.file.originalName}
-      <span className="chat-file-btn__size">{formatSize(message.file.size)}</span>
-    </button>
+    <>
+      <div className="chat-file-btn" role="button" tabIndex={0} onClick={() => setPreview(true)} onKeyDown={(e) => e.key === 'Enter' && setPreview(true)}>
+        {message.file.originalName}
+        <span className="chat-file-btn__size">{formatSize(message.file.size)}</span>
+        <button type="button" className="chat-file-btn__dl" onClick={onDownload} disabled={busy}>⬇</button>
+      </div>
+      {preview && (
+        <FilePreviewModal file={previewFile} downloadPath={downloadPath} onClose={() => setPreview(false)} />
+      )}
+    </>
   );
 }
 
