@@ -18,6 +18,7 @@ export default function FileManager({ basePath, recordId, fieldName, files, labe
   const fl = tr.files;
   const inputRef = useRef(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(null);
   const [error, setError] = useState('');
   const [showLinkForm, setShowLinkForm] = useState(false);
   const [linkLabel, setLinkLabel] = useState('');
@@ -33,13 +34,15 @@ export default function FileManager({ basePath, recordId, fieldName, files, labe
     if (!file) return;
     setError('');
     setBusy(true);
+    setProgress(0);
     try {
-      const { item } = await uploadFile(`/${basePath}/${recordId}/${fieldName}`, file);
+      const { item } = await uploadFile(`/${basePath}/${recordId}/${fieldName}`, file, { onProgress: setProgress });
       onChange(item);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Upload failed');
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   }
 
@@ -87,7 +90,7 @@ export default function FileManager({ basePath, recordId, fieldName, files, labe
         <span className="section__note" style={{ fontWeight: 700, color: 'var(--ink)' }}>{label}</span>
         {canEdit && (
           <button type="button" className="btn btn--ghost btn--sm" onClick={() => inputRef.current?.click()} disabled={busy}>
-            <IconUpload /> {busy ? fl.uploading : fl.upload}
+            <IconUpload /> {busy ? `${fl.uploading}${progress != null ? ` ${progress}%` : ''}` : fl.upload}
           </button>
         )}
         {canEdit && allowLink && (

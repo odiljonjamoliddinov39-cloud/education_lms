@@ -96,6 +96,7 @@ function FileList({ files, basePath, subPath, t }) {
 function UploadButton({ path, onUploaded, t }) {
   const inputRef = useRef(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(null);
   const [error, setError] = useState('');
 
   async function handleChange(e) {
@@ -103,14 +104,16 @@ function UploadButton({ path, onUploaded, t }) {
     e.target.value = '';
     if (!file) return;
     setBusy(true);
+    setProgress(0);
     setError('');
     try {
-      const res = await uploadFile(path, file);
+      const res = await uploadFile(path, file, { onProgress: setProgress });
       onUploaded(res.item);
     } catch (err) {
       setError(err.message || t('homework.uploadError'));
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   }
 
@@ -118,7 +121,7 @@ function UploadButton({ path, onUploaded, t }) {
     <div>
       <input ref={inputRef} type="file" accept={ACCEPTED_TYPES} style={{ display: 'none' }} onChange={handleChange} />
       <button type="button" className="upload-btn" onClick={() => inputRef.current?.click()} disabled={busy}>
-        <IconUpload /> {busy ? t('homework.uploading') : t('homework.addFile')}
+        <IconUpload /> {busy ? `${t('homework.uploading')}${progress != null ? ` ${progress}%` : ''}` : t('homework.addFile')}
       </button>
       {error && <div className="upload-error">{error}</div>}
     </div>
