@@ -3,6 +3,7 @@ import { api, ApiError, downloadFile, uploadFile } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import { IconFile, IconVideo, IconImage, IconLink, IconUpload, IconDownload, IconTrash, IconPlus, IconSheet, IconMusic } from './icons.jsx';
 import FilePreviewModal from './FilePreviewModal.jsx';
+import { getYouTubeEmbedUrl } from '../lib/youtube.js';
 
 const KIND_ICON = { pdf: IconFile, doc: IconFile, sheet: IconSheet, video: IconVideo, image: IconImage, audio: IconMusic, link: IconLink, other: IconFile };
 
@@ -24,6 +25,7 @@ export default function FileManager({ basePath, recordId, fieldName, files, labe
   const [linkBusy, setLinkBusy] = useState(false);
   const [linkError, setLinkError] = useState('');
   const [previewFile, setPreviewFile] = useState(null);
+  const [previewYoutube, setPreviewYoutube] = useState(null);
 
   async function onPick(e) {
     const file = e.target.files?.[0];
@@ -134,10 +136,19 @@ export default function FileManager({ basePath, recordId, fieldName, files, labe
           {files.map((f) => {
             const Icon = KIND_ICON[f.kind] || IconFile;
             const isLink = f.type === 'link';
+            const youtubeEmbedUrl = isLink ? getYouTubeEmbedUrl(f.url) : null;
             return (
               <li key={f.id} className="file-list__row">
                 <span className="material-icon" style={{ width: 18, height: 18, color: 'var(--accent)' }}><Icon /></span>
-                {isLink ? (
+                {isLink && youtubeEmbedUrl ? (
+                  <button
+                    type="button"
+                    className="file-list__name file-list__name--clickable"
+                    onClick={() => setPreviewYoutube({ label: f.label, embedUrl: youtubeEmbedUrl })}
+                  >
+                    {f.label}
+                  </button>
+                ) : isLink ? (
                   <a className="file-list__name" href={f.url} target="_blank" rel="noreferrer">{f.label}</a>
                 ) : (
                   <button type="button" className="file-list__name file-list__name--clickable" onClick={() => setPreviewFile(f)}>
@@ -171,6 +182,9 @@ export default function FileManager({ basePath, recordId, fieldName, files, labe
           downloadPath={`/${basePath}/${recordId}/${fieldName}/${previewFile.id}`}
           onClose={() => setPreviewFile(null)}
         />
+      )}
+      {previewYoutube && (
+        <FilePreviewModal youtube={previewYoutube} onClose={() => setPreviewYoutube(null)} />
       )}
     </div>
   );

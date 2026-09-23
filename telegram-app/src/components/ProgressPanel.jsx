@@ -3,6 +3,7 @@ import { api, downloadFile, uploadFile } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import { IconFile, IconImage, IconVideo, IconLink, IconDownload, IconUpload, IconExternal, IconSheet, IconMusic } from './icons.jsx';
 import FilePreviewModal from './FilePreviewModal.jsx';
+import { getYouTubeEmbedUrl } from '../lib/youtube.js';
 
 const ACCEPTED_TYPES = '.pdf,.doc,.docx,.xls,.xlsx,image/jpeg,image/png,video/mp4,video/webm,video/quicktime';
 
@@ -22,6 +23,7 @@ function formatSize(bytes) {
 function FileList({ files, basePath, subPath, t }) {
   const [busyId, setBusyId] = useState(null);
   const [previewFile, setPreviewFile] = useState(null);
+  const [previewYoutube, setPreviewYoutube] = useState(null);
 
   async function handleDownload(file) {
     setBusyId(file.id);
@@ -41,6 +43,7 @@ function FileList({ files, basePath, subPath, t }) {
       {files.map((f) => {
         const KindIcon = KIND_ICON[f.kind] || IconFile;
         const isLink = f.type === 'link';
+        const youtubeEmbedUrl = isLink ? getYouTubeEmbedUrl(f.url) : null;
         const busy = busyId === f.id;
         const info = (
           <div className="file-info">
@@ -48,17 +51,18 @@ function FileList({ files, basePath, subPath, t }) {
             <span className="file-name">{f.name}{!isLink && f.size ? ` · ${formatSize(f.size)}` : ''}</span>
           </div>
         );
+        const clickable = !isLink || Boolean(youtubeEmbedUrl);
         return (
           <div
             key={f.id}
             className="file-row"
-            data-clickable={!isLink}
-            onClick={!isLink ? () => setPreviewFile(f) : undefined}
+            data-clickable={clickable}
+            onClick={clickable ? () => (isLink ? setPreviewYoutube({ label: f.name, embedUrl: youtubeEmbedUrl }) : setPreviewFile(f)) : undefined}
           >
             <div className="file-icon" data-kind={f.kind}><KindIcon /></div>
             {info}
             {isLink ? (
-              <a className="file-btn" href={f.url} target="_blank" rel="noreferrer">
+              <a className="file-btn" href={f.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
                 <IconExternal /> {t('files.open')}
               </a>
             ) : (
@@ -81,6 +85,9 @@ function FileList({ files, basePath, subPath, t }) {
           downloadPath={`${basePath}/${subPath}/${previewFile.id}`}
           onClose={() => setPreviewFile(null)}
         />
+      )}
+      {previewYoutube && (
+        <FilePreviewModal youtube={previewYoutube} onClose={() => setPreviewYoutube(null)} />
       )}
     </div>
   );

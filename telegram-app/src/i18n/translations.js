@@ -47,6 +47,7 @@ export const translations = {
       previewUnavailable: "This file type can't be previewed here.",
       downloadToView: 'Download to view it',
       previewError: 'Could not load the preview',
+      pageOf: (page, total) => `Page ${page} of ${total}`,
     },
     parent: {
       title: 'Your children',
@@ -127,6 +128,7 @@ export const translations = {
       previewUnavailable: 'Предпросмотр для этого типа файла недоступен.',
       downloadToView: 'Скачайте, чтобы просмотреть',
       previewError: 'Не удалось загрузить предпросмотр',
+      pageOf: (page, total) => `Страница ${page} из ${total}`,
     },
     parent: {
       title: 'Ваши дети',
@@ -207,6 +209,7 @@ export const translations = {
       previewUnavailable: "Bu fayl turi uchun ko'rib chiqish mavjud emas.",
       downloadToView: "Ko'rish uchun yuklab oling",
       previewError: "Ko'rib chiqishni yuklab bo'lmadi",
+      pageOf: (page, total) => `${page}-sahifa, jami ${total}`,
     },
     parent: {
       title: 'Farzandlaringiz',

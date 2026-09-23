@@ -82,6 +82,21 @@ export async function fetchBlobUrl(path) {
   return URL.createObjectURL(blob);
 }
 
+// For content a client-side library needs to parse itself (mammoth for
+// .docx) rather than just display — raw bytes, not a blob: URL.
+export async function fetchArrayBuffer(path) {
+  const headers = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE}/api${path}`, { headers });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
+  }
+  return res.arrayBuffer();
+}
+
 // Plain <a href> can't carry the Authorization header, so downloads are
 // fetched as a blob and handed to the browser as a synthetic click.
 export async function downloadFile(path, filename) {
