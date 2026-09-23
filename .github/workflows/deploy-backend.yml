@@ -20,6 +20,29 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H ${{ secrets.VULTR_HOST }} >> ~/.ssh/known_hosts
 
+      - name: Ensure nginx allows large uploads
+        run: |
+          ssh -i ~/.ssh/deploy_key ${{ secrets.VULTR_USER }}@${{ secrets.VULTR_HOST }} bash -s <<'REMOTE_SCRIPT'
+          set -e
+          # nginx defaults client_max_body_size to 1MB, which silently drops
+          # the connection on any upload past it — before the request even
+          # reaches the Node app, so raising the app's own multer limit does
+          # nothing on its own. Idempotent: a fresh conf.d snippet, checked
+          # and rewritten only if it doesn't already say the right thing.
+          CONF=/etc/nginx/conf.d/upload-size.conf
+          DESIRED="client_max_body_size 200M;"
+          mkdir -p /etc/nginx/conf.d
+          if [ ! -f "$CONF" ] || ! grep -qF "$DESIRED" "$CONF"; then
+            echo "$DESIRED" > "$CONF"
+            echo "Wrote $CONF"
+          else
+            echo "$CONF already allows uploads up to 200M."
+          fi
+          nginx -t
+          systemctl reload nginx
+          echo "nginx reloaded."
+          REMOTE_SCRIPT
+
       - name: Deploy with health-check and auto-rollback
         run: |
           ssh -i ~/.ssh/deploy_key ${{ secrets.VULTR_USER }}@${{ secrets.VULTR_HOST }} bash -s <<'REMOTE_SCRIPT'
