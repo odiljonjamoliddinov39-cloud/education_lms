@@ -231,7 +231,7 @@ export default function Lessons() {
                     <span className="roster__name">{s.name}</span>
                   </div>
                   {canRate && (
-                    <div className="roster__attend">
+                    <div className="roster__rate">
                       {stars === 0 && <span className="section__note">{rt.notRated}</span>}
                       <StarRating value={stars} busy={busyRatingId === s.id} onRate={(n) => rateStudent(l, s.id, n)} />
                     </div>

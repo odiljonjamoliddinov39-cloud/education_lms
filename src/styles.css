@@ -503,10 +503,15 @@ a.file-list__name:hover { text-decoration: underline; }
 
 /* ---------- Homework submission roster ---------- */
 .roster { display: flex; flex-direction: column; padding: 4px 18px; }
-.roster__row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); cursor: pointer; flex-wrap: wrap; row-gap: 8px; }
+.roster__row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
 .roster__row:last-child { border-bottom: none; }
-.roster__name { font: 600 13px 'IBM Plex Sans'; }
-.roster__who { display: flex; align-items: center; gap: 12px; }
+.roster__name { font: 600 13px 'IBM Plex Sans'; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Fixed-width columns so the rating and attendance controls line up at the
+   same x on every row — a plain auto-margin flex row shifts them per-row
+   based on how long each row's own content happens to be (e.g. whether
+   "Not marked yet" is present), which reads as misaligned. */
+.roster__who { display: flex; align-items: center; gap: 12px; flex: 0 0 200px; min-width: 0; }
+.roster__rate { display: flex; align-items: center; gap: 10px; flex: 0 0 250px; }
 .roster__attend { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 .roster input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
 
