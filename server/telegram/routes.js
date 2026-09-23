@@ -156,7 +156,10 @@ export function registerTelegramRoutes(app) {
     const { initData } = req.body || {};
     const botToken = process.env.TELEGRAM_BOT_TOKEN;
     const result = verifyInitData(initData, botToken);
-    if (!result.ok) return res.status(400).json({ error: 'Could not verify Telegram data' });
+    if (!result.ok) {
+      console.warn(`Telegram link-chat rejected (${result.reason}) for ${req.auth.role} ${req.auth.sub}`);
+      return res.status(400).json({ error: 'Could not verify Telegram data' });
+    }
 
     if (req.auth.role === 'parent') {
       setParentTelegramChatId(req.auth.sub, result.chatId);

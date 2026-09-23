@@ -22,6 +22,13 @@ import { isUtelConfigured, requestCallback, getUtelStatus, connectUtel, disconne
 import { isLmsApiConfigured, getLmsApiStatus, connectLmsApi, disconnectLmsApi, fetchSummary as fetchLmsSummary, fetchOperatorsKpi } from './lmsApi.js';
 import { syncResource, syncAll, clearCache as clearLmsCache } from './lmsSync.js';
 import { applyOverduePayments } from './paymentSweep.js';
+import { installConsoleCapture, getLogs, clearLogs } from './logStore.js';
+
+// Installed before any other startup code runs, so every console.log/warn/
+// error from here on (role seeding, bot startup, the payment sweep, every
+// request handler) also lands in the in-memory buffer the admin Logs page
+// reads — see server/logStore.js.
+installConsoleCapture();
 
 function removeFilesFor(record, fieldName) {
   for (const file of record?.[fieldName] || []) {
@@ -293,6 +300,17 @@ app.put('/api/settings/lms-api', requireAuth, requirePermission('team'), async (
 app.delete('/api/settings/lms-api', requireAuth, requirePermission('team'), (req, res) => {
   disconnectLmsApi();
   clearLmsCache();
+  res.status(204).end();
+});
+
+// ---------- Logs (Team & Roles permission — same gate as every other
+// server-internals panel: Utel, the LMS API key, role management) ----------
+app.get('/api/logs', requireAuth, requirePermission('team'), (req, res) => {
+  res.json({ items: getLogs() });
+});
+
+app.delete('/api/logs', requireAuth, requirePermission('team'), (req, res) => {
+  clearLogs();
   res.status(204).end();
 });
 

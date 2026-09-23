@@ -5,11 +5,12 @@ import crypto from 'node:crypto';
 // this is the only way to trust a chat id handed to us by the frontend,
 // since initDataUnsafe.user.id is client-supplied and easily spoofed.
 export function verifyInitData(initData, botToken) {
-  if (!initData || !botToken) return { ok: false };
+  if (!initData) return { ok: false, reason: 'no-init-data' };
+  if (!botToken) return { ok: false, reason: 'no-bot-token' };
 
   const params = new URLSearchParams(initData);
   const hash = params.get('hash');
-  if (!hash) return { ok: false };
+  if (!hash) return { ok: false, reason: 'missing-hash' };
   params.delete('hash');
 
   const dataCheckString = [...params.entries()]
@@ -21,11 +22,13 @@ export function verifyInitData(initData, botToken) {
   const computedHash = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
 
   if (computedHash.length !== hash.length || !crypto.timingSafeEqual(Buffer.from(computedHash), Buffer.from(hash))) {
-    return { ok: false };
+    // Signature mismatch — almost always TELEGRAM_BOT_TOKEN on this server
+    // not matching the bot that actually issued this initData.
+    return { ok: false, reason: 'signature-mismatch' };
   }
 
   const authDate = Number(params.get('auth_date'));
-  if (!authDate || Date.now() / 1000 - authDate > 86400) return { ok: false };
+  if (!authDate || Date.now() / 1000 - authDate > 86400) return { ok: false, reason: 'stale' };
 
   let user = null;
   try {
@@ -33,7 +36,7 @@ export function verifyInitData(initData, botToken) {
   } catch {
     // Malformed user payload — treated as verification failure below.
   }
-  if (!user?.id) return { ok: false };
+  if (!user?.id) return { ok: false, reason: 'bad-user' };
 
   return { ok: true, user, chatId: user.id };
 }

@@ -18,6 +18,7 @@ export const translations = {
       messages: 'Messages',
       online: 'Online Groups',
       team: 'Team & Roles',
+      logs: 'Logs',
     },
     topbar: {
       searchPlaceholder: 'Search students, groups, lessons…',
@@ -77,6 +78,13 @@ export const translations = {
         save: 'Save & Connect', saving: 'Connecting…',
         errorGeneric: 'Could not connect — check the API key',
       },
+    },
+    logs: {
+      title: 'Logs', subtitle: 'Live server activity since the last restart — refreshes automatically.',
+      colTime: 'Time', colLevel: 'Level', colMessage: 'Message',
+      refresh: 'Refresh', clear: 'Clear', clearing: 'Clearing…',
+      confirmClear: 'Clear all logs? This only clears the view — nothing is undone.',
+      empty: 'No log entries yet.', errorGeneric: 'Could not clear the logs',
     },
     roles: { administrator: 'Administrator', sales_manager: 'Sales Manager', teacher: 'Teacher' },
     overview: {
@@ -278,6 +286,7 @@ export const translations = {
       messages: 'Сообщения',
       online: 'Онлайн-группы',
       team: 'Команда и роли',
+      logs: 'Журнал',
     },
     topbar: {
       searchPlaceholder: 'Поиск студентов, групп, уроков…',
@@ -337,6 +346,13 @@ export const translations = {
         save: 'Сохранить и подключить', saving: 'Подключение…',
         errorGeneric: 'Не удалось подключиться — проверьте API-ключ',
       },
+    },
+    logs: {
+      title: 'Журнал', subtitle: 'Активность сервера с момента последнего перезапуска — обновляется автоматически.',
+      colTime: 'Время', colLevel: 'Уровень', colMessage: 'Сообщение',
+      refresh: 'Обновить', clear: 'Очистить', clearing: 'Очистка…',
+      confirmClear: 'Очистить весь журнал? Это очищает только отображение — ничего не отменяется.',
+      empty: 'Записей пока нет.', errorGeneric: 'Не удалось очистить журнал',
     },
     roles: { administrator: 'Администратор', sales_manager: 'Менеджер по продажам', teacher: 'Преподаватель' },
     overview: {
@@ -538,6 +554,7 @@ export const translations = {
       messages: 'Xabarlar',
       online: 'Onlayn guruhlar',
       team: 'Jamoa va rollar',
+      logs: 'Jurnal',
     },
     topbar: {
       searchPlaceholder: "O'quvchilar, guruhlar, darslarni qidirish…",
@@ -597,6 +614,13 @@ export const translations = {
         save: 'Saqlash va ulash', saving: 'Ulanmoqda…',
         errorGeneric: "Ulanib bo'lmadi — API kalitni tekshiring",
       },
+    },
+    logs: {
+      title: 'Jurnal', subtitle: "Oxirgi qayta ishga tushirishdan beri server faoliyati — avtomatik yangilanadi.",
+      colTime: 'Vaqt', colLevel: 'Daraja', colMessage: 'Xabar',
+      refresh: 'Yangilash', clear: "Tozalash", clearing: 'Tozalanmoqda…',
+      confirmClear: "Barcha jurnal yozuvlari tozalansinmi? Bu faqat ko'rinishni tozalaydi — hech narsa bekor qilinmaydi.",
+      empty: "Hali jurnal yozuvlari yo'q.", errorGeneric: "Jurnalni tozalab bo'lmadi",
     },
     roles: { administrator: 'Administrator', sales_manager: 'Sotuv menejeri', teacher: "O'qituvchi" },
     overview: {

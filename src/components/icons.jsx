@@ -318,6 +318,14 @@ export function IconMusic(props) {
     </svg>
   );
 }
+export function IconTerminal(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <rect x="2.4" y="3.6" width="15.2" height="12.8" rx="1.8" />
+      <path d="m5.6 7.6 3 2.6-3 2.6M10.4 12.8h4" />
+    </svg>
+  );
+}
 export function IconStar(props) {
   return (
     <svg viewBox="0 0 20 20" {...base} {...props}>

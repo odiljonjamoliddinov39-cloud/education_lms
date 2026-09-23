@@ -12,6 +12,7 @@ import Events from './pages/Events.jsx';
 import Messages from './pages/Messages.jsx';
 import Online from './pages/Online.jsx';
 import Team from './pages/Team.jsx';
+import Logs from './pages/Logs.jsx';
 import Login from './pages/Login.jsx';
 import { useAuth } from './auth/AuthContext.jsx';
 import { useLanguage } from './i18n/LanguageContext.jsx';
@@ -31,6 +32,7 @@ const PAGES = {
   messages: { navKey: 'messages', Component: Messages },
   online: { navKey: 'online', Component: Online },
   team: { navKey: 'team', Component: Team },
+  logs: { navKey: 'logs', Component: Logs },
 };
 
 function Dashboard() {

@@ -19,9 +19,12 @@ const PAGE_PERMISSION = {
   messages: 'messages',
   online: 'online',
   team: 'team',
+  // Logs rides on 'team' too — same "server internals" trust level as
+  // Utel/LMS API settings and role management, all on the Team page.
+  logs: 'team',
 };
 
-const PAGE_ORDER = ['overview', 'students', 'groups', 'parents', 'lessons', 'homework', 'ratings', 'events', 'messages', 'online', 'team'];
+const PAGE_ORDER = ['overview', 'students', 'groups', 'parents', 'lessons', 'homework', 'ratings', 'events', 'messages', 'online', 'team', 'logs'];
 
 export function canAccess(role, pageKey) {
   const permission = PAGE_PERMISSION[pageKey];
