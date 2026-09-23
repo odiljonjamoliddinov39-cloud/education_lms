@@ -81,3 +81,11 @@ export function IconX(props) {
     </svg>
   );
 }
+export function IconSlides(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <rect x="2.4" y="3.6" width="15.2" height="10" rx="1.4" />
+      <path d="M6.4 17h7.2" />
+    </svg>
+  );
+}

@@ -7,24 +7,41 @@ import { DATA_DIR } from './collection.js';
 
 export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 
-const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
+const MAX_FILE_SIZE = 200 * 1024 * 1024; // 200MB — raised from 50MB; staff kept hitting this on ordinary video clips.
 
+// Deliberately broad — this app has no server-side execution of uploaded
+// files (they're stored under a random name and only ever served back via
+// Content-Disposition: attachment, or rendered client-side through safe
+// paths: <img>/<video>/<audio>, pdf.js, or mammoth's sanitized HTML) — so
+// the risk of allowing a wide range of real-world file types is low.
+// Still excluded on purpose: anything a browser or OS might execute
+// directly (.exe/.bat/.sh/.js/.html/etc).
 const ALLOWED_MIME_TYPES = new Set([
+  // Documents
   'application/pdf',
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.ms-excel',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'video/mp4', 'video/webm', 'video/quicktime',
-  'image/jpeg', 'image/png',
-  // Voice messages (chat) — MediaRecorder's output varies by browser/OS.
-  'audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/x-m4a', 'audio/aac',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'text/plain', 'text/csv', 'application/rtf',
+  // Archives (sharing a folder of materials as one file)
+  'application/zip', 'application/x-zip-compressed', 'application/x-7z-compressed', 'application/x-rar-compressed',
+  // Images — SVG included: previewed via <img>, which never executes
+  // embedded scripts (unlike an <iframe> or direct navigation would).
+  'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml', 'image/bmp', 'image/tiff', 'image/x-icon',
+  // Video
+  'video/mp4', 'video/webm', 'video/quicktime', 'video/x-msvideo', 'video/x-matroska', 'video/3gpp',
+  // Audio — MediaRecorder's output varies by browser/OS for voice messages.
+  'audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/x-m4a', 'audio/aac', 'audio/flac',
 ]);
 
 function classifyFile(mimeType) {
   if (mimeType === 'application/pdf') return 'pdf';
   if (mimeType === 'application/msword' || mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'doc';
   if (mimeType === 'application/vnd.ms-excel' || mimeType === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') return 'sheet';
+  if (mimeType === 'application/vnd.ms-powerpoint' || mimeType === 'application/vnd.openxmlformats-officedocument.presentationml.presentation') return 'slides';
   if (mimeType.startsWith('video/')) return 'video';
   if (mimeType.startsWith('image/')) return 'image';
   if (mimeType.startsWith('audio/')) return 'audio';
@@ -33,8 +50,12 @@ function classifyFile(mimeType) {
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    if (!existsSync(UPLOAD_DIR)) mkdirSync(UPLOAD_DIR, { recursive: true });
-    cb(null, UPLOAD_DIR);
+    try {
+      if (!existsSync(UPLOAD_DIR)) mkdirSync(UPLOAD_DIR, { recursive: true });
+      cb(null, UPLOAD_DIR);
+    } catch (err) {
+      cb(err);
+    }
   },
   filename: (req, file, cb) => cb(null, `${randomUUID()}${path.extname(file.originalname)}`),
 });
@@ -44,7 +65,8 @@ export const upload = multer({
   limits: { fileSize: MAX_FILE_SIZE },
   fileFilter: (req, file, cb) => {
     if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
-      return cb(new Error('Only PDF, DOC/DOCX, XLS/XLSX, JPG/PNG images, and MP4/WebM/MOV video files are allowed'));
+      console.warn(`Upload rejected — unsupported type "${file.mimetype}" for "${file.originalname}" (${req.auth?.role || 'unknown'}:${req.auth?.sub || '?'})`);
+      return cb(new Error(`"${file.originalname}" is a file type this app doesn't support yet — try a common document, spreadsheet, presentation, image, audio, or video file.`));
     }
     cb(null, true);
   },
@@ -52,9 +74,13 @@ export const upload = multer({
 
 export function handleUploadError(err, req, res, next) {
   if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
-    return res.status(400).json({ error: 'File is too large — the limit is 50MB' });
+    console.warn(`Upload rejected — over the ${MAX_FILE_SIZE / (1024 * 1024)}MB limit (${req.auth?.role || 'unknown'}:${req.auth?.sub || '?'})`);
+    return res.status(400).json({ error: `File is too large — the limit is ${MAX_FILE_SIZE / (1024 * 1024)}MB` });
   }
-  if (err) return res.status(400).json({ error: err.message || 'Could not upload that file' });
+  if (err) {
+    console.error('Upload failed:', err.message);
+    return res.status(400).json({ error: err.message || 'Could not upload that file' });
+  }
   next();
 }
 

@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, downloadFile, uploadFile } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
-import { IconFile, IconImage, IconVideo, IconLink, IconDownload, IconUpload, IconExternal, IconSheet, IconMusic } from './icons.jsx';
+import { IconFile, IconImage, IconVideo, IconLink, IconDownload, IconUpload, IconExternal, IconSheet, IconMusic, IconSlides } from './icons.jsx';
 import FilePreviewModal from './FilePreviewModal.jsx';
 import { getYouTubeEmbedUrl } from '../lib/youtube.js';
 
-const ACCEPTED_TYPES = '.pdf,.doc,.docx,.xls,.xlsx,image/jpeg,image/png,video/mp4,video/webm,video/quicktime';
+const ACCEPTED_TYPES = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.zip,.jpg,.jpeg,.png,.gif,.webp,.svg,.bmp,.tiff,.mp4,.webm,.mov,.avi,.mkv,.3gp';
 
-const KIND_ICON = { image: IconImage, video: IconVideo, audio: IconMusic, sheet: IconSheet, link: IconLink };
+const KIND_ICON = { image: IconImage, video: IconVideo, audio: IconMusic, sheet: IconSheet, slides: IconSlides, link: IconLink };
 
 function formatSize(bytes) {
   if (!bytes) return '';

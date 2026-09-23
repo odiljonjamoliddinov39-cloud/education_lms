@@ -41,7 +41,14 @@ export async function api(path, { method = 'GET', body } = {}) {
   return data;
 }
 
-export async function uploadFile(path, file) {
+// A network-level failure here (dropped wifi, DNS hiccup, a proxy briefly
+// resetting the connection) throws before a response ever comes back —
+// distinct from the server actively rejecting the file (bad type, too
+// large), which still returns a normal response. Retried once after a
+// beat, since those blips are usually transient; only reported as a
+// connection problem if the retry fails too, so the message stays
+// specific instead of a generic "upload failed" either way.
+export async function uploadFile(path, file, _retrying = false) {
   const headers = {};
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -49,7 +56,16 @@ export async function uploadFile(path, file) {
   const form = new FormData();
   form.append('file', file);
 
-  const res = await fetch(`${API_BASE}/api${path}`, { method: 'POST', headers, body: form });
+  let res;
+  try {
+    res = await fetch(`${API_BASE}/api${path}`, { method: 'POST', headers, body: form });
+  } catch (err) {
+    if (!_retrying) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      return uploadFile(path, file, true);
+    }
+    throw new ApiError('Could not reach the server — check your internet connection and try again.', 0);
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new ApiError(data.error || `Request failed (${res.status})`, res.status);

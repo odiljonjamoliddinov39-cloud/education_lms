@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
 import { api, ApiError, downloadFile, uploadFile } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
-import { IconFile, IconVideo, IconImage, IconLink, IconUpload, IconDownload, IconTrash, IconPlus, IconSheet, IconMusic } from './icons.jsx';
+import { IconFile, IconVideo, IconImage, IconLink, IconUpload, IconDownload, IconTrash, IconPlus, IconSheet, IconMusic, IconSlides } from './icons.jsx';
 import FilePreviewModal from './FilePreviewModal.jsx';
 import { getYouTubeEmbedUrl } from '../lib/youtube.js';
 
-const KIND_ICON = { pdf: IconFile, doc: IconFile, sheet: IconSheet, video: IconVideo, image: IconImage, audio: IconMusic, link: IconLink, other: IconFile };
+const KIND_ICON = { pdf: IconFile, doc: IconFile, sheet: IconSheet, slides: IconSlides, video: IconVideo, image: IconImage, audio: IconMusic, link: IconLink, other: IconFile };
 
 function formatSize(bytes) {
   if (bytes < 1024) return `${bytes} B`;
@@ -98,7 +98,7 @@ export default function FileManager({ basePath, recordId, fieldName, files, labe
         <input
           ref={inputRef}
           type="file"
-          accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.mp4,.webm,.mov"
+          accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.zip,.jpg,.jpeg,.png,.gif,.webp,.svg,.bmp,.tiff,.mp4,.webm,.mov,.avi,.mkv,.3gp"
           style={{ display: 'none' }}
           onChange={onPick}
         />
