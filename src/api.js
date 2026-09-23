@@ -42,13 +42,16 @@ export async function api(path, { method = 'GET', body } = {}) {
 }
 
 // A network-level failure here (dropped wifi, DNS hiccup, a proxy briefly
-// resetting the connection) throws before a response ever comes back —
-// distinct from the server actively rejecting the file (bad type, too
-// large), which still returns a normal response. Retried once after a
-// beat, since those blips are usually transient; only reported as a
-// connection problem if the retry fails too, so the message stays
-// specific instead of a generic "upload failed" either way.
-export async function uploadFile(path, file, _retrying = false) {
+// resetting the connection, a slow mobile connection timing out mid-request)
+// throws before a response ever comes back — distinct from the server
+// actively rejecting the file (bad type, too large), which still returns a
+// normal response. Retried up to twice more, with a growing pause between
+// attempts, since a weak connection often needs more than one beat to
+// recover; only reported as a connection problem once every attempt fails,
+// so the message stays specific instead of a generic "upload failed" either way.
+const UPLOAD_RETRY_DELAYS_MS = [1500, 3000];
+
+export async function uploadFile(path, file, _attempt = 0) {
   const headers = {};
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -60,9 +63,9 @@ export async function uploadFile(path, file, _retrying = false) {
   try {
     res = await fetch(`${API_BASE}/api${path}`, { method: 'POST', headers, body: form });
   } catch (err) {
-    if (!_retrying) {
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-      return uploadFile(path, file, true);
+    if (_attempt < UPLOAD_RETRY_DELAYS_MS.length) {
+      await new Promise((resolve) => setTimeout(resolve, UPLOAD_RETRY_DELAYS_MS[_attempt]));
+      return uploadFile(path, file, _attempt + 1);
     }
     throw new ApiError('Could not reach the server — check your internet connection and try again.', 0);
   }
