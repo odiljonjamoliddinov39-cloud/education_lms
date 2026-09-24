@@ -515,6 +515,17 @@ a.file-list__name:hover { text-decoration: underline; }
 .roster__attend { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 .roster input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
 
+/* Below this, the fixed-width columns (200px + 250px + attendance controls)
+   no longer fit the viewport — and since .row-detail clips overflow for its
+   rounded corners, anything that doesn't fit isn't scrollable, it's just
+   invisible. Stack each row's sections instead of forcing them onto one
+   line, so every control stays reachable. */
+@media (max-width: 700px) {
+  .roster__row { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .roster__who, .roster__rate, .roster__attend { flex: 0 0 auto; width: 100%; margin-left: 0; }
+  .roster__name { overflow: visible; white-space: normal; }
+}
+
 /* ---------- Messages ---------- */
 .msg-layout { display: grid; grid-template-columns: 320px 1fr; gap: 16px; height: 68vh; min-height: 460px; }
 
