@@ -521,9 +521,13 @@ a.file-list__name:hover { text-decoration: underline; }
    invisible. Stack each row's sections instead of forcing them onto one
    line, so every control stays reachable. */
 @media (max-width: 700px) {
-  .roster__row { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .roster__row { flex-direction: column; align-items: stretch; gap: 6px; }
   .roster__who, .roster__rate, .roster__attend { flex: 0 0 auto; width: 100%; margin-left: 0; }
   .roster__name { overflow: visible; white-space: normal; }
+  /* Indented to line up under the name (avatar width + its gap) rather
+     than sitting flush left under the avatar, so the rating and
+     attendance lines read as details of that row, not their own rows. */
+  .roster__rate, .roster__attend { padding-left: 46px; flex-wrap: wrap; row-gap: 6px; }
 }
 
 /* ---------- Messages ---------- */
