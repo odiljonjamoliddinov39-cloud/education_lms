@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
@@ -22,7 +22,7 @@ const emptyForm = {
   parentName: '', parentRelation: '', parentPhone: '', parentEmail: '', lastContact: '',
 };
 
-export default function Students() {
+export default function Students({ initialFilter, onConsumeInitialFilter }) {
   const { t, tr } = useLanguage();
   const st = tr.students;
   const fl = tr.fields;
@@ -37,6 +37,14 @@ export default function Students() {
   const { items: students, loading, error, refresh } = useApiList('/students');
   const { items: groups } = useApiList('/groups');
   const [filter, setFilter] = useState('all');
+
+  // Arriving from an Overview stat tile (e.g. "Overdue") pre-selects that
+  // filter instead of landing on the unfiltered list.
+  useEffect(() => {
+    if (!initialFilter) return;
+    setFilter(initialFilter);
+    onConsumeInitialFilter?.();
+  }, [initialFilter, onConsumeInitialFilter]);
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);

@@ -40,6 +40,7 @@ function Dashboard() {
   const [active, setActive] = useState(() => defaultPageFor(role));
   const [navOpen, setNavOpen] = useState(false);
   const [messagesTarget, setMessagesTarget] = useState(null);
+  const [studentsFilterTarget, setStudentsFilterTarget] = useState(null);
 
   useEffect(() => {
     if (!canAccess(role, active)) setActive(defaultPageFor(role));
@@ -61,6 +62,14 @@ function Dashboard() {
     navigate('messages');
   }
 
+  // Lets the Overview stat tiles jump straight to the Students page with
+  // the matching payment-status filter already applied, instead of
+  // landing on the unfiltered list and making staff click again.
+  function openStudentsFilter(filterKey) {
+    setStudentsFilterTarget(filterKey);
+    navigate('students');
+  }
+
   return (
     <WebphoneProvider>
       <div className="app">
@@ -71,6 +80,9 @@ function Dashboard() {
             openConversation={openConversation}
             initialConversationId={active === 'messages' ? messagesTarget : null}
             onConsumeInitialConversation={() => setMessagesTarget(null)}
+            openStudentsFilter={openStudentsFilter}
+            initialFilter={active === 'students' ? studentsFilterTarget : null}
+            onConsumeInitialFilter={() => setStudentsFilterTarget(null)}
           />
         </div>
       </div>

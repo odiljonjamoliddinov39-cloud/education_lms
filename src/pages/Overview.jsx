@@ -78,7 +78,7 @@ function useTeacherCount(enabled) {
   return count;
 }
 
-export default function Overview() {
+export default function Overview({ openStudentsFilter }) {
   const { role } = useAuth();
   const canSeeBilling = Boolean(role?.permissions?.students);
   const canSeeOnline = Boolean(role?.permissions?.online);
@@ -180,9 +180,9 @@ export default function Overview() {
       { Icon: IconGlobe, tone: 'accent', value: String(onlineStudents), label: ov.onlineStudentsLabel, meta: ov.onlineStudentsMeta(onlineGroups) },
     ] : []),
     ...(canSeeBilling ? [
-      { Icon: IconWallet, tone: 'good', value: stats.paidSum.toLocaleString(), label: ov.paidLabel(stats.paidCount), meta: ov.paidMeta },
+      { Icon: IconWallet, tone: 'good', value: stats.paidSum.toLocaleString(), label: ov.paidLabel(stats.paidCount), meta: ov.paidMeta, onClick: () => openStudentsFilter?.('paid') },
       { Icon: IconWallet, tone: 'accent', value: stats.outstanding.toLocaleString(), label: ov.outstandingBalance, meta: ov.outstandingMeta },
-      { Icon: IconAlertTriangle, tone: 'bad', value: stats.overdueSum.toLocaleString(), label: ov.overdueLabel(stats.overdueCount), meta: stats.overdueCount ? ov.overdueNeedsFollowup : ov.overdueAllClear },
+      { Icon: IconAlertTriangle, tone: 'bad', value: stats.overdueSum.toLocaleString(), label: ov.overdueLabel(stats.overdueCount), meta: stats.overdueCount ? ov.overdueNeedsFollowup : ov.overdueAllClear, onClick: () => openStudentsFilter?.('overdue') },
       { Icon: IconCalendar, tone: renewal.needsRenewal.length ? 'accent' : 'good', value: String(renewal.renewedCount), label: ov.renewedLabel, meta: ov.renewedMeta(stats.totalStudents) },
     ] : []),
     { Icon: IconGrid, tone: 'accent', value: String(offlineGroups + onlineGroups), label: ov.totalGroups, meta: ov.totalGroupsMeta(offlineGroups, onlineGroups) },
@@ -205,16 +205,25 @@ export default function Overview() {
   return (
     <div className="content">
       <div className="stat-grid">
-        {STATS.map((s, i) => (
-          <div className="stat-card" key={i}>
-            <div className="stat-card__icon" data-tone={s.tone}><s.Icon /></div>
-            <div>
-              <div className="stat-card__value mono">{s.value}</div>
-              <div className="stat-card__label">{s.label}</div>
-              <div className="stat-card__meta">{s.meta}</div>
-            </div>
-          </div>
-        ))}
+        {STATS.map((s, i) => {
+          const Tile = s.onClick ? 'button' : 'div';
+          return (
+            <Tile
+              className="stat-card"
+              data-clickable={Boolean(s.onClick)}
+              type={s.onClick ? 'button' : undefined}
+              onClick={s.onClick}
+              key={i}
+            >
+              <div className="stat-card__icon" data-tone={s.tone}><s.Icon /></div>
+              <div>
+                <div className="stat-card__value mono">{s.value}</div>
+                <div className="stat-card__label">{s.label}</div>
+                <div className="stat-card__meta">{s.meta}</div>
+              </div>
+            </Tile>
+          );
+        })}
       </div>
 
       <div className="card" style={{ marginBottom: 20 }}>
@@ -289,7 +298,11 @@ export default function Overview() {
             <ul className="list">
               {recentActivity.length === 0 && <li className="section__note" style={{ padding: '12px 18px' }}>{ov.noPaidOverdue}</li>}
               {recentActivity.map((s) => (
-                <li key={s.id}>
+                <li
+                  key={s.id}
+                  data-clickable={Boolean(openStudentsFilter)}
+                  onClick={() => openStudentsFilter?.(s.paymentStatus)}
+                >
                   <div className="list__main">
                     <div className="list__title">{s.name}</div>
                     <div className="list__sub">{groupName(s.groupId)} · {s.dueDate}</div>
@@ -313,7 +326,11 @@ export default function Overview() {
               <li className="section__note" style={{ padding: '12px 18px' }}>{ov.allRenewed}</li>
             ) : (
               renewal.needsRenewal.slice(0, 8).map((s) => (
-                <li key={s.id}>
+                <li
+                  key={s.id}
+                  data-clickable={Boolean(openStudentsFilter)}
+                  onClick={() => openStudentsFilter?.(s.paymentStatus)}
+                >
                   <div className="list__main">
                     <div className="list__title">{s.name}</div>
                     <div className="list__sub">{groupName(s.groupId)} · {s.dueDate || ov.noDueDate}</div>
