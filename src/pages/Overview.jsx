@@ -80,6 +80,8 @@ export default function Overview() {
   const offlineTeacherCount = useTeacherCount(canSeeTeachers);
 
   const stats = useMemo(() => {
+    const paid = students.filter((s) => s.paymentStatus === 'paid');
+    const paidSum = paid.reduce((sum, s) => sum + (s.amountDue || 0), 0);
     const overdue = students.filter((s) => s.paymentStatus === 'overdue');
     const outstanding = students
       .filter((s) => s.paymentStatus !== 'paid')
@@ -94,7 +96,7 @@ export default function Overview() {
     }
     const homeworkPct = rosterTotal ? Math.round((doneTotal / rosterTotal) * 100) : 0;
 
-    return { totalStudents: students.length, outstanding, overdueCount: overdue.length, overdueSum, activeGroups: groups.length, homeworkPct };
+    return { totalStudents: students.length, paidCount: paid.length, paidSum, outstanding, overdueCount: overdue.length, overdueSum, activeGroups: groups.length, homeworkPct };
   }, [students, groups, homework]);
 
   // Every group's sessions, bucketed by weekday, so the dashboard can show
@@ -150,6 +152,7 @@ export default function Overview() {
       { Icon: IconGlobe, tone: 'accent', value: String(onlineStudents), label: ov.onlineStudentsLabel, meta: ov.onlineStudentsMeta(onlineGroups) },
     ] : []),
     ...(canSeeBilling ? [
+      { Icon: IconWallet, tone: 'good', value: stats.paidSum.toLocaleString(), label: ov.paidLabel(stats.paidCount), meta: ov.paidMeta },
       { Icon: IconWallet, tone: 'accent', value: stats.outstanding.toLocaleString(), label: ov.outstandingBalance, meta: ov.outstandingMeta },
       { Icon: IconAlertTriangle, tone: 'bad', value: stats.overdueSum.toLocaleString(), label: ov.overdueLabel(stats.overdueCount), meta: stats.overdueCount ? ov.overdueNeedsFollowup : ov.overdueAllClear },
     ] : []),

@@ -94,6 +94,7 @@ export const translations = {
     overview: {
       totalStudents: 'Total Students', totalStudentsMeta: (offline, online) => `${offline} offline + ${online} online`,
       offlineStudents: 'Offline Students', offlineStudentsMeta: (n) => `across ${n} groups`,
+      paidLabel: (n) => `Paid · ${n} student${n === 1 ? '' : 's'}`, paidMeta: 'collected this cycle',
       outstandingBalance: 'Outstanding Balance', outstandingMeta: 'pending + overdue',
       overdueLabel: (n) => `Overdue · ${n} student${n === 1 ? '' : 's'}`,
       overdueNeedsFollowup: 'needs follow-up', overdueAllClear: 'all clear',
@@ -367,6 +368,7 @@ export const translations = {
     overview: {
       totalStudents: 'Всего студентов', totalStudentsMeta: (offline, online) => `${offline} офлайн + ${online} онлайн`,
       offlineStudents: 'Офлайн-студенты', offlineStudentsMeta: (n) => `в ${n} группах`,
+      paidLabel: (n) => `Оплачено · ${n} студ.`, paidMeta: 'собрано за этот период',
       outstandingBalance: 'Задолженность', outstandingMeta: 'ожидает + просрочено',
       overdueLabel: (n) => `Просрочено · ${n} студ.`,
       overdueNeedsFollowup: 'требует внимания', overdueAllClear: 'всё чисто',
@@ -637,6 +639,7 @@ export const translations = {
     overview: {
       totalStudents: "Jami o'quvchilar", totalStudentsMeta: (offline, online) => `${offline} oflayn + ${online} onlayn`,
       offlineStudents: 'Oflayn o\'quvchilar', offlineStudentsMeta: (n) => `${n} ta guruh bo'yicha`,
+      paidLabel: (n) => `To'landi · ${n} o'quvchi`, paidMeta: "shu davr uchun yig'ildi",
       outstandingBalance: "To'lanmagan qarz", outstandingMeta: "kutilmoqda + muddati o'tgan",
       overdueLabel: (n) => `Muddati o'tgan · ${n} o'quvchi`,
       overdueNeedsFollowup: "e'tibor talab qiladi", overdueAllClear: 'hammasi joyida',
