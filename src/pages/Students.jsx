@@ -32,6 +32,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter }) {
     { key: 'paid', label: st.filterPaid },
     { key: 'pending', label: st.filterPending },
     { key: 'overdue', label: st.filterOverdue },
+    { key: 'outstanding', label: st.filterOutstanding },
   ];
 
   const { items: students, loading, error, refresh } = useApiList('/students');
@@ -58,9 +59,13 @@ export default function Students({ initialFilter, onConsumeInitialFilter }) {
   const counts = useMemo(() => {
     const c = { all: students.length, paid: 0, pending: 0, overdue: 0 };
     students.forEach((s) => { c[s.paymentStatus] = (c[s.paymentStatus] || 0) + 1; });
+    c.outstanding = c.pending + c.overdue;
     return c;
   }, [students]);
-  const rows = filter === 'all' ? students : students.filter((s) => s.paymentStatus === filter);
+  const rows =
+    filter === 'all' ? students :
+    filter === 'outstanding' ? students.filter((s) => s.paymentStatus !== 'paid') :
+    students.filter((s) => s.paymentStatus === filter);
 
   function startCreate() {
     setEditingId(null);

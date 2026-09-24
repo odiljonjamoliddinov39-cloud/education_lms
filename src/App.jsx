@@ -83,6 +83,7 @@ function Dashboard() {
             openStudentsFilter={openStudentsFilter}
             initialFilter={active === 'students' ? studentsFilterTarget : null}
             onConsumeInitialFilter={() => setStudentsFilterTarget(null)}
+            onNavigate={navigate}
           />
         </div>
       </div>

@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApiList } from '../hooks/useApiList.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { computeProgress } from '../lib/progress.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import { api } from '../api.js';
+import { canAccess } from '../roles.js';
 import { IconUsers, IconWallet, IconAlertTriangle, IconGrid, IconCheckCircle, IconGlobe, IconBook, IconCalendar } from '../components/icons.jsx';
 import Tag from '../components/Tag.jsx';
 
@@ -78,13 +79,18 @@ function useTeacherCount(enabled) {
   return count;
 }
 
-export default function Overview({ openStudentsFilter }) {
+export default function Overview({ openStudentsFilter, onNavigate }) {
   const { role } = useAuth();
   const canSeeBilling = Boolean(role?.permissions?.students);
   const canSeeOnline = Boolean(role?.permissions?.online);
   const canSeeTeachers = Boolean(role?.permissions?.groups);
+  const canSeeGroupsPage = canAccess(role, 'groups');
+  const canSeeTeamPage = canAccess(role, 'team');
+  const canSeeHomeworkPage = canAccess(role, 'homework');
+  const canSeeOnlinePage = canAccess(role, 'online');
   const { tr } = useLanguage();
   const ov = tr.overview;
+  const renewalCardRef = useRef(null);
   const { items: students, loading: loadingStudents } = useApiList('/students');
   const { items: groups, loading: loadingGroups } = useApiList('/groups');
   const { items: homework, loading: loadingHomework } = useApiList('/homework');
@@ -173,31 +179,44 @@ export default function Overview({ openStudentsFilter }) {
   const offlineGroups = stats.activeGroups;
   const onlineGroups = onlineStats?.groupCount ?? 0;
 
+  // Every tile that can go somewhere does — but only to a page this role
+  // can actually see. Several tiles (Total Students, Total Groups, Total
+  // Teachers, Homework Completion) render for roles that lack the
+  // permission their destination page needs, so each onClick is guarded
+  // by canAccess rather than assuming "the tile is visible" means "the
+  // page is reachable".
+  const goStudents = canSeeBilling ? (filter) => openStudentsFilter?.(filter) : undefined;
+  const goGroups = canSeeGroupsPage ? () => onNavigate?.('groups') : undefined;
+  const goTeam = canSeeTeamPage ? () => onNavigate?.('team') : undefined;
+  const goHomework = canSeeHomeworkPage ? () => onNavigate?.('homework') : undefined;
+  const goOnline = canSeeOnlinePage ? () => onNavigate?.('online') : undefined;
+  const goRenewal = canSeeBilling ? () => renewalCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : undefined;
+
   const STATS = [
-    { Icon: IconUsers, tone: 'accent', value: String(offlineStudents + onlineStudents), label: ov.totalStudents, meta: ov.totalStudentsMeta(offlineStudents, onlineStudents) },
-    { Icon: IconUsers, tone: 'accent', value: String(offlineStudents), label: ov.offlineStudents, meta: ov.offlineStudentsMeta(offlineGroups) },
+    { Icon: IconUsers, tone: 'accent', value: String(offlineStudents + onlineStudents), label: ov.totalStudents, meta: ov.totalStudentsMeta(offlineStudents, onlineStudents), onClick: goStudents && (() => goStudents('all')) },
+    { Icon: IconUsers, tone: 'accent', value: String(offlineStudents), label: ov.offlineStudents, meta: ov.offlineStudentsMeta(offlineGroups), onClick: goStudents && (() => goStudents('all')) },
     ...(onlineStats ? [
-      { Icon: IconGlobe, tone: 'accent', value: String(onlineStudents), label: ov.onlineStudentsLabel, meta: ov.onlineStudentsMeta(onlineGroups) },
+      { Icon: IconGlobe, tone: 'accent', value: String(onlineStudents), label: ov.onlineStudentsLabel, meta: ov.onlineStudentsMeta(onlineGroups), onClick: goOnline },
     ] : []),
     ...(canSeeBilling ? [
-      { Icon: IconWallet, tone: 'good', value: stats.paidSum.toLocaleString(), label: ov.paidLabel(stats.paidCount), meta: ov.paidMeta, onClick: () => openStudentsFilter?.('paid') },
-      { Icon: IconWallet, tone: 'accent', value: stats.outstanding.toLocaleString(), label: ov.outstandingBalance, meta: ov.outstandingMeta },
-      { Icon: IconAlertTriangle, tone: 'bad', value: stats.overdueSum.toLocaleString(), label: ov.overdueLabel(stats.overdueCount), meta: stats.overdueCount ? ov.overdueNeedsFollowup : ov.overdueAllClear, onClick: () => openStudentsFilter?.('overdue') },
-      { Icon: IconCalendar, tone: renewal.needsRenewal.length ? 'accent' : 'good', value: String(renewal.renewedCount), label: ov.renewedLabel, meta: ov.renewedMeta(stats.totalStudents) },
+      { Icon: IconWallet, tone: 'good', value: stats.paidSum.toLocaleString(), label: ov.paidLabel(stats.paidCount), meta: ov.paidMeta, onClick: () => goStudents('paid') },
+      { Icon: IconWallet, tone: 'accent', value: stats.outstanding.toLocaleString(), label: ov.outstandingBalance, meta: ov.outstandingMeta, onClick: () => goStudents('outstanding') },
+      { Icon: IconAlertTriangle, tone: 'bad', value: stats.overdueSum.toLocaleString(), label: ov.overdueLabel(stats.overdueCount), meta: stats.overdueCount ? ov.overdueNeedsFollowup : ov.overdueAllClear, onClick: () => goStudents('overdue') },
+      { Icon: IconCalendar, tone: renewal.needsRenewal.length ? 'accent' : 'good', value: String(renewal.renewedCount), label: ov.renewedLabel, meta: ov.renewedMeta(stats.totalStudents), onClick: goRenewal },
     ] : []),
-    { Icon: IconGrid, tone: 'accent', value: String(offlineGroups + onlineGroups), label: ov.totalGroups, meta: ov.totalGroupsMeta(offlineGroups, onlineGroups) },
-    { Icon: IconGrid, tone: 'accent', value: String(offlineGroups), label: ov.activeGroups, meta: ov.activeGroupsMeta(students.length) },
+    { Icon: IconGrid, tone: 'accent', value: String(offlineGroups + onlineGroups), label: ov.totalGroups, meta: ov.totalGroupsMeta(offlineGroups, onlineGroups), onClick: goGroups },
+    { Icon: IconGrid, tone: 'accent', value: String(offlineGroups), label: ov.activeGroups, meta: ov.activeGroupsMeta(students.length), onClick: goGroups },
     ...(onlineStats ? [
-      { Icon: IconGlobe, tone: 'accent', value: String(onlineGroups), label: ov.onlineGroups, meta: ov.onlineGroupsMeta(onlineStudents) },
+      { Icon: IconGlobe, tone: 'accent', value: String(onlineGroups), label: ov.onlineGroups, meta: ov.onlineGroupsMeta(onlineStudents), onClick: goOnline },
     ] : []),
     ...(offlineTeacherCount !== null ? [
-      { Icon: IconBook, tone: 'accent', value: String(offlineTeacherCount + (onlineStats?.teacherCount ?? 0)), label: ov.totalTeachers, meta: ov.totalTeachersMeta(offlineTeacherCount, onlineStats?.teacherCount ?? 0) },
-      { Icon: IconBook, tone: 'accent', value: String(offlineTeacherCount), label: ov.teacherCount, meta: ov.teacherCountMeta },
+      { Icon: IconBook, tone: 'accent', value: String(offlineTeacherCount + (onlineStats?.teacherCount ?? 0)), label: ov.totalTeachers, meta: ov.totalTeachersMeta(offlineTeacherCount, onlineStats?.teacherCount ?? 0), onClick: goTeam },
+      { Icon: IconBook, tone: 'accent', value: String(offlineTeacherCount), label: ov.teacherCount, meta: ov.teacherCountMeta, onClick: goTeam },
       ...(onlineStats ? [
-        { Icon: IconGlobe, tone: 'accent', value: String(onlineStats.teacherCount), label: ov.onlineTeachersLabel, meta: ov.onlineTeachersMeta },
+        { Icon: IconGlobe, tone: 'accent', value: String(onlineStats.teacherCount), label: ov.onlineTeachersLabel, meta: ov.onlineTeachersMeta, onClick: goOnline },
       ] : []),
     ] : []),
-    { Icon: IconCheckCircle, tone: 'good', value: `${stats.homeworkPct}%`, label: ov.homeworkCompletion, meta: ov.homeworkMeta(homework.length) },
+    { Icon: IconCheckCircle, tone: 'good', value: `${stats.homeworkPct}%`, label: ov.homeworkCompletion, meta: ov.homeworkMeta(homework.length), onClick: goHomework },
   ];
 
   const showPaymentsOverview = canSeeBilling || (canSeeOnline && onlineStats);
@@ -316,7 +335,7 @@ export default function Overview({ openStudentsFilter }) {
       </section>
 
       {canSeeBilling && (
-        <div className="card" style={{ marginTop: 20 }}>
+        <div className="card" style={{ marginTop: 20 }} ref={renewalCardRef}>
           <div className="card__head">
             <span className="card__title">{ov.renewalCardTitle}</span>
             <span className="section__note mono">{ov.renewalCardMeta(renewal.needsRenewal.length)}</span>

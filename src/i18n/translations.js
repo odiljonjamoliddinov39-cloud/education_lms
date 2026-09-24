@@ -151,7 +151,7 @@ export const translations = {
       lastContact: 'Last contact (free text)', lastContactPlaceholder: 'Oct 30',
     },
     students: {
-      filterAll: 'All', filterPaid: 'Paid', filterPending: 'Pending', filterOverdue: 'Overdue',
+      filterAll: 'All', filterPaid: 'Paid', filterPending: 'Pending', filterOverdue: 'Overdue', filterOutstanding: 'Outstanding',
       addStudent: 'Add Student', colStudent: 'Student', colGroupLevel: 'Group / Level', colPayment: 'Payment',
       colAmountDue: 'Amount Due', colDueDate: 'Due Date', colParent: 'Parent',
       noStudents: 'No students yet.', loading: 'Loading students…',
@@ -429,7 +429,7 @@ export const translations = {
       lastContact: 'Последний контакт (текст)', lastContactPlaceholder: '30 окт',
     },
     students: {
-      filterAll: 'Все', filterPaid: 'Оплачено', filterPending: 'Ожидает', filterOverdue: 'Просрочено',
+      filterAll: 'Все', filterPaid: 'Оплачено', filterPending: 'Ожидает', filterOverdue: 'Просрочено', filterOutstanding: 'Задолженность',
       addStudent: 'Добавить студента', colStudent: 'Студент', colGroupLevel: 'Группа / Уровень', colPayment: 'Оплата',
       colAmountDue: 'Сумма долга', colDueDate: 'Срок оплаты', colParent: 'Родитель',
       noStudents: 'Пока нет студентов.', loading: 'Загрузка студентов…',
@@ -704,7 +704,7 @@ export const translations = {
       lastContact: "So'nggi aloqa (matn)", lastContactPlaceholder: '30-oktabr',
     },
     students: {
-      filterAll: 'Barchasi', filterPaid: "To'langan", filterPending: 'Kutilmoqda', filterOverdue: "Muddati o'tgan",
+      filterAll: 'Barchasi', filterPaid: "To'langan", filterPending: 'Kutilmoqda', filterOverdue: "Muddati o'tgan", filterOutstanding: "To'lanmagan",
       addStudent: "O'quvchi qo'shish", colStudent: "O'quvchi", colGroupLevel: 'Guruh / Daraja', colPayment: "To'lov",
       colAmountDue: 'Qarz miqdori', colDueDate: "To'lov muddati", colParent: 'Ota-ona',
       noStudents: "Hozircha o'quvchilar yo'q.", loading: "O'quvchilar yuklanmoqda…",
