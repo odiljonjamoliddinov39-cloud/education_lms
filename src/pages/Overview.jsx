@@ -4,10 +4,23 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { computeProgress } from '../lib/progress.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import { api } from '../api.js';
-import { IconUsers, IconWallet, IconAlertTriangle, IconGrid, IconCheckCircle, IconGlobe, IconBook } from '../components/icons.jsx';
+import { IconUsers, IconWallet, IconAlertTriangle, IconGrid, IconCheckCircle, IconGlobe, IconBook, IconCalendar } from '../components/icons.jsx';
 import Tag from '../components/Tag.jsx';
 
 const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+// A student's dueDate is when their *next* payment is owed — once staff
+// rolls it forward into next month, that's the signal they're set up to
+// continue past this cycle. There's no separate "renewed" flag or payment
+// history to compare against, so this reads directly off the one date
+// field that already exists, rather than introducing new tracking.
+function nextMonthKey() {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
 
 function sessionDays(s) {
   return Array.isArray(s.days) ? s.days : s.day ? [s.day] : [];
@@ -99,6 +112,21 @@ export default function Overview() {
     return { totalStudents: students.length, paidCount: paid.length, paidSum, outstanding, overdueCount: overdue.length, overdueSum, activeGroups: groups.length, homeworkPct };
   }, [students, groups, homework]);
 
+  // Which students are already renewed into next month's cycle, and which
+  // still need it — computed fresh each render so "next month" is always
+  // relative to today, not stale from when the page first loaded.
+  const renewal = useMemo(() => {
+    if (!canSeeBilling) return null;
+    const targetKey = nextMonthKey();
+    const renewed = [];
+    const needsRenewal = [];
+    for (const s of students) {
+      if (ISO_DATE.test(s.dueDate) && s.dueDate.slice(0, 7) === targetKey) renewed.push(s);
+      else needsRenewal.push(s);
+    }
+    return { renewedCount: renewed.length, needsRenewal };
+  }, [students, canSeeBilling]);
+
   // Every group's sessions, bucketed by weekday, so the dashboard can show
   // a full week instead of just Monday. The online program has no
   // schedule/session data in its API, so this is offline-only.
@@ -155,6 +183,7 @@ export default function Overview() {
       { Icon: IconWallet, tone: 'good', value: stats.paidSum.toLocaleString(), label: ov.paidLabel(stats.paidCount), meta: ov.paidMeta },
       { Icon: IconWallet, tone: 'accent', value: stats.outstanding.toLocaleString(), label: ov.outstandingBalance, meta: ov.outstandingMeta },
       { Icon: IconAlertTriangle, tone: 'bad', value: stats.overdueSum.toLocaleString(), label: ov.overdueLabel(stats.overdueCount), meta: stats.overdueCount ? ov.overdueNeedsFollowup : ov.overdueAllClear },
+      { Icon: IconCalendar, tone: renewal.needsRenewal.length ? 'accent' : 'good', value: String(renewal.renewedCount), label: ov.renewedLabel, meta: ov.renewedMeta(stats.totalStudents) },
     ] : []),
     { Icon: IconGrid, tone: 'accent', value: String(offlineGroups + onlineGroups), label: ov.totalGroups, meta: ov.totalGroupsMeta(offlineGroups, onlineGroups) },
     { Icon: IconGrid, tone: 'accent', value: String(offlineGroups), label: ov.activeGroups, meta: ov.activeGroupsMeta(students.length) },
@@ -272,6 +301,30 @@ export default function Overview() {
           </div>
         )}
       </section>
+
+      {canSeeBilling && (
+        <div className="card" style={{ marginTop: 20 }}>
+          <div className="card__head">
+            <span className="card__title">{ov.renewalCardTitle}</span>
+            <span className="section__note mono">{ov.renewalCardMeta(renewal.needsRenewal.length)}</span>
+          </div>
+          <ul className="list">
+            {renewal.needsRenewal.length === 0 ? (
+              <li className="section__note" style={{ padding: '12px 18px' }}>{ov.allRenewed}</li>
+            ) : (
+              renewal.needsRenewal.slice(0, 8).map((s) => (
+                <li key={s.id}>
+                  <div className="list__main">
+                    <div className="list__title">{s.name}</div>
+                    <div className="list__sub">{groupName(s.groupId)} · {s.dueDate || ov.noDueDate}</div>
+                  </div>
+                  <Tag scheme="warn">{ov.needsRenewal}</Tag>
+                </li>
+              ))
+            )}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
