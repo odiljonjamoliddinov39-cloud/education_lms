@@ -17,7 +17,7 @@ function LessonRow({ lesson, t }) {
     <div className="row">
       <div className="row-main">
         <span className="row-title">{lesson.topic}</span>
-        <span className="row-sub">{lesson.date}</span>
+        <span className="row-sub">{lesson.period}</span>
       </div>
       <span className={`pill ${status.cls}`}>{status.label}</span>
     </div>

@@ -728,11 +728,11 @@ app.get('/api/lessons', requireAuth, requirePermission('lessons'), (req, res) =>
 });
 
 app.post('/api/lessons', requireAuth, requirePermission('lessons'), (req, res) => {
-  const { date, topic, groupId, status } = req.body || {};
-  if (!date || !topic || !groupId) return res.status(400).json({ error: 'Date, topic, and group are required' });
+  const { period, topic, groupId, status } = req.body || {};
+  if (!period || !topic || !groupId) return res.status(400).json({ error: 'Period, topic, and group are required' });
   if (!requireManageableGroup(req, groupId, res)) return;
-  const row = lessons.create({ date, topic, groupId, materials: [], attendance: {}, ratings: {}, status: status === 'published' ? 'published' : 'draft' });
-  notifyGroup(row.groupId, `📚 New lesson: "${row.topic}"${row.date ? ` — ${row.date}` : ''}`);
+  const row = lessons.create({ period, topic, groupId, materials: [], attendance: {}, ratings: {}, status: status === 'published' ? 'published' : 'draft' });
+  notifyGroup(row.groupId, `📚 New lesson: "${row.topic}"${row.period ? ` — ${row.period}` : ''}`);
   res.status(201).json({ item: row });
 });
 
@@ -740,9 +740,9 @@ app.patch('/api/lessons/:id', requireAuth, requirePermission('lessons'), (req, r
   const existing = lessons.get(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Lesson not found' });
   if (!canManageGroup(req, existing.groupId)) return res.status(403).json({ error: 'You are not assigned to this group' });
-  const { date, topic, groupId, status } = req.body || {};
+  const { period, topic, groupId, status } = req.body || {};
   const patch = {};
-  if (date !== undefined) patch.date = date;
+  if (period !== undefined) patch.period = period;
   if (topic !== undefined) patch.topic = topic;
   if (groupId !== undefined) {
     if (!requireManageableGroup(req, groupId, res)) return;

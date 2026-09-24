@@ -196,8 +196,8 @@ export const translations = {
     },
     lessons: {
       title: 'Lesson Topics', addLesson: 'Add Lesson',
-      colDate: 'Date', colTopic: 'Topic', colGroup: 'Group', colMaterials: 'Materials', colStatus: 'Status',
-      date: 'Date (free text)', datePlaceholder: 'Nov 4', topic: 'Topic', materials: 'Materials', status: 'Status',
+      colPeriod: 'Period', colTopic: 'Topic', colGroup: 'Group', colMaterials: 'Materials', colStatus: 'Status',
+      period: 'Period', periodPlaceholder: 'B2, 1st month', topic: 'Topic', materials: 'Materials', status: 'Status',
       materialPdf: 'PDF', materialVideo: 'Video', materialSlides: 'Slides',
       statusPublished: 'Published', statusDraft: 'Draft',
       noLessons: 'No lessons yet.', loading: 'Loading…',
@@ -469,8 +469,8 @@ export const translations = {
     },
     lessons: {
       title: 'Темы уроков', addLesson: 'Добавить урок',
-      colDate: 'Дата', colTopic: 'Тема', colGroup: 'Группа', colMaterials: 'Материалы', colStatus: 'Статус',
-      date: 'Дата (текст)', datePlaceholder: 'напр. 4 ноя', topic: 'Тема', materials: 'Материалы', status: 'Статус',
+      colPeriod: 'Период', colTopic: 'Тема', colGroup: 'Группа', colMaterials: 'Материалы', colStatus: 'Статус',
+      period: 'Период', periodPlaceholder: 'B2, 1-й месяц', topic: 'Тема', materials: 'Материалы', status: 'Статус',
       materialPdf: 'PDF', materialVideo: 'Видео', materialSlides: 'Слайды',
       statusPublished: 'Опубликовано', statusDraft: 'Черновик',
       noLessons: 'Уроков пока нет.', loading: 'Загрузка…',
@@ -739,8 +739,8 @@ export const translations = {
     },
     lessons: {
       title: 'Dars mavzulari', addLesson: "Dars qo'shish",
-      colDate: 'Sana', colTopic: 'Mavzu', colGroup: 'Guruh', colMaterials: 'Materiallar', colStatus: 'Holat',
-      date: 'Sana (matn)', datePlaceholder: '4-noyabr', topic: 'Mavzu', materials: 'Materiallar', status: 'Holat',
+      colPeriod: 'Davr', colTopic: 'Mavzu', colGroup: 'Guruh', colMaterials: 'Materiallar', colStatus: 'Holat',
+      period: 'Davr', periodPlaceholder: 'B2, 1-oy', topic: 'Mavzu', materials: 'Materiallar', status: 'Holat',
       materialPdf: 'PDF', materialVideo: 'Video', materialSlides: 'Slaydlar',
       statusPublished: "E'lon qilingan", statusDraft: 'Qoralama',
       noLessons: "Hali darslar yo'q.", loading: 'Yuklanmoqda…',

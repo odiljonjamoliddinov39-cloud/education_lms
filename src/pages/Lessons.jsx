@@ -9,7 +9,7 @@ import FileManager from '../components/FileManager.jsx';
 import StarRating from '../components/StarRating.jsx';
 import { IconPlus, IconEdit, IconTrash } from '../components/icons.jsx';
 
-const emptyForm = { date: '', topic: '', groupId: '', status: 'draft' };
+const emptyForm = { period: '', topic: '', groupId: '', status: 'draft' };
 
 function initialsFor(name) {
   return name.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
@@ -46,7 +46,7 @@ export default function Lessons() {
   }
   function startEdit(l) {
     setEditingId(l.id);
-    setForm({ date: l.date, topic: l.topic, groupId: l.groupId, status: l.status });
+    setForm({ period: l.period, topic: l.topic, groupId: l.groupId, status: l.status });
     setFormError('');
     setShowForm(true);
   }
@@ -121,8 +121,8 @@ export default function Lessons() {
         <form className="panel-form" onSubmit={onSubmit}>
           <div className="panel-form__grid">
             <label className="field">
-              <span>{le.date}</span>
-              <input value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} placeholder={le.datePlaceholder} required />
+              <span>{le.period}</span>
+              <input value={form.period} onChange={(e) => setForm({ ...form, period: e.target.value })} placeholder={le.periodPlaceholder} required />
             </label>
             <label className="field" style={{ gridColumn: 'span 2' }}>
               <span>{le.topic}</span>
@@ -164,7 +164,7 @@ export default function Lessons() {
       <div className="table-wrap">
         <table>
           <thead>
-            <tr><th>{le.colDate}</th><th>{le.colTopic}</th><th>{le.colGroup}</th><th>{le.colMaterials}</th><th>{le.colStatus}</th><th></th></tr>
+            <tr><th>{le.colPeriod}</th><th>{le.colTopic}</th><th>{le.colGroup}</th><th>{le.colMaterials}</th><th>{le.colStatus}</th><th></th></tr>
           </thead>
           <tbody>
             {loading ? (
@@ -176,7 +176,7 @@ export default function Lessons() {
                 const fileCount = l.materials?.length || 0;
                 return (
                   <tr key={l.id}>
-                    <td className="date">{l.date}</td>
+                    <td className="date">{l.period}</td>
                     <td className="who__name">
                       <button className="link-btn" onClick={() => toggleExpand(l.id)}>{l.topic}</button>
                     </td>

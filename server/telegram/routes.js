@@ -43,7 +43,7 @@ function lessonsForStudent(student) {
     .filter((l) => l.groupId === student.groupId)
     .map((l) => ({
       id: l.id,
-      date: l.date,
+      period: l.period,
       topic: l.topic,
       status: l.status,
       materials: (l.materials || []).map(publicFile),
