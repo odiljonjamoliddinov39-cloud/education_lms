@@ -162,6 +162,7 @@ export const translations = {
     groups: {
       activeGroups: 'Active Groups', createGroup: 'Create Group',
       groupName: 'Group name', level: 'Level', instructor: 'Teacher(s)', weeklySessions: 'Weekly sessions',
+      mode: 'Format', modeOffline: 'Offline', modeOnline: 'Online',
       noTeachers: 'No teacher assigned',
       addSession: 'Add session', removeSession: 'Remove session', noSessions: 'No sessions scheduled yet',
       student: 'student', students: 'students', loading: 'Loading groups…',
@@ -440,6 +441,7 @@ export const translations = {
     groups: {
       activeGroups: 'Активные группы', createGroup: 'Создать группу',
       groupName: 'Название группы', level: 'Уровень', instructor: 'Преподаватель(и)', weeklySessions: 'Занятия по неделям',
+      mode: 'Формат', modeOffline: 'Офлайн', modeOnline: 'Онлайн',
       noTeachers: 'Преподаватель не назначен',
       addSession: 'Добавить занятие', removeSession: 'Удалить занятие', noSessions: 'Занятия ещё не запланированы',
       student: 'студент', students: 'студентов', loading: 'Загрузка групп…',
@@ -715,6 +717,7 @@ export const translations = {
     groups: {
       activeGroups: 'Faol guruhlar', createGroup: 'Guruh yaratish',
       groupName: 'Guruh nomi', level: 'Daraja', instructor: "O'qituvchi(lar)", weeklySessions: 'Haftalik darslar',
+      mode: 'Format', modeOffline: 'Oflayn', modeOnline: 'Onlayn',
       noTeachers: "O'qituvchi tayinlanmagan",
       addSession: "Dars qo'shish", removeSession: "Darsni o'chirish", noSessions: 'Hali darslar rejalashtirilmagan',
       student: "o'quvchi", students: "o'quvchi", loading: 'Guruhlar yuklanmoqda…',

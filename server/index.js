@@ -394,20 +394,27 @@ app.get('/api/teachers/count', requireAuth, requirePermission('groups'), (req, r
 });
 
 app.post('/api/groups', requireAuth, requirePermission('groups'), (req, res) => {
-  const { name, level, teacherIds, sessions } = req.body || {};
+  const { name, level, teacherIds, sessions, mode } = req.body || {};
   if (!name || !level) return res.status(400).json({ error: 'Name and level are required' });
-  const row = groups.create({ name, level, teacherIds: Array.isArray(teacherIds) ? teacherIds : [], sessions: Array.isArray(sessions) ? sessions : [] });
+  const row = groups.create({
+    name,
+    level,
+    teacherIds: Array.isArray(teacherIds) ? teacherIds : [],
+    sessions: Array.isArray(sessions) ? sessions : [],
+    mode: mode === 'online' ? 'online' : 'offline',
+  });
   res.status(201).json({ item: withStudentCount(row) });
 });
 
 app.patch('/api/groups/:id', requireAuth, requirePermission('groups'), (req, res) => {
   if (!groups.get(req.params.id)) return res.status(404).json({ error: 'Group not found' });
-  const { name, level, teacherIds, sessions } = req.body || {};
+  const { name, level, teacherIds, sessions, mode } = req.body || {};
   const patch = {};
   if (name !== undefined) patch.name = name;
   if (level !== undefined) patch.level = level;
   if (teacherIds !== undefined) patch.teacherIds = Array.isArray(teacherIds) ? teacherIds : [];
   if (sessions !== undefined) patch.sessions = Array.isArray(sessions) ? sessions : [];
+  if (mode !== undefined) patch.mode = mode === 'online' ? 'online' : 'offline';
   res.json({ item: withStudentCount(groups.update(req.params.id, patch)) });
 });
 

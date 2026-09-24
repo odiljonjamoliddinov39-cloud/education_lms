@@ -10,7 +10,7 @@ const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MIN_SESSION_DAYS = 3;
 const MAX_SESSION_DAYS = 5;
 const emptySession = () => ({ days: [], time: '', room: '' });
-const emptyForm = () => ({ name: '', level: '', teacherIds: [], sessions: [emptySession()] });
+const emptyForm = () => ({ name: '', level: '', mode: 'offline', teacherIds: [], sessions: [emptySession()] });
 
 // Older records may still carry a single `day` string from before
 // multi-day sessions — normalize those into the `days` array shape.
@@ -48,6 +48,7 @@ export default function Groups() {
     setForm({
       name: g.name,
       level: g.level,
+      mode: g.mode === 'online' ? 'online' : 'offline',
       teacherIds: g.teacherIds || [],
       sessions: (g.sessions.length ? g.sessions : [emptySession()]).map(normalizeSession),
     });
@@ -142,6 +143,30 @@ export default function Groups() {
           </div>
 
           <div className="field">
+            <span>{gr.mode}</span>
+            <div className="checkbox-row">
+              <label className="checkbox-chip">
+                <input
+                  type="radio"
+                  name="group-mode"
+                  checked={form.mode === 'offline'}
+                  onChange={() => setForm({ ...form, mode: 'offline' })}
+                />
+                {gr.modeOffline}
+              </label>
+              <label className="checkbox-chip">
+                <input
+                  type="radio"
+                  name="group-mode"
+                  checked={form.mode === 'online'}
+                  onChange={() => setForm({ ...form, mode: 'online' })}
+                />
+                {gr.modeOnline}
+              </label>
+            </div>
+          </div>
+
+          <div className="field">
             <span>{gr.instructor}</span>
             <div className="checkbox-row">
               {teachers.map((teacher) => (
@@ -219,6 +244,7 @@ export default function Groups() {
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <Tag scheme="accent">{g.level}</Tag>
+                  <Tag scheme={g.mode === 'online' ? 'good' : 'neutral'} dot>{g.mode === 'online' ? gr.modeOnline : gr.modeOffline}</Tag>
                   {canEdit && (
                     <>
                       <button className="iconbtn" title={t('common.edit')} onClick={() => startEdit(g)}><IconEdit /></button>
