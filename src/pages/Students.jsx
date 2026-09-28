@@ -4,6 +4,7 @@ import { useApiList } from '../hooks/useApiList.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
+import Modal from '../components/Modal.jsx';
 import { IconPlus, IconEdit, IconTrash, IconLink } from '../components/icons.jsx';
 
 function initialsFor(name) {
@@ -154,6 +155,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
       </div>
 
       {showForm && (
+        <Modal title={editingId ? form.name : st.addStudent} onClose={() => setShowForm(false)}>
         <form className="panel-form" onSubmit={onSubmit}>
           <div className="panel-form__grid">
             <label className="field">
@@ -226,6 +228,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
             </button>
           </div>
         </form>
+        </Modal>
       )}
 
       {error && <div className="login__error" style={{ marginBottom: 14 }}>{error}</div>}

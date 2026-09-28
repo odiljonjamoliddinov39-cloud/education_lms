@@ -6,6 +6,7 @@ import { useLanguage } from '../i18n/LanguageContext.jsx';
 import { useWebphone } from '../telephony/WebphoneContext.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
+import Modal from '../components/Modal.jsx';
 import { IconMessage, IconPhone, IconEdit, IconSend } from '../components/icons.jsx';
 
 function ParentLoginRow({ student, lg, onDone }) {
@@ -128,19 +129,15 @@ function StudentLoginRow({ student, lg, onDone }) {
 function LoginPanel({ student, tr, onClose, onRefresh }) {
   const lg = tr.parents.login;
   return (
-    <div className="panel-form">
-      <div>
-        <div className="who__name">{lg.title} — {student.name}</div>
+    <Modal title={`${lg.title} — ${student.name}`} onClose={onClose}>
+      <div className="panel-form">
         <div className="section__note">{lg.subtitle}</div>
+        <div className="panel-form__grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
+          <ParentLoginRow student={student} lg={lg} onDone={onRefresh} />
+          <StudentLoginRow student={student} lg={lg} onDone={onRefresh} />
+        </div>
       </div>
-      <div className="panel-form__grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
-        <ParentLoginRow student={student} lg={lg} onDone={onRefresh} />
-        <StudentLoginRow student={student} lg={lg} onDone={onRefresh} />
-      </div>
-      <div className="panel-form__actions">
-        <button type="button" className="btn btn--primary btn--sm" onClick={onClose}>{lg.close}</button>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -248,6 +245,7 @@ export default function Parents({ openConversation }) {
       </div>
 
       {editingId && (
+        <Modal title={`${pa.editContact} — ${students.find((s) => s.id === editingId)?.name || ''}`} onClose={() => setEditingId(null)}>
         <form className="panel-form" onSubmit={onSubmit}>
           <div className="panel-form__grid">
             <label className="field">
@@ -277,6 +275,7 @@ export default function Parents({ openConversation }) {
             <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>{busy ? t('common.saving') : pa.saveContact}</button>
           </div>
         </form>
+        </Modal>
       )}
 
       {loginPanelId && students.find((s) => s.id === loginPanelId) && (

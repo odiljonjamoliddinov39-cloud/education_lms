@@ -6,6 +6,7 @@ import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
 import PasswordInput from '../components/PasswordInput.jsx';
+import Modal from '../components/Modal.jsx';
 import { IconPlus, IconTrash, IconEdit, IconLock } from '../components/icons.jsx';
 
 const SECTIONS = ['students', 'groups', 'lessons', 'homework', 'ratings', 'team', 'messages', 'events', 'online'];
@@ -116,13 +117,27 @@ function RolesPanel({ tm, t, roles, loading, error, refresh }) {
       </div>
 
       {formMode === 'new' && (
-        <RoleForm
-          initial={emptyRoleForm()}
-          tm={tm}
-          t={t}
-          onCancel={() => setFormMode(null)}
-          onSaved={() => { setFormMode(null); refresh(); }}
-        />
+        <Modal title={tm.newRole} onClose={() => setFormMode(null)}>
+          <RoleForm
+            initial={emptyRoleForm()}
+            tm={tm}
+            t={t}
+            onCancel={() => setFormMode(null)}
+            onSaved={() => { setFormMode(null); refresh(); }}
+          />
+        </Modal>
+      )}
+
+      {formMode && formMode !== 'new' && (
+        <Modal title={roles.find((r) => r.id === formMode)?.name} onClose={() => setFormMode(null)}>
+          <RoleForm
+            initial={{ id: formMode, name: roles.find((r) => r.id === formMode)?.name, unscoped: Boolean(roles.find((r) => r.id === formMode)?.unscoped), permissions: { ...roles.find((r) => r.id === formMode)?.permissions } }}
+            tm={tm}
+            t={t}
+            onCancel={() => setFormMode(null)}
+            onSaved={() => { setFormMode(null); refresh(); }}
+          />
+        </Modal>
       )}
 
       {error && <div className="login__error" style={{ marginBottom: 14 }}>{error}</div>}
@@ -130,39 +145,27 @@ function RolesPanel({ tm, t, roles, loading, error, refresh }) {
       <div className="card-grid">
         {!loading && roles.map((role) => (
           <div key={role.id} className="card" style={{ padding: 16 }}>
-            {formMode === role.id ? (
-              <RoleForm
-                initial={{ id: role.id, name: role.name, unscoped: Boolean(role.unscoped), permissions: { ...role.permissions } }}
-                tm={tm}
-                t={t}
-                onCancel={() => setFormMode(null)}
-                onSaved={() => { setFormMode(null); refresh(); }}
-              />
-            ) : (
-              <>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div className="who">
-                    <Avatar tint={tintFor(role.id)} initials={initialsFor(role.name)} />
-                    <div className="who__name">{role.name}</div>
-                  </div>
-                  <div className="row-actions" style={{ alignItems: 'center' }}>
-                    {role.locked ? (
-                      <Tag scheme="neutral" title={tm.lockedRoleHint}><IconLock style={{ width: 12, height: 12 }} /> {tm.lockedRole}</Tag>
-                    ) : (
-                      <button className="iconbtn" title={tm.editRole} onClick={() => setFormMode(role.id)}><IconEdit /></button>
-                    )}
-                    <button className="iconbtn" title={tm.deleteRole} onClick={() => onDelete(role)}><IconTrash /></button>
-                  </div>
-                </div>
-                <div className="checkbox-row" style={{ marginTop: 12 }}>
-                  {role.unscoped && <Tag scheme="good" title={tm.fullAccessHint}>{tm.fullAccess}</Tag>}
-                  {SECTIONS.filter((s) => role.permissions?.[s]).map((s) => (
-                    <Tag key={s} scheme="accent">{t(`nav.${s}`)}</Tag>
-                  ))}
-                  {!role.unscoped && SECTIONS.every((s) => !role.permissions?.[s]) && <span className="section__note">—</span>}
-                </div>
-              </>
-            )}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div className="who">
+                <Avatar tint={tintFor(role.id)} initials={initialsFor(role.name)} />
+                <div className="who__name">{role.name}</div>
+              </div>
+              <div className="row-actions" style={{ alignItems: 'center' }}>
+                {role.locked ? (
+                  <Tag scheme="neutral" title={tm.lockedRoleHint}><IconLock style={{ width: 12, height: 12 }} /> {tm.lockedRole}</Tag>
+                ) : (
+                  <button className="iconbtn" title={tm.editRole} onClick={() => setFormMode(role.id)}><IconEdit /></button>
+                )}
+                <button className="iconbtn" title={tm.deleteRole} onClick={() => onDelete(role)}><IconTrash /></button>
+              </div>
+            </div>
+            <div className="checkbox-row" style={{ marginTop: 12 }}>
+              {role.unscoped && <Tag scheme="good" title={tm.fullAccessHint}>{tm.fullAccess}</Tag>}
+              {SECTIONS.filter((s) => role.permissions?.[s]).map((s) => (
+                <Tag key={s} scheme="accent">{t(`nav.${s}`)}</Tag>
+              ))}
+              {!role.unscoped && SECTIONS.every((s) => !role.permissions?.[s]) && <span className="section__note">—</span>}
+            </div>
           </div>
         ))}
       </div>
@@ -489,6 +492,7 @@ export default function Team() {
       </div>
 
       {editingUser && (
+        <Modal title={editForm.name} onClose={() => setEditingUser(null)}>
         <form className="panel-form" onSubmit={onEditSave}>
           <div className="panel-form__grid">
             <label className="field">
@@ -552,9 +556,11 @@ export default function Team() {
             </button>
           </div>
         </form>
+        </Modal>
       )}
 
       {showForm && (
+        <Modal title={tm.createAccount} onClose={() => setShowForm(false)}>
         <form className="panel-form" onSubmit={onCreate}>
           <div className="panel-form__grid">
             <label className="field">
@@ -605,6 +611,7 @@ export default function Team() {
             </button>
           </div>
         </form>
+        </Modal>
       )}
 
       {error && <div className="login__error" style={{ marginBottom: 14 }}>{error}</div>}

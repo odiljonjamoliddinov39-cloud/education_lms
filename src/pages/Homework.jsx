@@ -8,6 +8,7 @@ import Tag from '../components/Tag.jsx';
 import Avatar from '../components/Avatar.jsx';
 import FileManager from '../components/FileManager.jsx';
 import FilePreviewModal from '../components/FilePreviewModal.jsx';
+import Modal from '../components/Modal.jsx';
 import { IconPlus, IconEdit, IconTrash, IconDownload } from '../components/icons.jsx';
 
 const emptyForm = { title: '', groupId: '', assignedDate: '', dueDate: '' };
@@ -198,6 +199,7 @@ export default function Homework() {
       </div>
 
       {showForm && (
+        <Modal title={editingId ? form.title : hw_.newAssignment} onClose={() => setShowForm(false)}>
         <form className="panel-form" onSubmit={onSubmit}>
           <div className="panel-form__grid">
             <label className="field" style={{ gridColumn: 'span 2' }}>
@@ -228,6 +230,7 @@ export default function Homework() {
             </button>
           </div>
         </form>
+        </Modal>
       )}
 
       {error && <div className="login__error" style={{ marginBottom: 14 }}>{error}</div>}

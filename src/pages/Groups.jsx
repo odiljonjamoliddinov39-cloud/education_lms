@@ -4,6 +4,7 @@ import { useApiList } from '../hooks/useApiList.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Tag from '../components/Tag.jsx';
+import Modal from '../components/Modal.jsx';
 import { IconPlus, IconEdit, IconTrash } from '../components/icons.jsx';
 
 const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -142,6 +143,7 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
       </div>
 
       {showForm && (
+        <Modal title={editingId ? form.name : gr.createGroup} onClose={() => setShowForm(false)}>
         <form className="panel-form" onSubmit={onSubmit}>
           <div className="panel-form__grid">
             <label className="field">
@@ -238,6 +240,7 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
             </button>
           </div>
         </form>
+        </Modal>
       )}
 
       {error && <div className="login__error" style={{ marginBottom: 14 }}>{error}</div>}
