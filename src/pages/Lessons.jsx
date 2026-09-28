@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -15,7 +15,7 @@ function initialsFor(name) {
   return name.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
 }
 
-export default function Lessons() {
+export default function Lessons({ initialHighlightId, onConsumeInitialHighlight }) {
   const { role } = useAuth();
   const canEdit = Boolean(role?.permissions?.lessons);
   const canRate = Boolean(role?.permissions?.ratings);
@@ -37,6 +37,18 @@ export default function Lessons() {
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(() => new Set());
   const [busyRatingId, setBusyRatingId] = useState(null);
+
+  // Arriving from the topbar search briefly flashes and scrolls to the
+  // matched lesson's row once the list has actually loaded.
+  const [highlightId, setHighlightId] = useState(null);
+  useEffect(() => {
+    if (!initialHighlightId || loading) return;
+    setHighlightId(initialHighlightId);
+    document.querySelector(`[data-lesson-row-id="${initialHighlightId}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    onConsumeInitialHighlight?.();
+    const timer = setTimeout(() => setHighlightId(null), 1800);
+    return () => clearTimeout(timer);
+  }, [initialHighlightId, loading, onConsumeInitialHighlight]);
 
   function startCreate() {
     setEditingId(null);
@@ -175,7 +187,7 @@ export default function Lessons() {
               lessons.map((l) => {
                 const fileCount = l.materials?.length || 0;
                 return (
-                  <tr key={l.id}>
+                  <tr key={l.id} data-lesson-row-id={l.id} className={highlightId === l.id ? 'search-highlight' : undefined}>
                     <td className="date">{l.period}</td>
                     <td className="who__name">
                       <button className="link-btn" onClick={() => toggleExpand(l.id)}>{l.topic}</button>

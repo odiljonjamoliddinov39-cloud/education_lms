@@ -22,7 +22,7 @@ function sessionDays(s) {
   return Array.isArray(s.days) ? s.days : s.day ? [s.day] : [];
 }
 
-export default function Groups() {
+export default function Groups({ initialHighlightId, onConsumeInitialHighlight }) {
   const { role } = useAuth();
   const { t, tr } = useLanguage();
   const gr = tr.groups;
@@ -35,6 +35,18 @@ export default function Groups() {
   const [form, setForm] = useState(emptyForm());
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  // Arriving from the topbar search briefly flashes and scrolls to the
+  // matched group's card once the list has actually loaded.
+  const [highlightId, setHighlightId] = useState(null);
+  useEffect(() => {
+    if (!initialHighlightId || loading) return;
+    setHighlightId(initialHighlightId);
+    document.querySelector(`[data-group-id="${initialHighlightId}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    onConsumeInitialHighlight?.();
+    const timer = setTimeout(() => setHighlightId(null), 1800);
+    return () => clearTimeout(timer);
+  }, [initialHighlightId, loading, onConsumeInitialHighlight]);
 
   function startCreate() {
     setEditingId(null);
@@ -234,7 +246,7 @@ export default function Groups() {
       ) : (
         <div className="card-grid">
           {groups.map((g) => (
-            <div className="group-card" key={g.id}>
+            <div className={`group-card${highlightId === g.id ? ' search-highlight' : ''}`} data-group-id={g.id} key={g.id}>
               <div className="group-card__head">
                 <div>
                   <div className="group-card__name">{g.name}</div>

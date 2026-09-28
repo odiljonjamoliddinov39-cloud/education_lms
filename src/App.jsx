@@ -41,6 +41,7 @@ function Dashboard() {
   const [navOpen, setNavOpen] = useState(false);
   const [messagesTarget, setMessagesTarget] = useState(null);
   const [studentsFilterTarget, setStudentsFilterTarget] = useState(null);
+  const [searchTarget, setSearchTarget] = useState(null);
 
   useEffect(() => {
     if (!canAccess(role, active)) setActive(defaultPageFor(role));
@@ -70,12 +71,20 @@ function Dashboard() {
     navigate('students');
   }
 
+  // Lets the topbar search jump straight to a matched student/group/lesson
+  // and have that page scroll to and briefly highlight the exact record.
+  function openSearchResult(type, id) {
+    if (type === 'students') setStudentsFilterTarget('all');
+    setSearchTarget({ type, id });
+    navigate(type);
+  }
+
   return (
     <WebphoneProvider>
       <div className="app">
         <Sidebar active={active} onNavigate={navigate} allowedPages={allowedPages} open={navOpen} onClose={() => setNavOpen(false)} />
         <div className="main">
-          <Topbar title={t(`nav.${navKey}`)} onMenuClick={() => setNavOpen(true)} openConversation={openConversation} onNavigate={navigate} />
+          <Topbar title={t(`nav.${navKey}`)} onMenuClick={() => setNavOpen(true)} openConversation={openConversation} onNavigate={navigate} onSearchSelect={openSearchResult} />
           <Component
             openConversation={openConversation}
             initialConversationId={active === 'messages' ? messagesTarget : null}
@@ -84,6 +93,8 @@ function Dashboard() {
             initialFilter={active === 'students' ? studentsFilterTarget : null}
             onConsumeInitialFilter={() => setStudentsFilterTarget(null)}
             onNavigate={navigate}
+            initialHighlightId={active === searchTarget?.type ? searchTarget?.id : null}
+            onConsumeInitialHighlight={() => setSearchTarget(null)}
           />
         </div>
       </div>

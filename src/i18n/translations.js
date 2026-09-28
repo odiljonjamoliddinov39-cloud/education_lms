@@ -22,6 +22,7 @@ export const translations = {
     },
     topbar: {
       searchPlaceholder: 'Search students, groups, lessons…',
+      searchNoResults: (q) => `No matches for "${q}"`,
     },
     common: {
       save: 'Save', saveChanges: 'Save Changes', saving: 'Saving…', cancel: 'Cancel',
@@ -301,6 +302,7 @@ export const translations = {
     },
     topbar: {
       searchPlaceholder: 'Поиск студентов, групп, уроков…',
+      searchNoResults: (q) => `Нет совпадений для «${q}»`,
     },
     common: {
       save: 'Сохранить', saveChanges: 'Сохранить изменения', saving: 'Сохранение…', cancel: 'Отмена',
@@ -577,6 +579,7 @@ export const translations = {
     },
     topbar: {
       searchPlaceholder: "O'quvchilar, guruhlar, darslarni qidirish…",
+      searchNoResults: (q) => `"${q}" bo'yicha hech narsa topilmadi`,
     },
     common: {
       save: 'Saqlash', saveChanges: "O'zgarishlarni saqlash", saving: 'Saqlanmoqda…', cancel: 'Bekor qilish',

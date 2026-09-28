@@ -22,7 +22,7 @@ const emptyForm = {
   parentName: '', parentRelation: '', parentPhone: '', parentEmail: '', lastContact: '',
 };
 
-export default function Students({ initialFilter, onConsumeInitialFilter }) {
+export default function Students({ initialFilter, onConsumeInitialFilter, initialHighlightId, onConsumeInitialHighlight }) {
   const { t, tr } = useLanguage();
   const st = tr.students;
   const fl = tr.fields;
@@ -46,6 +46,18 @@ export default function Students({ initialFilter, onConsumeInitialFilter }) {
     setFilter(initialFilter);
     onConsumeInitialFilter?.();
   }, [initialFilter, onConsumeInitialFilter]);
+
+  // Arriving from the topbar search briefly flashes and scrolls to the
+  // matched student's row once the list has actually loaded.
+  const [highlightId, setHighlightId] = useState(null);
+  useEffect(() => {
+    if (!initialHighlightId || loading) return;
+    setHighlightId(initialHighlightId);
+    document.querySelector(`[data-row-id="${initialHighlightId}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    onConsumeInitialHighlight?.();
+    const timer = setTimeout(() => setHighlightId(null), 1800);
+    return () => clearTimeout(timer);
+  }, [initialHighlightId, loading, onConsumeInitialHighlight]);
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -215,7 +227,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter }) {
               rows.map((s) => {
                 const [scheme, label] = statusTag[s.paymentStatus] || statusTag.pending;
                 return (
-                  <tr key={s.id}>
+                  <tr key={s.id} data-row-id={s.id} className={highlightId === s.id ? 'search-highlight' : undefined}>
                     <td>
                       <div className="who">
                         <Avatar tint={tintFor(s.id)} initials={initialsFor(s.name)} />
