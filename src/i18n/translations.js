@@ -159,6 +159,7 @@ export const translations = {
       statusPaid: 'Paid', statusPending: 'Pending', statusOverdue: 'Overdue',
       confirmRemove: (name) => `Remove ${name}? This can't be undone.`,
       errorGeneric: 'Could not save the student', viewReceipt: 'View receipt',
+      unassigned: 'Unassigned', noMatches: 'No students match this filter.',
     },
     groups: {
       activeGroups: 'Active Groups', createGroup: 'Create Group',
@@ -179,6 +180,7 @@ export const translations = {
       colLastContact: 'Last Contact', editContact: 'Edit contact', message: 'Message', messageNoLogin: 'No parent login yet', call: 'Call',
       callNoPhone: 'No phone number on file', callRequested: "Call requested — your phone will ring first, then the parent's.", callError: 'Could not start the call',
       loading: 'Loading…', errorGeneric: 'Could not save this contact', saveContact: 'Save Contact',
+      unassigned: 'Unassigned',
       login: {
         openPanel: 'Manage login', title: 'Parent & student login',
         subtitle: 'Create or reset the password the parent and student use to sign in to the Mini App.',
@@ -439,6 +441,7 @@ export const translations = {
       statusPaid: 'Оплачено', statusPending: 'Ожидает', statusOverdue: 'Просрочено',
       confirmRemove: (name) => `Удалить ${name}? Это действие необратимо.`,
       errorGeneric: 'Не удалось сохранить студента', viewReceipt: 'Посмотреть чек',
+      unassigned: 'Без группы', noMatches: 'Нет студентов по этому фильтру.',
     },
     groups: {
       activeGroups: 'Активные группы', createGroup: 'Создать группу',
@@ -459,6 +462,7 @@ export const translations = {
       colLastContact: 'Последний контакт', editContact: 'Изменить контакт', message: 'Сообщение', messageNoLogin: 'У родителя ещё нет входа', call: 'Звонок',
       callNoPhone: 'Номер телефона не указан', callRequested: 'Звонок запрошен — сначала позвонит ваш телефон, затем телефон родителя.', callError: 'Не удалось начать звонок',
       loading: 'Загрузка…', errorGeneric: 'Не удалось сохранить контакт', saveContact: 'Сохранить контакт',
+      unassigned: 'Без группы',
       login: {
         openPanel: 'Управлять входом', title: 'Вход для родителя и студента',
         subtitle: 'Создайте или сбросьте пароль для входа родителя и студента в Mini App.',
@@ -716,6 +720,7 @@ export const translations = {
       statusPaid: "To'langan", statusPending: 'Kutilmoqda', statusOverdue: "Muddati o'tgan",
       confirmRemove: (name) => `${name} o'chirilsinmi? Buni ortga qaytarib bo'lmaydi.`,
       errorGeneric: "O'quvchini saqlab bo'lmadi", viewReceipt: "Chekni ko'rish",
+      unassigned: 'Guruhsiz', noMatches: "Bu filtr bo'yicha o'quvchi topilmadi.",
     },
     groups: {
       activeGroups: 'Faol guruhlar', createGroup: 'Guruh yaratish',
@@ -736,6 +741,7 @@ export const translations = {
       colLastContact: "So'nggi aloqa", editContact: 'Aloqani tahrirlash', message: 'Xabar', messageNoLogin: "Ota-onaning hali kirishi yo'q", call: "Qo'ng'iroq",
       callNoPhone: "Telefon raqami kiritilmagan", callRequested: "Qo'ng'iroq so'raldi — avval sizning telefoningiz, keyin ota-onaniki jiringlaydi.", callError: "Qo'ng'iroqni boshlab bo'lmadi",
       loading: 'Yuklanmoqda…', errorGeneric: "Aloqani saqlab bo'lmadi", saveContact: 'Aloqani saqlash',
+      unassigned: 'Guruhsiz',
       login: {
         openPanel: "Kirishni boshqarish", title: "Ota-ona va o'quvchi kirishi",
         subtitle: "Ota-ona va o'quvchi Mini App'ga kirishi uchun parol yarating yoki tiklang.",

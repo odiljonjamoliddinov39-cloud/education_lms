@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { api, ApiError } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -159,9 +159,30 @@ export default function Parents({ openConversation }) {
   const { t, tr } = useLanguage();
   const pa = tr.parents;
   const fl = tr.fields;
+  const gr = tr.groups;
   const { items: students, loading, error, refresh } = useApiList('/students');
   const { items: groups } = useApiList('/groups');
-  const groupName = (id) => groups.find((g) => g.id === id)?.name || 'Unassigned';
+
+  // Split the roster into one section per group (sorted by name), each
+  // carrying that group's teacher(s), instead of one flat table — a
+  // trailing "Unassigned" section catches any student whose group no
+  // longer exists rather than silently dropping them.
+  const groupedStudents = useMemo(() => {
+    const byGroup = new Map();
+    for (const s of students) {
+      const key = groups.some((g) => g.id === s.groupId) ? s.groupId : '__unassigned';
+      if (!byGroup.has(key)) byGroup.set(key, []);
+      byGroup.get(key).push(s);
+    }
+    const sections = groups
+      .filter((g) => byGroup.has(g.id))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((g) => ({ id: g.id, name: g.name, level: g.level, teacherNames: g.teacherNames || [], rows: byGroup.get(g.id) }));
+    if (byGroup.has('__unassigned')) {
+      sections.push({ id: '__unassigned', name: pa.unassigned, level: '', teacherNames: null, rows: byGroup.get('__unassigned') });
+    }
+    return sections;
+  }, [students, groups, pa.unassigned]);
 
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({ parentName: '', parentRelation: '', parentPhone: '', parentEmail: '', lastContact: '' });
@@ -269,60 +290,72 @@ export default function Parents({ openConversation }) {
 
       {error && <div className="login__error" style={{ marginBottom: 14 }}>{error}</div>}
 
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr><th>{pa.colStudent}</th><th>{pa.colParent}</th><th>{pa.colPhone}</th><th>{pa.colEmail}</th><th>{pa.colLastContact}</th><th></th></tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr><td colSpan={6} style={{ color: 'var(--muted)' }}>{pa.loading}</td></tr>
-            ) : (
-              students.map((s) => (
-                <tr key={s.id}>
-                  <td>
-                    <div className="who">
-                      <Avatar tint={tintFor(s.id)} initials={initialsFor(s.name)} />
-                      <div>
-                        <div className="who__name">{s.name}</div>
-                        <Tag scheme="neutral">{groupName(s.groupId)}</Tag>
-                      </div>
-                    </div>
-                  </td>
-                  <td>{s.parentName || '—'} {s.parentRelation && <Tag scheme="neutral">{s.parentRelation}</Tag>}</td>
-                  <td className="mono">{s.parentPhone || '—'}</td>
-                  <td>{s.parentEmail || '—'}</td>
-                  <td className="date">{s.lastContact || '—'}</td>
-                  <td>
-                    <div className="row-actions">
-                      <button className="iconbtn" title={pa.editContact} onClick={() => startEdit(s)}><IconEdit /></button>
-                      <button className="iconbtn" title={pa.login.openPanel} onClick={() => toggleLoginPanel(s)}><IconSend /></button>
-                      {canMessage && (
-                        <button
-                          className="iconbtn"
-                          title={s.parentLoginEmail ? pa.message : pa.messageNoLogin}
-                          disabled={!s.parentLoginEmail || messagingId === s.id}
-                          onClick={() => onMessage(s)}
-                        >
-                          <IconMessage />
-                        </button>
-                      )}
-                      <button
-                        className="iconbtn"
-                        title={s.parentPhone ? pa.call : pa.callNoPhone}
-                        disabled={!s.parentPhone}
-                        onClick={() => onCall(s)}
-                      >
-                        <IconPhone />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      {loading ? (
+        <div className="table-wrap" style={{ padding: 16, color: 'var(--muted)' }}>{pa.loading}</div>
+      ) : (
+        groupedStudents.map((section) => (
+          <div className="group-section" key={section.id}>
+            <div className="group-section__head">
+              <div className="group-section__title">
+                {section.name}
+                {section.level && <Tag scheme="accent">{section.level}</Tag>}
+              </div>
+              {section.teacherNames !== null && (
+                <span className="group-section__teacher">
+                  {section.teacherNames.length ? section.teacherNames.join(', ') : gr.noTeachers}
+                </span>
+              )}
+            </div>
+            <div className="group-section__body">
+              <table>
+                <thead>
+                  <tr><th>{pa.colStudent}</th><th>{pa.colParent}</th><th>{pa.colPhone}</th><th>{pa.colEmail}</th><th>{pa.colLastContact}</th><th></th></tr>
+                </thead>
+                <tbody>
+                  {section.rows.map((s) => (
+                    <tr key={s.id}>
+                      <td>
+                        <div className="who">
+                          <Avatar tint={tintFor(s.id)} initials={initialsFor(s.name)} />
+                          <div className="who__name">{s.name}</div>
+                        </div>
+                      </td>
+                      <td>{s.parentName || '—'} {s.parentRelation && <Tag scheme="neutral">{s.parentRelation}</Tag>}</td>
+                      <td className="mono">{s.parentPhone || '—'}</td>
+                      <td>{s.parentEmail || '—'}</td>
+                      <td className="date">{s.lastContact || '—'}</td>
+                      <td>
+                        <div className="row-actions">
+                          <button className="iconbtn" title={pa.editContact} onClick={() => startEdit(s)}><IconEdit /></button>
+                          <button className="iconbtn" title={pa.login.openPanel} onClick={() => toggleLoginPanel(s)}><IconSend /></button>
+                          {canMessage && (
+                            <button
+                              className="iconbtn"
+                              title={s.parentLoginEmail ? pa.message : pa.messageNoLogin}
+                              disabled={!s.parentLoginEmail || messagingId === s.id}
+                              onClick={() => onMessage(s)}
+                            >
+                              <IconMessage />
+                            </button>
+                          )}
+                          <button
+                            className="iconbtn"
+                            title={s.parentPhone ? pa.call : pa.callNoPhone}
+                            disabled={!s.parentPhone}
+                            onClick={() => onCall(s)}
+                          >
+                            <IconPhone />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ))
+      )}
     </div>
   );
 }

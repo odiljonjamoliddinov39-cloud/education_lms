@@ -330,6 +330,18 @@ button.stat-card { width: 100%; text-align: left; font-family: inherit; }
 .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }
 table { width: 100%; border-collapse: collapse; min-width: 760px; }
 
+/* Students/Parents split their roster into one card per group, each
+   showing that group's teacher(s), instead of one giant flat table. */
+.group-section { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; }
+.group-section + .group-section { margin-top: 14px; }
+.group-section__head {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px;
+  padding: 14px 18px; border-bottom: 1px solid var(--line);
+}
+.group-section__title { display: flex; align-items: center; gap: 8px; font: 700 14px 'Archivo'; }
+.group-section__teacher { font: 400 12.5px 'IBM Plex Sans'; color: var(--muted); margin-left: auto; }
+.group-section__body { overflow-x: auto; }
+
 /* A row's "expand for detail" panel (materials, attendance, submissions…)
    renders here, as its own full-width card below the table, instead of
    inside a <td> — a table's columns share width based on cell content's

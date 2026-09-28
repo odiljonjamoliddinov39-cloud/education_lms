@@ -26,6 +26,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
   const { t, tr } = useLanguage();
   const st = tr.students;
   const fl = tr.fields;
+  const gr = tr.groups;
   const statusTag = { paid: ['good', st.statusPaid], pending: ['warn', st.statusPending], overdue: ['bad', st.statusOverdue] };
   const FILTERS = [
     { key: 'all', label: st.filterAll },
@@ -65,9 +66,6 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const groupName = (id) => groups.find((g) => g.id === id)?.name || 'Unassigned';
-  const groupLevel = (id) => groups.find((g) => g.id === id)?.level || '';
-
   const counts = useMemo(() => {
     const c = { all: students.length, paid: 0, pending: 0, overdue: 0 };
     students.forEach((s) => { c[s.paymentStatus] = (c[s.paymentStatus] || 0) + 1; });
@@ -78,6 +76,27 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
     filter === 'all' ? students :
     filter === 'outstanding' ? students.filter((s) => s.paymentStatus !== 'paid') :
     students.filter((s) => s.paymentStatus === filter);
+
+  // Split the current rows into one section per group (sorted by name),
+  // each carrying that group's assigned teacher(s), with any student
+  // whose group no longer exists collected in a trailing "Unassigned"
+  // section instead of silently dropped.
+  const groupedRows = useMemo(() => {
+    const byGroup = new Map();
+    for (const s of rows) {
+      const key = groups.some((g) => g.id === s.groupId) ? s.groupId : '__unassigned';
+      if (!byGroup.has(key)) byGroup.set(key, []);
+      byGroup.get(key).push(s);
+    }
+    const sections = groups
+      .filter((g) => byGroup.has(g.id))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((g) => ({ id: g.id, name: g.name, level: g.level, teacherNames: g.teacherNames || [], rows: byGroup.get(g.id) }));
+    if (byGroup.has('__unassigned')) {
+      sections.push({ id: '__unassigned', name: st.unassigned, level: '', teacherNames: null, rows: byGroup.get('__unassigned') });
+    }
+    return sections;
+  }, [rows, groups, st.unassigned]);
 
   function startCreate() {
     setEditingId(null);
@@ -211,61 +230,75 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
 
       {error && <div className="login__error" style={{ marginBottom: 14 }}>{error}</div>}
 
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>{st.colStudent}</th><th>{st.colGroupLevel}</th><th>{st.colPayment}</th><th>{st.colAmountDue}</th><th>{st.colDueDate}</th><th>{st.colParent}</th><th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr><td colSpan={7} style={{ color: 'var(--muted)' }}>{st.loading}</td></tr>
-            ) : rows.length === 0 ? (
-              <tr><td colSpan={7} style={{ color: 'var(--muted)' }}>{st.noStudents}</td></tr>
-            ) : (
-              rows.map((s) => {
-                const [scheme, label] = statusTag[s.paymentStatus] || statusTag.pending;
-                return (
-                  <tr key={s.id} data-row-id={s.id} className={highlightId === s.id ? 'search-highlight' : undefined}>
-                    <td>
-                      <div className="who">
-                        <Avatar tint={tintFor(s.id)} initials={initialsFor(s.name)} />
-                        <div className="who__name">{s.name}</div>
-                      </div>
-                    </td>
-                    <td>{groupName(s.groupId)} <Tag scheme="neutral">{groupLevel(s.groupId)}</Tag></td>
-                    <td>
-                      <div className="row-actions" style={{ alignItems: 'center' }}>
-                        <Tag scheme={scheme} dot>{label}</Tag>
-                        {s.receiptUrl && (
-                          <a className="iconbtn" title={st.viewReceipt} href={s.receiptUrl} target="_blank" rel="noreferrer">
-                            <IconLink />
-                          </a>
-                        )}
-                      </div>
-                    </td>
-                    <td className="amt">
-                      {s.amountDue ? `${s.amountDue.toLocaleString()} ${s.currency || 'UZS'}` : '—'}
-                      {Boolean(s.discount) && (
-                        <div className="section__note">-{s.discount.toLocaleString()} {s.currency || 'UZS'}</div>
-                      )}
-                    </td>
-                    <td className="date">{s.dueDate}</td>
-                    <td>{s.parentName}</td>
-                    <td>
-                      <div className="row-actions">
-                        <button className="iconbtn" title={t('common.edit')} onClick={() => startEdit(s)}><IconEdit /></button>
-                        <button className="iconbtn" title={t('common.remove')} onClick={() => onDelete(s)}><IconTrash /></button>
-                      </div>
-                    </td>
+      {loading ? (
+        <div className="table-wrap" style={{ padding: 16, color: 'var(--muted)' }}>{st.loading}</div>
+      ) : rows.length === 0 ? (
+        <div className="table-wrap" style={{ padding: 16, color: 'var(--muted)' }}>{filter === 'all' ? st.noStudents : st.noMatches}</div>
+      ) : (
+        groupedRows.map((section) => (
+          <div className="group-section" key={section.id}>
+            <div className="group-section__head">
+              <div className="group-section__title">
+                {section.name}
+                {section.level && <Tag scheme="accent">{section.level}</Tag>}
+              </div>
+              {section.teacherNames !== null && (
+                <span className="group-section__teacher">
+                  {section.teacherNames.length ? section.teacherNames.join(', ') : gr.noTeachers}
+                </span>
+              )}
+            </div>
+            <div className="group-section__body">
+              <table>
+                <thead>
+                  <tr>
+                    <th>{st.colStudent}</th><th>{st.colPayment}</th><th>{st.colAmountDue}</th><th>{st.colDueDate}</th><th>{st.colParent}</th><th></th>
                   </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+                </thead>
+                <tbody>
+                  {section.rows.map((s) => {
+                    const [scheme, label] = statusTag[s.paymentStatus] || statusTag.pending;
+                    return (
+                      <tr key={s.id} data-row-id={s.id} className={highlightId === s.id ? 'search-highlight' : undefined}>
+                        <td>
+                          <div className="who">
+                            <Avatar tint={tintFor(s.id)} initials={initialsFor(s.name)} />
+                            <div className="who__name">{s.name}</div>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="row-actions" style={{ alignItems: 'center' }}>
+                            <Tag scheme={scheme} dot>{label}</Tag>
+                            {s.receiptUrl && (
+                              <a className="iconbtn" title={st.viewReceipt} href={s.receiptUrl} target="_blank" rel="noreferrer">
+                                <IconLink />
+                              </a>
+                            )}
+                          </div>
+                        </td>
+                        <td className="amt">
+                          {s.amountDue ? `${s.amountDue.toLocaleString()} ${s.currency || 'UZS'}` : '—'}
+                          {Boolean(s.discount) && (
+                            <div className="section__note">-{s.discount.toLocaleString()} {s.currency || 'UZS'}</div>
+                          )}
+                        </td>
+                        <td className="date">{s.dueDate}</td>
+                        <td>{s.parentName}</td>
+                        <td>
+                          <div className="row-actions">
+                            <button className="iconbtn" title={t('common.edit')} onClick={() => startEdit(s)}><IconEdit /></button>
+                            <button className="iconbtn" title={t('common.remove')} onClick={() => onDelete(s)}><IconTrash /></button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ))
+      )}
     </div>
   );
 }
