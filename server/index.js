@@ -1376,6 +1376,96 @@ app.get('/api/online/payments/summary', requireAuth, requirePermission('online')
   }
 });
 
+// Only exports the fields this app already maps reliably (Groups tab,
+// per-group roster, payments totals) — not the operators/summary tabs'
+// raw pass-through data, whose exact field names the external API
+// doesn't document consistently enough to put in a spreadsheet column
+// without risking a silently wrong header.
+app.get('/api/online/export', requireAuth, requirePermission('online'), async (req, res) => {
+  if (!requireOnlineConfigured(res)) return;
+  try {
+    const [groupRows, membershipRows, studentRows, paymentRows] = await Promise.all([
+      syncResource('groups'),
+      syncResource('memberships'),
+      syncResource('students'),
+      syncResource('payments'),
+    ]);
+    const studentsById = new Map(studentRows.map((s) => [String(pick(s, ['id', 'telegram_id'])), s]));
+
+    const groupSheetRows = [];
+    const rosterSheetRows = [];
+    for (const group of groupRows) {
+      const groupId = pick(group, ['id', 'group_id']);
+      const title = pick(group, ['title', 'name']) || '';
+      const members = membershipRows.filter((m) => pick(m, ['group', 'group_id', 'groupId', 'online_group', 'online_group_id']) === groupId);
+      groupSheetRows.push({
+        title,
+        level: pick(group, ['level']) || '',
+        capacity: pick(group, ['capacity', 'max_students', 'seats']) ?? '',
+        priceAmount: pick(group, ['price_amount']) ?? '',
+        salePrice: pick(group, ['sale_price']) ?? '',
+        memberCount: members.length,
+        activeMemberCount: members.filter((m) => pick(m, ['is_active']) === true).length,
+      });
+      for (const m of members) {
+        const studentId = pick(m, ['student', 'student_id', 'telegram_id', 'user', 'user_id']);
+        const student = studentsById.get(String(studentId));
+        const firstName = pick(student, ['first_name']);
+        const lastName = pick(student, ['last_name']);
+        const name = pick(student, ['name']) || [firstName, lastName].filter(Boolean).join(' ') || '';
+        rosterSheetRows.push({
+          group: title,
+          name,
+          phone: pick(student, ['phone', 'phone_number']) || '',
+          state: pick(m, ['state']) || '',
+          daysLeft: pick(m, ['days_left']) ?? pick(m, ['frozen_days_remaining']) ?? pick(m, ['pending_days']) ?? '',
+        });
+      }
+    }
+    const summary = summarizePayments(paymentRows);
+
+    sendXlsx(res, 'online.xlsx', [
+      {
+        name: 'Groups',
+        columns: [
+          { header: 'Group', key: 'title', width: 24 },
+          { header: 'Level', key: 'level', width: 12 },
+          { header: 'Capacity', key: 'capacity', width: 12 },
+          { header: 'Full price', key: 'priceAmount', width: 14 },
+          { header: 'Sale price', key: 'salePrice', width: 14 },
+          { header: 'Members', key: 'memberCount', width: 10 },
+          { header: 'Active members', key: 'activeMemberCount', width: 14 },
+        ],
+        rows: groupSheetRows,
+      },
+      {
+        name: 'Roster',
+        columns: [
+          { header: 'Group', key: 'group', width: 24 },
+          { header: 'Student', key: 'name', width: 24 },
+          { header: 'Phone', key: 'phone', width: 18 },
+          { header: 'State', key: 'state', width: 14 },
+          { header: 'Days left', key: 'daysLeft', width: 12 },
+        ],
+        rows: rosterSheetRows,
+      },
+      {
+        name: 'Payments summary',
+        columns: [
+          { header: 'Payments count', key: 'count', width: 16 },
+          { header: 'Total amount', key: 'totalAmount', width: 16 },
+          { header: 'Total paid', key: 'totalPaid', width: 16 },
+          { header: 'Total debt', key: 'totalDebt', width: 16 },
+          { header: 'Fully paid count', key: 'fullyPaidCount', width: 16 },
+        ],
+        rows: [summary],
+      },
+    ]);
+  } catch (err) {
+    res.status(502).json({ error: err.message || 'Could not reach the online-groups API' });
+  }
+});
+
 // One combined call for the main dashboard — group/student/teacher/money
 // headcounts for the online program, so Overview doesn't need to make
 // four separate round trips (and burn four times the rate-limit budget)

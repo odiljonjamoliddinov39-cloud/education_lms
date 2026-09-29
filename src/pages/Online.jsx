@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { api, ApiError } from '../api.js';
+import { api, ApiError, downloadFile } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Tag from '../components/Tag.jsx';
-import { IconGlobe } from '../components/icons.jsx';
+import { IconGlobe, IconSheet } from '../components/icons.jsx';
 
 const TABS = ['groups', 'payments', 'operators', 'summary'];
 
@@ -62,6 +62,18 @@ export default function Online() {
   const [kpiRange, setKpiRange] = useState({ from: '', to: '' });
   const [syncing, setSyncing] = useState(false);
   const [syncNote, setSyncNote] = useState('');
+  const [exporting, setExporting] = useState(false);
+
+  async function onExport() {
+    setExporting(true);
+    try {
+      await downloadFile('/online/export', 'online.xlsx');
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : t('common.exportError'));
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const groupsRes = useOnlineResource('/online/groups', tab === 'groups');
   const rosterRes = useOnlineResource(selectedGroup ? `/online/groups/${selectedGroup.id}/roster` : null, Boolean(selectedGroup));
@@ -115,6 +127,9 @@ export default function Online() {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           {syncNote && <span className="section__note">{syncNote}</span>}
+          <button type="button" className="btn btn--ghost btn--sm" disabled={exporting} onClick={onExport}>
+            <IconSheet /> {exporting ? t('common.exporting') : t('common.exportXlsx')}
+          </button>
           <button type="button" className="btn btn--ghost btn--sm" disabled={syncing} onClick={onSync}>
             {syncing ? on.syncing : on.syncNow}
           </button>
