@@ -5,6 +5,7 @@ import { groups, students, lessons, homework } from '../entities.js';
 import { getParentAccount, studentsForParent, verifyParentLogin, setParentTelegramChatId } from '../parentAccounts.js';
 import { UPLOAD_DIR, upload, handleUploadError, buildFileMeta } from '../uploads.js';
 import { verifyInitData } from './initData.js';
+import { initialAccessStatus } from './accessControl.js';
 import {
   findOrCreateConversation, listMessages, addMessage, markRead,
   setTyping, isTyping, getMessageFile, conversationSummaryForParty,
@@ -29,6 +30,11 @@ function publicStudent(s) {
     amountDue: s.amountDue,
     dueDate: s.dueDate,
     rating: s.rating || 0,
+    // Only meaningful once this student has gone through Flow 1
+    // (linking their Telegram chat) — undefined otherwise, which the
+    // Mini App treats the same as "not set up yet".
+    telegramAccessStatus: s.telegramAccessStatus || null,
+    tgInviteLink: group?.tgInviteLink || null,
   };
 }
 
@@ -166,7 +172,15 @@ export function registerTelegramRoutes(app) {
       return res.json({ ok: true });
     }
     if (req.auth.role === 'student') {
-      students.update(req.auth.sub, { telegramChatId: result.chatId });
+      const student = students.get(req.auth.sub);
+      const patch = { telegramChatId: result.chatId };
+      // Only stamp a starting access status the very first time this
+      // student links — re-linking (a new device, reopening the app)
+      // must never reset an already-tracked overdue/revoked status back
+      // to active, or Flow 3's removal could be undone just by opening
+      // the Mini App again without actually paying.
+      if (!student?.telegramAccessStatus) patch.telegramAccessStatus = initialAccessStatus(student || {});
+      students.update(req.auth.sub, patch);
       return res.json({ ok: true });
     }
     res.status(401).json({ error: 'Session invalid' });

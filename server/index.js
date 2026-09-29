@@ -17,13 +17,16 @@ import { unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { createOrLinkParentAccount, resetParentPassword, parentAccountForStudent, generatePassword } from './parentAccounts.js';
 import { registerTelegramRoutes } from './telegram/routes.js';
-import { startBot, sendMessage } from './telegram/bot.js';
+import { startBot, sendMessage, sendAndPinAppButtonMessage, createInviteLink, migratedChatId } from './telegram/bot.js';
+import { handleJoinRequest, runDailyAccessSweep, reactivateIfPaid } from './telegram/accessControl.js';
 import { isUtelConfigured, requestCallback, getUtelStatus, connectUtel, disconnectUtel, diagnoseOutboundCalling, getSocketInfo, findFreeExtensions, createExtension } from './utel.js';
 import { isLmsApiConfigured, getLmsApiStatus, connectLmsApi, disconnectLmsApi, fetchSummary as fetchLmsSummary, fetchOperatorsKpi } from './lmsApi.js';
 import { syncResource, syncAll, clearCache as clearLmsCache } from './lmsSync.js';
 import { applyOverduePayments } from './paymentSweep.js';
 import { installConsoleCapture, getLogs, clearLogs, rawConsole } from './logStore.js';
 import { sendXlsx } from './exportXlsx.js';
+import { getSetting, setSetting } from './settings.js';
+import cron from 'node-cron';
 
 // Installed before any other startup code runs, so every console.log/warn/
 // error from here on (role seeding, bot startup, the payment sweep, every
@@ -294,6 +297,20 @@ app.delete('/api/settings/utel', requireAuth, requirePermission('team'), async (
   res.status(204).end();
 });
 
+// ---------- Telegram group-access sweep toggle (team permission) ----------
+// Off by default so a fresh deploy never starts kicking real group
+// members before onboarding (linking existing members, posting the
+// registration deadline, revoking old invite links) is actually done —
+// the admin turns this on themselves once that's finished.
+app.get('/api/settings/telegram-access', requireAuth, requirePermission('team'), (req, res) => {
+  res.json({ enabled: Boolean(getSetting('telegramAccessSweepEnabled')), graceDays: Number(process.env.TELEGRAM_GRACE_DAYS) || 3 });
+});
+
+app.put('/api/settings/telegram-access', requireAuth, requirePermission('team'), (req, res) => {
+  setSetting('telegramAccessSweepEnabled', Boolean(req.body?.enabled));
+  res.json({ enabled: Boolean(getSetting('telegramAccessSweepEnabled')) });
+});
+
 // ---------- Online-groups LMS integration settings (team permission) ----------
 // A separate system (a different Toshqondiy Academy offering — online
 // rather than in-person groups) exposes a read-only API keyed by a single
@@ -421,7 +438,7 @@ app.get('/api/teachers/count', requireAuth, requirePermission('groups'), (req, r
 });
 
 app.post('/api/groups', requireAuth, requirePermission('groups'), (req, res) => {
-  const { name, level, teacherIds, sessions, mode } = req.body || {};
+  const { name, level, teacherIds, sessions, mode, tgChatId } = req.body || {};
   if (!name || !level) return res.status(400).json({ error: 'Name and level are required' });
   const row = groups.create({
     name,
@@ -429,20 +446,82 @@ app.post('/api/groups', requireAuth, requirePermission('groups'), (req, res) => 
     teacherIds: Array.isArray(teacherIds) ? teacherIds : [],
     sessions: Array.isArray(sessions) ? sessions : [],
     mode: mode === 'online' ? 'online' : 'offline',
+    tgChatId: String(tgChatId || '').trim(),
+    tgInviteLink: '',
   });
   res.status(201).json({ item: withStudentCount(row) });
 });
 
 app.patch('/api/groups/:id', requireAuth, requirePermission('groups'), (req, res) => {
   if (!groups.get(req.params.id)) return res.status(404).json({ error: 'Group not found' });
-  const { name, level, teacherIds, sessions, mode } = req.body || {};
+  const { name, level, teacherIds, sessions, mode, tgChatId } = req.body || {};
   const patch = {};
   if (name !== undefined) patch.name = name;
   if (level !== undefined) patch.level = level;
   if (teacherIds !== undefined) patch.teacherIds = Array.isArray(teacherIds) ? teacherIds : [];
   if (sessions !== undefined) patch.sessions = Array.isArray(sessions) ? sessions : [];
   if (mode !== undefined) patch.mode = mode === 'online' ? 'online' : 'offline';
+  // Changing the linked Telegram supergroup invalidates whatever join
+  // link was generated for the old one — cleared here so the admin can't
+  // miss regenerating it and leave a link pointing at the wrong chat.
+  if (tgChatId !== undefined) {
+    const next = String(tgChatId || '').trim();
+    if (next !== (groups.get(req.params.id).tgChatId || '')) patch.tgInviteLink = '';
+    patch.tgChatId = next;
+  }
   res.json({ item: withStudentCount(groups.update(req.params.id, patch)) });
+});
+
+// ---------- Telegram group-access setup (groups permission) ----------
+function requireBotConfigured(res) {
+  if (!process.env.TELEGRAM_BOT_TOKEN) {
+    res.status(503).json({ error: 'The Telegram bot is not set up yet — set TELEGRAM_BOT_TOKEN' });
+    return false;
+  }
+  return true;
+}
+
+// One reusable join-request link per group, created against the bot's own
+// API the moment an admin has entered that group's chat id — regenerating
+// just overwrites the stored link with a fresh one (the old link, if
+// still shared anywhere, stops working the moment this returns since
+// Telegram only honors the most recently issued join-request link this
+// bot created with this name per chat... actually each call creates a
+// brand-new link object rather than replacing the old one in Telegram
+// itself, so the old link needs revoking by hand in the group's own
+// invite-link settings if it was ever shared before rotation).
+app.post('/api/groups/:id/tg-invite-link', requireAuth, requirePermission('groups'), async (req, res) => {
+  const group = groups.get(req.params.id);
+  if (!group) return res.status(404).json({ error: 'Group not found' });
+  if (!group.tgChatId) return res.status(400).json({ error: 'Set the Telegram chat id first' });
+  if (!requireBotConfigured(res)) return;
+  try {
+    const link = await createInviteLink(group.tgChatId, `LMS ${group.id}`);
+    const updated = groups.update(group.id, { tgInviteLink: link.invite_link });
+    res.json({ item: withStudentCount(updated) });
+  } catch (err) {
+    const newChatId = migratedChatId(err);
+    if (newChatId) {
+      groups.update(group.id, { tgChatId: String(newChatId) });
+      return res.status(409).json({ error: 'This group upgraded to a supergroup — its chat id was updated. Try again.' });
+    }
+    res.status(502).json({ error: err.message || 'Could not create the invite link — check the bot is an admin in that group' });
+  }
+});
+
+// Onboarding step: posts (and pins) the "register by this date" notice in
+// a group that still has pre-existing members with no tg_user_id on file.
+app.post('/api/groups/:id/tg-onboarding-message', requireAuth, requirePermission('groups'), async (req, res) => {
+  const group = groups.get(req.params.id);
+  if (!group) return res.status(404).json({ error: 'Group not found' });
+  if (!group.tgChatId) return res.status(400).json({ error: 'Set the Telegram chat id first' });
+  if (!requireBotConfigured(res)) return;
+  const deadline = (req.body?.deadline || '').trim();
+  if (!deadline) return res.status(400).json({ error: 'Deadline is required' });
+  const text = `📋 Please register in the mini app by ${deadline} to keep your place in this group.`;
+  const ok = await sendAndPinAppButtonMessage(group.tgChatId, text, 'Open Toshqondiy Academy');
+  if (!ok) return res.status(502).json({ error: 'Could not post the message — check the bot is an admin in that group' });
+  res.json({ ok: true });
 });
 
 app.delete('/api/groups/:id', requireAuth, requirePermission('groups'), (req, res) => {
@@ -590,7 +669,7 @@ app.post('/api/students', requireAuth, requirePermission('students'), (req, res)
   res.status(201).json({ item: publicStudentRecord(row) });
 });
 
-app.patch('/api/students/:id', requireAuth, requirePermission('students'), (req, res) => {
+app.patch('/api/students/:id', requireAuth, requirePermission('students'), async (req, res) => {
   const existing = students.get(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Student not found' });
   const fields = ['name', 'groupId', 'paymentStatus', 'amountDue', 'discount', 'currency', 'dueDate', 'receiptUrl', 'parentName', 'parentRelation', 'parentPhone', 'parentEmail', 'lastContact'];
@@ -611,6 +690,17 @@ app.patch('/api/students/:id', requireAuth, requirePermission('students'), (req,
   const updated = students.update(req.params.id, patch);
   if (patch.paymentStatus === 'overdue' && existing.paymentStatus !== 'overdue') {
     createNotification({ type: 'payment_overdue', meta: { studentId: updated.id, studentName: updated.name, amountDue: updated.amountDue }, actorId: req.auth.sub });
+  }
+  // Flow 4 — a payment edit that pushes dueDate forward restores Telegram
+  // group access right away, same as any other trigger the spec expects
+  // (this app has no separate payment-provider webhook, so a staff
+  // member confirming a payment here *is* the reactivation trigger).
+  if (patch.dueDate !== undefined) {
+    try {
+      await reactivateIfPaid(updated, existing.telegramAccessStatus);
+    } catch (err) {
+      console.error('Telegram reactivation failed:', err.message);
+    }
   }
   res.json({ item: publicStudentRecord(updated) });
 });
@@ -1528,7 +1618,7 @@ registerTelegramRoutes(app);
 
 // Must run before app.listen so the webhook route (if the bot ends up in
 // webhook mode) exists before Telegram can hit it.
-startBot(app);
+startBot(app, { onChatJoinRequest: handleJoinRequest });
 
 // Payment due dates are date-only and staff don't necessarily open the
 // dashboard the moment one passes, so this is the one background timer
@@ -1537,6 +1627,20 @@ startBot(app);
 // against this dataset size.
 applyOverduePayments();
 setInterval(applyOverduePayments, 60 * 60 * 1000);
+
+// Telegram group-access daily sweep — 09:00 Asia/Tashkent, only while a
+// bot is actually configured (nothing to sweep otherwise) and only once
+// an admin has turned it on via Team & Roles (see the settings route
+// above — off by default so onboarding can't be interrupted by a fresh
+// deploy removing real group members). The enabled check happens inside
+// the scheduled callback, not just at startup, so flipping the toggle
+// takes effect on the very next 09:00 without a restart.
+if (process.env.TELEGRAM_BOT_TOKEN) {
+  cron.schedule('0 9 * * *', () => {
+    if (!getSetting('telegramAccessSweepEnabled')) return;
+    runDailyAccessSweep().catch((err) => console.error('Telegram access sweep failed:', err.message));
+  }, { timezone: 'Asia/Tashkent' });
+}
 
 app.listen(PORT, () => {
   console.log(`Toshqondiy Academy API listening on http://localhost:${PORT}`);

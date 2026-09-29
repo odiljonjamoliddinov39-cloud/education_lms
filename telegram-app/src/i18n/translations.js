@@ -65,6 +65,8 @@ export const translations = {
     student: {
       title: 'My progress',
       group: 'Group',
+      joinGroup: 'Join your Telegram group',
+      joinGroupHint: "Tap below and confirm the join request — you're paid up, so it's approved automatically.",
     },
     chat: {
       title: 'Chat with the academy',
@@ -146,6 +148,8 @@ export const translations = {
     student: {
       title: 'Мой прогресс',
       group: 'Группа',
+      joinGroup: 'Вступить в группу Telegram',
+      joinGroupHint: 'Нажмите ниже и подтвердите заявку — оплата внесена, поэтому она одобрится автоматически.',
     },
     chat: {
       title: 'Чат с академией',
@@ -227,6 +231,8 @@ export const translations = {
     student: {
       title: 'Mening natijalarim',
       group: 'Guruh',
+      joinGroup: 'Telegram guruhingizga qo\'shiling',
+      joinGroupHint: "Pastdagi tugmani bosing va so'rovni tasdiqlang — to'lovingiz qilingan, shuning uchun avtomatik tasdiqlanadi.",
     },
     chat: {
       title: 'Akademiya bilan chat',

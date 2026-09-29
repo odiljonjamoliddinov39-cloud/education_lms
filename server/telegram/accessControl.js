@@ -1,0 +1,218 @@
+import { groups, students, tgAccessLog } from '../entities.js';
+import { createNotification } from '../notifications.js';
+import {
+  sendMessage, sendMessageWithAppButton, sendMessageWithUrlButton,
+  approveJoin, declineJoin, kickMember, migratedChatId,
+} from './bot.js';
+
+// How many days after dueDate a student keeps group access with a
+// warning before being removed. Single academy, so one global value
+// rather than the spec's per-tenant setting.
+const GRACE_DAYS = Number(process.env.TELEGRAM_GRACE_DAYS) || 3;
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function todayIso() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function addDays(isoDate, days) {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+// dueDate already means "the date after which this student owes money" —
+// the same fact the spec calls paid_until, just named for the billing UI
+// it was built for first. Reused here instead of a second date field that
+// could drift out of sync with it.
+function isCoveredToday(student) {
+  return ISO_DATE.test(student.dueDate || '') && student.dueDate >= todayIso();
+}
+
+function isWithinGrace(student) {
+  if (!ISO_DATE.test(student.dueDate || '')) return false;
+  return todayIso() <= addDays(student.dueDate, GRACE_DAYS);
+}
+
+function logAccess({ studentId = null, groupId = null, action, reason = null }) {
+  tgAccessLog.create({ studentId, groupId, action, reason });
+}
+
+// Flow 1 — called once, right after a student's Telegram chat is linked
+// (server/telegram/routes.js' /link-chat). Never returns 'revoked': a
+// student who links for the first time already past their grace window
+// still gets one overdue cycle — including the warning message — before
+// the daily job can remove them, rather than being locked out before
+// they ever had a chance to see a warning.
+export function initialAccessStatus(student) {
+  return isCoveredToday(student) ? 'active' : 'overdue';
+}
+
+function studentByChatId(chatId) {
+  return students.list().find((s) => String(s.telegramChatId) === String(chatId)) || null;
+}
+
+function groupByChatId(chatId) {
+  return groups.list().find((g) => String(g.tgChatId) === String(chatId)) || null;
+}
+
+// Flow 2 — bot.on('chat_join_request', handleJoinRequest). Every branch
+// logs, and the decline message is sent immediately (Telegram only lets a
+// bot message someone who just made a join request for 5 minutes), not
+// queued for later.
+export async function handleJoinRequest(ctx) {
+  const request = ctx.chatJoinRequest;
+  if (!request) return;
+  const chatId = request.chat.id;
+  const fromId = request.from.id;
+
+  const group = groupByChatId(chatId);
+  if (!group) return; // Not one of our groups — ignore and don't log noise for it.
+
+  const student = studentByChatId(fromId);
+
+  if (!student) {
+    await safeDecline(chatId, fromId);
+    await sendMessageWithAppButton(fromId, 'Register in the mini app first, then use this link again.', 'Open Toshqondiy Academy');
+    logAccess({ groupId: group.id, action: 'join_declined', reason: 'unknown_user' });
+    return;
+  }
+
+  if (student.groupId !== group.id) {
+    await safeDecline(chatId, fromId);
+    await sendMessage(fromId, 'This link is for another group — check the link for your own group.');
+    logAccess({ studentId: student.id, groupId: group.id, action: 'join_declined', reason: 'wrong_group' });
+    return;
+  }
+
+  if (!isCoveredToday(student)) {
+    await safeDecline(chatId, fromId);
+    await sendMessageWithAppButton(fromId, 'Payment is due before you can join the group.', 'Pay in the app');
+    logAccess({ studentId: student.id, groupId: group.id, action: 'join_declined', reason: 'not_paid' });
+    return;
+  }
+
+  try {
+    await approveJoin(chatId, fromId);
+    logAccess({ studentId: student.id, groupId: group.id, action: 'join_approved' });
+  } catch (err) {
+    const migrated = await handleGroupCallFailure(err, group, () => approveJoin(group.tgChatId, fromId));
+    logAccess({
+      studentId: student.id, groupId: group.id,
+      action: migrated ? 'join_approved' : 'notify_failed',
+      reason: migrated ? null : err.message,
+    });
+  }
+}
+
+async function safeDecline(chatId, userId) {
+  try {
+    await declineJoin(chatId, userId);
+  } catch {
+    // Nothing more we can do — the request either already resolved itself
+    // (user cancelled) or the bot has a permissions problem the revoke
+    // step's own error handling will surface.
+  }
+}
+
+// A group call failing with migrate_to_chat_id means the group converted
+// from a basic group to a supergroup — the fix is to persist the new id
+// and retry the same call once, not to treat it as a real failure.
+async function handleGroupCallFailure(err, group, retry) {
+  const newChatId = migratedChatId(err);
+  if (newChatId) {
+    groups.update(group.id, { tgChatId: String(newChatId) });
+    group.tgChatId = String(newChatId);
+    await retry();
+    return true;
+  }
+  if (err?.response?.description?.toLowerCase().includes('not enough rights')) {
+    createNotification({
+      type: 'telegram_access_error',
+      meta: { groupId: group.id, groupName: group.name, reason: err.message },
+    });
+  }
+  return false;
+}
+
+// Flow 3 — run once a day (see index.js' cron wiring). Idempotent by
+// construction: each step only acts on students still in the status it
+// reads, so a second run the same day finds nothing left to warn or
+// remove and does nothing.
+export async function runDailyAccessSweep() {
+  const today = todayIso();
+
+  // Step 1: active -> overdue, one warning, still in the group.
+  for (const student of students.list()) {
+    if (student.telegramAccessStatus !== 'active') continue;
+    if (!ISO_DATE.test(student.dueDate || '') || student.dueDate >= today) continue;
+    students.update(student.id, { telegramAccessStatus: 'overdue' });
+    if (!student.telegramChatId) continue;
+    const revokeDate = addDays(student.dueDate, GRACE_DAYS);
+    const ok = await sendMessageWithAppButton(
+      student.telegramChatId,
+      `⚠️ Payment was due on ${student.dueDate}. You'll lose group access on ${revokeDate} unless you pay.`,
+      'Pay in the app',
+    );
+    if (!ok) logAccess({ studentId: student.id, action: 'notify_failed', reason: 'overdue_warning' });
+  }
+
+  // Step 2: active|overdue -> revoked, removed from every group they're
+  // enrolled in once past grace.
+  for (const student of students.list()) {
+    if (!['active', 'overdue'].includes(student.telegramAccessStatus)) continue;
+    if (!ISO_DATE.test(student.dueDate || '') || isWithinGrace(student)) continue;
+
+    const group = groups.get(student.groupId);
+    if (group?.tgChatId && student.telegramChatId) {
+      try {
+        await kickMember(group.tgChatId, student.telegramChatId);
+        logAccess({ studentId: student.id, groupId: group.id, action: 'removed' });
+      } catch (err) {
+        const migrated = await handleGroupCallFailure(err, group, () => kickMember(group.tgChatId, student.telegramChatId));
+        if (migrated) {
+          logAccess({ studentId: student.id, groupId: group.id, action: 'removed' });
+        } else {
+          // Couldn't actually remove them (bot lost admin rights, etc.) —
+          // leave the status alone so the next run retries, rather than
+          // marking them revoked when they're still sitting in the group.
+          logAccess({ studentId: student.id, groupId: group.id, action: 'notify_failed', reason: err.message });
+          continue;
+        }
+      }
+    }
+    students.update(student.id, { telegramAccessStatus: 'revoked' });
+    if (student.telegramChatId) {
+      const ok = await sendMessageWithAppButton(student.telegramChatId, '🚫 Group access removed. Pay in the app to return.', 'Pay in the app');
+      if (!ok) logAccess({ studentId: student.id, action: 'notify_failed', reason: 'revoked_message' });
+    }
+  }
+}
+
+// Flow 4 — called from the students PATCH route right after a payment
+// edit is saved. previousStatus is the student's telegramAccessStatus
+// *before* this payment update; only overdue/revoked students get the
+// rejoin nudge — a still-active student paying early has nothing to
+// rejoin.
+//
+// A student who has never gone through Flow 1 has no telegramAccessStatus
+// at all (unlinked) — most students paying most invoices fall in this
+// bucket, and none of this concerns them: skip entirely rather than
+// stamping a Telegram-tracking field onto a student who's never touched
+// Telegram group access.
+export async function reactivateIfPaid(student, previousStatus) {
+  if (!previousStatus) return;
+  if (!isCoveredToday(student)) return;
+  if (student.telegramAccessStatus === 'active') return;
+  students.update(student.id, { telegramAccessStatus: 'active' });
+  logAccess({ studentId: student.id, action: 'reactivated' });
+
+  if (!student.telegramChatId || !['overdue', 'revoked'].includes(previousStatus)) return;
+  const group = groups.get(student.groupId);
+  if (!group?.tgInviteLink) return;
+  const ok = await sendMessageWithUrlButton(student.telegramChatId, '✅ Payment received. Tap to rejoin your group.', 'Rejoin group', group.tgInviteLink);
+  if (!ok) logAccess({ studentId: student.id, groupId: group.id, action: 'notify_failed', reason: 'reactivation_message' });
+}
+
+export const _internal = { isCoveredToday, isWithinGrace, todayIso, addDays, GRACE_DAYS };

@@ -277,6 +277,67 @@ function UtelPanel({ tm }) {
   );
 }
 
+function TelegramAccessPanel({ tm }) {
+  const tg = tm.telegramAccess;
+  const [status, setStatus] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function refresh() {
+    setLoading(true);
+    try {
+      setStatus(await api('/settings/telegram-access'));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    refresh();
+  }, []);
+
+  async function onToggle() {
+    setError('');
+    setBusy(true);
+    try {
+      const next = await api('/settings/telegram-access', { method: 'PUT', body: { enabled: !status.enabled } });
+      setStatus((prev) => ({ ...prev, ...next }));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : tg.errorGeneric);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="content" style={{ marginTop: 28 }}>
+      <div className="section__head">
+        <span className="section__title">{tg.title}</span>
+        <span className="section__note">{tg.subtitle}</span>
+      </div>
+
+      {!loading && status && (
+        <div className="card" style={{ padding: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+            <div>
+              <Tag scheme={status.enabled ? 'good' : 'neutral'} dot>{status.enabled ? tg.on : tg.off}</Tag>
+              <div className="section__note" style={{ marginTop: 6 }}>{tg.graceDaysNote(status.graceDays)}</div>
+            </div>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={onToggle} disabled={busy}>
+              {busy ? tg.saving : status.enabled ? tg.turnOff : tg.turnOn}
+            </button>
+          </div>
+          {!status.enabled && <div className="section__note" style={{ marginTop: 10 }}>{tg.offHint}</div>}
+          {error && <div className="login__error" style={{ marginTop: 10 }}>{error}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function LmsApiPanel({ tm }) {
   const lp = tm.lmsApi;
   const [status, setStatus] = useState(null);
@@ -688,6 +749,7 @@ export default function Team() {
       <RolesPanel tm={tm} t={t} roles={roles} loading={rolesLoading} error={rolesError} refresh={refreshRoles} />
       <UtelPanel tm={tm} />
       <LmsApiPanel tm={tm} />
+      <TelegramAccessPanel tm={tm} />
     </div>
   );
 }

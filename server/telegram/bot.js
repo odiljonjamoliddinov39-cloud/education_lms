@@ -3,7 +3,15 @@ import { Telegraf, Markup } from 'telegraf';
 
 export const WEBHOOK_PATH = '/api/telegram/webhook';
 
+// Telegram only delivers update types it's been told about via
+// allowed_updates — chat_join_request is not part of the default set for
+// every bot, so every place that starts receiving updates (webhook or
+// polling) must ask for it explicitly or join requests silently never
+// arrive.
+const ALLOWED_UPDATES = ['message', 'callback_query', 'chat_join_request'];
+
 let bot = null;
+let cachedWebAppUrl = null;
 
 function openAppKeyboard(webAppUrl) {
   if (!webAppUrl) return undefined;
@@ -25,7 +33,12 @@ async function setMenuButton(bot, webAppUrl) {
 // mode, harmless to call even if the bot ends up running in polling mode
 // instead) and starts the bot. Must be called before app.listen so the
 // webhook route exists before Telegram can hit it.
-export function startBot(app) {
+//
+// onChatJoinRequest, when given, is wired up before the bot ever starts
+// receiving updates (webhook set or polling launched) — registering it
+// any later risks missing the very first request if one arrives while
+// this function is still running.
+export function startBot(app, { onChatJoinRequest } = {}) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) {
     console.log('TELEGRAM_BOT_TOKEN not set — Telegram bot disabled.');
@@ -36,6 +49,7 @@ export function startBot(app) {
   if (!webAppUrl) {
     console.log('TELEGRAM_WEBAPP_URL not set — the bot will run, but has no app link to hand out yet. See README for how to set this up.');
   }
+  cachedWebAppUrl = webAppUrl || null;
 
   bot = new Telegraf(token);
 
@@ -58,6 +72,8 @@ export function startBot(app) {
     return ctx.reply('Here you go:', keyboard);
   });
 
+  if (onChatJoinRequest) bot.on('chat_join_request', onChatJoinRequest);
+
   bot.catch((err) => {
     console.error('Telegram bot error:', err);
   });
@@ -75,7 +91,7 @@ export function startBot(app) {
     app.use(bot.webhookCallback(WEBHOOK_PATH, { secretToken: secret }));
 
     const webhookUrl = `${publicUrl.replace(/\/$/, '')}${WEBHOOK_PATH}`;
-    bot.telegram.setWebhook(webhookUrl, { secret_token: secret, drop_pending_updates: true })
+    bot.telegram.setWebhook(webhookUrl, { secret_token: secret, drop_pending_updates: true, allowed_updates: ALLOWED_UPDATES })
       .then(() => {
         console.log(`Telegram bot is running via webhook at ${webhookUrl}`);
         return setMenuButton(bot, webAppUrl);
@@ -84,7 +100,7 @@ export function startBot(app) {
         console.error('Could not set the Telegram webhook:', err.message);
       });
   } else {
-    bot.launch()
+    bot.launch({ allowedUpdates: ALLOWED_UPDATES })
       .then(() => {
         console.log('Telegram bot is running (long polling — set TELEGRAM_WEBHOOK_URL in production).');
         return setMenuButton(bot, webAppUrl);
@@ -100,6 +116,10 @@ export function startBot(app) {
   return bot;
 }
 
+export function getWebAppUrl() {
+  return cachedWebAppUrl;
+}
+
 // Best-effort push notification to a linked chat — swallows errors (bot
 // blocked by the user, chat id stale, bot not running) since a failed
 // notification should never break the upload/comment/etc. it's attached to.
@@ -112,4 +132,106 @@ export async function sendMessage(chatId, text) {
     console.error(`Could not send Telegram message to ${chatId}:`, err.message);
     return false;
   }
+}
+
+async function sendWithKeyboard(chatId, text, keyboard) {
+  if (!bot || !chatId) return false;
+  try {
+    await bot.telegram.sendMessage(chatId, text, keyboard);
+    return true;
+  } catch (err) {
+    console.error(`Could not send Telegram message to ${chatId}:`, err.message);
+    return false;
+  }
+}
+
+// Opens the Mini App itself (registration, payment) — same button style
+// as /start and /app.
+export async function sendMessageWithAppButton(chatId, text, buttonText) {
+  const keyboard = cachedWebAppUrl ? Markup.inlineKeyboard([[Markup.button.webApp(buttonText, cachedWebAppUrl)]]) : undefined;
+  return sendWithKeyboard(chatId, text, keyboard);
+}
+
+// Opens a plain URL — used for a group's join-request invite link, which
+// is a t.me link Telegram won't let a bot open as a web_app button.
+export async function sendMessageWithUrlButton(chatId, text, buttonText, url) {
+  return sendWithKeyboard(chatId, text, Markup.inlineKeyboard([[Markup.button.url(buttonText, url)]]));
+}
+
+// Onboarding's "register by this date" notice — posted and pinned so it
+// stays visible above the group's regular chat traffic. Pinning failing
+// (the bot needs the separate "Pin messages" right, which the spec
+// doesn't require granting) doesn't undo the post — the message is still
+// useful unpinned.
+export async function sendAndPinAppButtonMessage(chatId, text, buttonText) {
+  if (!bot || !chatId) return false;
+  const keyboard = cachedWebAppUrl ? Markup.inlineKeyboard([[Markup.button.webApp(buttonText, cachedWebAppUrl)]]) : undefined;
+  let sent;
+  try {
+    sent = await bot.telegram.sendMessage(chatId, text, keyboard);
+  } catch (err) {
+    console.error(`Could not send Telegram message to ${chatId}:`, err.message);
+    return false;
+  }
+  try {
+    await bot.telegram.pinChatMessage(chatId, sent.message_id);
+  } catch (err) {
+    console.error(`Could not pin the message in ${chatId} (sent anyway):`, err.message);
+  }
+  return true;
+}
+
+// Every outgoing call below can hit Telegram's rate limiter (429 with a
+// retry_after) under normal use (a burst of join requests right after
+// class starts, the daily sweep messaging many students back to back) —
+// retried once after the exact wait Telegram asks for rather than treated
+// as a hard failure.
+async function withRetry(fn) {
+  try {
+    return await fn();
+  } catch (err) {
+    const retryAfter = err?.parameters?.retry_after;
+    if (retryAfter) {
+      await new Promise((resolve) => setTimeout(resolve, (retryAfter + 1) * 1000));
+      return fn();
+    }
+    throw err;
+  }
+}
+
+function requireBot() {
+  if (!bot) throw new Error('Telegram bot is not running (TELEGRAM_BOT_TOKEN not set)');
+  return bot;
+}
+
+// One reusable join-request invite link per group — approving/declining
+// each request individually (rather than trusting the link itself) is
+// what makes a forwarded copy of it useless.
+export function createInviteLink(chatId, name) {
+  return withRetry(() => requireBot().telegram.createChatInviteLink(chatId, { name, creates_join_request: true }));
+}
+
+export function approveJoin(chatId, userId) {
+  return withRetry(() => requireBot().telegram.approveChatJoinRequest(chatId, userId));
+}
+
+export function declineJoin(chatId, userId) {
+  return withRetry(() => requireBot().telegram.declineChatJoinRequest(chatId, userId));
+}
+
+// Ban then immediately unban (only_if_banned) = a kick: the user is
+// removed right now but isn't blocked from requesting to join again once
+// they've paid.
+export async function kickMember(chatId, userId) {
+  await withRetry(() => requireBot().telegram.banChatMember(chatId, userId));
+  await withRetry(() => requireBot().telegram.unbanChatMember(chatId, userId, { only_if_banned: true }));
+}
+
+// A basic group auto-converts to a supergroup (new chat_id, starting with
+// -100) when it's made public or certain admin settings change — Telegram
+// signals this via a migrate_to_chat_id on the very API call that fails
+// because of it. Any group-scoped call above can throw this; the caller
+// updates its stored chat id and retries once with the new id.
+export function migratedChatId(err) {
+  return err?.parameters?.migrate_to_chat_id ?? null;
 }
