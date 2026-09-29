@@ -57,10 +57,12 @@ export default function Logs() {
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
-        <label className="search" style={{ flex: '1 1 240px', minWidth: 200 }}>
-          <IconSearch />
-          <input type="text" placeholder={lg.searchPlaceholder} value={search} onChange={(e) => setSearch(e.target.value)} />
-        </label>
+        <div className="search" style={{ flex: '1 1 240px', minWidth: 200, width: 'auto' }}>
+          <label className="search__field">
+            <IconSearch />
+            <input type="text" placeholder={lg.searchPlaceholder} value={search} onChange={(e) => setSearch(e.target.value)} />
+          </label>
+        </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {LEVELS.map((lv) => (
             <button key={lv} type="button" className="filter" data-active={level === lv} onClick={() => setLevel(lv)}>
