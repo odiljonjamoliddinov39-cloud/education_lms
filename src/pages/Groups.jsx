@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { api, ApiError } from '../api.js';
+import { api, ApiError, downloadFile } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Tag from '../components/Tag.jsx';
 import Modal from '../components/Modal.jsx';
-import { IconPlus, IconEdit, IconTrash } from '../components/icons.jsx';
+import { IconPlus, IconEdit, IconTrash, IconSheet } from '../components/icons.jsx';
 
 const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MIN_SESSION_DAYS = 3;
@@ -36,6 +36,18 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
   const [form, setForm] = useState(emptyForm());
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  async function onExport() {
+    setExporting(true);
+    try {
+      await downloadFile('/groups/export', 'groups.xlsx');
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : t('common.exportError'));
+    } finally {
+      setExporting(false);
+    }
+  }
 
   // Arriving from the topbar search briefly flashes and scrolls to the
   // matched group's card once the list has actually loaded.
@@ -133,6 +145,9 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
     <div className="content">
       <div className="section__head">
         <span className="section__title">{gr.activeGroups}</span>
+        <button className="btn btn--ghost btn--sm" onClick={onExport} disabled={exporting}>
+          <IconSheet /> {exporting ? t('common.exporting') : t('common.exportXlsx')}
+        </button>
         {canEdit ? (
           <button className="btn btn--primary btn--sm" onClick={startCreate}>
             <IconPlus /> {gr.createGroup}

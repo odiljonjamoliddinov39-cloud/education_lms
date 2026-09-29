@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, ApiError } from '../api.js';
+import { api, ApiError, downloadFile } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
@@ -8,7 +8,7 @@ import Avatar from '../components/Avatar.jsx';
 import FileManager from '../components/FileManager.jsx';
 import StarRating from '../components/StarRating.jsx';
 import Modal from '../components/Modal.jsx';
-import { IconPlus, IconEdit, IconTrash } from '../components/icons.jsx';
+import { IconPlus, IconEdit, IconTrash, IconSheet } from '../components/icons.jsx';
 
 const emptyForm = { period: '', topic: '', groupId: '', status: 'draft' };
 
@@ -38,6 +38,18 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(() => new Set());
   const [busyRatingId, setBusyRatingId] = useState(null);
+  const [exporting, setExporting] = useState(false);
+
+  async function onExport() {
+    setExporting(true);
+    try {
+      await downloadFile('/lessons/export', 'lessons.xlsx');
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : t('common.exportError'));
+    } finally {
+      setExporting(false);
+    }
+  }
 
   // Arriving from the topbar search briefly flashes and scrolls to the
   // matched lesson's row once the list has actually loaded.
@@ -123,6 +135,11 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
     <div className="content">
       <div className="section__head">
         <span className="section__title">{le.title}</span>
+        {canEdit && (
+          <button className="btn btn--ghost btn--sm" onClick={onExport} disabled={exporting}>
+            <IconSheet /> {exporting ? t('common.exporting') : t('common.exportXlsx')}
+          </button>
+        )}
         {canEdit && (
           <button className="btn btn--primary btn--sm" onClick={startCreate} disabled={groups.length === 0}>
             <IconPlus /> {le.addLesson}

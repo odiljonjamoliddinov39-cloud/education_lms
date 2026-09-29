@@ -29,6 +29,7 @@ export const translations = {
       create: 'Create', edit: 'Edit', delete: 'Delete', remove: 'Remove', loading: 'Loading…',
       you: '(you)', active: 'Active', inactive: 'Inactive', none: 'None', logOut: 'Log out', close: 'Close menu', openMenu: 'Open menu',
       showPassword: 'Show password', hidePassword: 'Hide password', madeBy: 'Made by',
+      exportXlsx: 'Export', exporting: 'Exporting…', exportError: 'Could not export the data',
     },
     login: {
       title: 'Sign in', note: "Use the account your administrator gave you.",
@@ -311,6 +312,7 @@ export const translations = {
       create: 'Создать', edit: 'Изменить', delete: 'Удалить', remove: 'Удалить', loading: 'Загрузка…',
       you: '(вы)', active: 'Активен', inactive: 'Неактивен', none: 'Нет', logOut: 'Выйти', close: 'Закрыть меню', openMenu: 'Открыть меню',
       showPassword: 'Показать пароль', hidePassword: 'Скрыть пароль', madeBy: 'Разработано',
+      exportXlsx: 'Экспорт', exporting: 'Экспорт…', exportError: 'Не удалось экспортировать данные',
     },
     login: {
       title: 'Вход', note: 'Используйте аккаунт, выданный администратором.',
@@ -590,6 +592,7 @@ export const translations = {
       create: 'Yaratish', edit: "Tahrirlash", delete: "O'chirish", remove: "O'chirish", loading: 'Yuklanmoqda…',
       you: '(siz)', active: 'Faol', inactive: 'Faol emas', none: "Yo'q", logOut: 'Chiqish', close: 'Menyuni yopish', openMenu: 'Menyuni ochish',
       showPassword: "Parolni ko'rsatish", hidePassword: 'Parolni yashirish', madeBy: 'Ishlab chiqargan',
+      exportXlsx: 'Eksport', exporting: 'Eksport qilinmoqda…', exportError: "Ma'lumotlarni eksport qilib bo'lmadi",
     },
     login: {
       title: 'Kirish', note: 'Administrator bergan hisobdan foydalaning.',

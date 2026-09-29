@@ -23,6 +23,7 @@ import { isLmsApiConfigured, getLmsApiStatus, connectLmsApi, disconnectLmsApi, f
 import { syncResource, syncAll, clearCache as clearLmsCache } from './lmsSync.js';
 import { applyOverduePayments } from './paymentSweep.js';
 import { installConsoleCapture, getLogs, clearLogs, rawConsole } from './logStore.js';
+import { sendXlsx } from './exportXlsx.js';
 
 // Installed before any other startup code runs, so every console.log/warn/
 // error from here on (role seeding, bot startup, the payment sweep, every
@@ -372,6 +373,32 @@ app.get('/api/groups', requireAuth, (req, res) => {
   res.json({ items: groups.list().map(withStudentCount) });
 });
 
+app.get('/api/groups/export', requireAuth, (req, res) => {
+  const rows = groups.list().map(withStudentCount).map((g) => ({
+    name: g.name,
+    level: g.level,
+    mode: g.mode === 'online' ? 'Online' : 'Offline',
+    teachers: (g.teacherNames || []).join(', '),
+    studentCount: g.studentCount,
+    sessions: (g.sessions || [])
+      .map((s) => `${(Array.isArray(s.days) ? s.days : s.day ? [s.day] : []).join(',')} ${s.time || ''} @ ${s.room || ''}`.trim())
+      .join('; '),
+  }));
+  sendXlsx(res, 'groups.xlsx', [{
+    name: 'Groups',
+    columns: [
+      { header: 'Group', key: 'name', width: 24 },
+      { header: 'Level', key: 'level', width: 12 },
+      { header: 'Format', key: 'mode', width: 12 },
+      { header: 'Teacher(s)', key: 'teachers', width: 28 },
+      { header: 'Students', key: 'studentCount', width: 10 },
+      { header: 'Weekly sessions', key: 'sessions', width: 40 },
+    ],
+    rows,
+  }]);
+});
+
+
 // Groups need to pick which staff teach them, but assigning shouldn't
 // require the 'team' permission — just enough of the roster to build a
 // picker: id, name, and role. Limited to roles that can actually hold
@@ -484,6 +511,50 @@ app.get('/api/students', requireAuth, (req, res) => {
   const items = students.list().map(publicStudentRecord);
   res.json({ items: canSeeBilling ? items : items.map(redactStudent) });
 });
+
+// Full billing/parent detail, so this needs the same permission writes
+// already require rather than the redacted-view permission the plain
+// GET allows any signed-in role to use.
+app.get('/api/students/export', requireAuth, requirePermission('students'), (req, res) => {
+  const rows = students.list().map((s) => {
+    const group = groups.get(s.groupId);
+    return {
+      name: s.name,
+      group: group?.name || '',
+      level: group?.level || '',
+      paymentStatus: s.paymentStatus || '',
+      amountDue: s.amountDue || 0,
+      discount: s.discount || 0,
+      currency: s.currency || '',
+      dueDate: s.dueDate || '',
+      parentName: s.parentName || '',
+      parentRelation: s.parentRelation || '',
+      parentPhone: s.parentPhone || '',
+      parentEmail: s.parentEmail || '',
+      lastContact: s.lastContact || '',
+    };
+  });
+  sendXlsx(res, 'students.xlsx', [{
+    name: 'Students',
+    columns: [
+      { header: 'Student', key: 'name', width: 24 },
+      { header: 'Group', key: 'group', width: 20 },
+      { header: 'Level', key: 'level', width: 12 },
+      { header: 'Payment status', key: 'paymentStatus', width: 16 },
+      { header: 'Amount due', key: 'amountDue', width: 14 },
+      { header: 'Discount', key: 'discount', width: 12 },
+      { header: 'Currency', key: 'currency', width: 10 },
+      { header: 'Due date', key: 'dueDate', width: 14 },
+      { header: 'Parent name', key: 'parentName', width: 22 },
+      { header: 'Relation', key: 'parentRelation', width: 14 },
+      { header: 'Parent phone', key: 'parentPhone', width: 16 },
+      { header: 'Parent email', key: 'parentEmail', width: 24 },
+      { header: 'Last contact', key: 'lastContact', width: 18 },
+    ],
+    rows,
+  }]);
+});
+
 
 app.post('/api/students', requireAuth, requirePermission('students'), (req, res) => {
   const { name, groupId, paymentStatus, amountDue, discount, currency, dueDate, receiptUrl, parentName, parentRelation, parentPhone, parentEmail, lastContact } = req.body || {};
@@ -734,6 +805,76 @@ app.get('/api/lessons', requireAuth, requirePermission('lessons'), (req, res) =>
   res.json({ items });
 });
 
+app.get('/api/lessons/export', requireAuth, requirePermission('lessons'), (req, res) => {
+  let items = lessons.list();
+  if (isScopedToOwnGroups(req.auth)) {
+    const allowed = new Set(assignedGroupIds(req.auth.sub));
+    items = items.filter((l) => allowed.has(l.groupId));
+  }
+  const summaryRows = items.map((l) => {
+    const roster = students.list().filter((s) => s.groupId === l.groupId);
+    const records = roster.map((s) => l.attendance?.[s.id]);
+    const present = records.filter((r) => r?.present === true).length;
+    const absent = records.filter((r) => r?.present === false).length;
+    return {
+      period: l.period,
+      topic: l.topic,
+      group: groups.get(l.groupId)?.name || '',
+      status: l.status,
+      materials: (l.materials || []).length,
+      present,
+      absent,
+      notMarked: roster.length - present - absent,
+    };
+  });
+  const attendanceRows = [];
+  for (const l of items) {
+    const groupName = groups.get(l.groupId)?.name || '';
+    const roster = students.list().filter((s) => s.groupId === l.groupId);
+    for (const s of roster) {
+      const record = l.attendance?.[s.id];
+      const rating = l.ratings?.[s.id];
+      attendanceRows.push({
+        period: l.period,
+        topic: l.topic,
+        group: groupName,
+        student: s.name,
+        attendance: record ? (record.present ? 'Present' : 'Absent') : 'Not marked',
+        rating: rating?.stars || '',
+      });
+    }
+  }
+  sendXlsx(res, 'lessons.xlsx', [
+    {
+      name: 'Lessons',
+      columns: [
+        { header: 'Period', key: 'period', width: 16 },
+        { header: 'Topic', key: 'topic', width: 28 },
+        { header: 'Group', key: 'group', width: 20 },
+        { header: 'Status', key: 'status', width: 12 },
+        { header: 'Materials', key: 'materials', width: 10 },
+        { header: 'Present', key: 'present', width: 10 },
+        { header: 'Absent', key: 'absent', width: 10 },
+        { header: 'Not marked', key: 'notMarked', width: 12 },
+      ],
+      rows: summaryRows,
+    },
+    {
+      name: 'Attendance',
+      columns: [
+        { header: 'Period', key: 'period', width: 16 },
+        { header: 'Topic', key: 'topic', width: 28 },
+        { header: 'Group', key: 'group', width: 20 },
+        { header: 'Student', key: 'student', width: 24 },
+        { header: 'Attendance', key: 'attendance', width: 14 },
+        { header: 'Rating', key: 'rating', width: 10 },
+      ],
+      rows: attendanceRows,
+    },
+  ]);
+});
+
+
 app.post('/api/lessons', requireAuth, requirePermission('lessons'), (req, res) => {
   const { period, topic, groupId, status } = req.body || {};
   if (!period || !topic || !groupId) return res.status(400).json({ error: 'Period, topic, and group are required' });
@@ -840,6 +981,69 @@ app.get('/api/homework', requireAuth, (req, res) => {
   }
   res.json({ items: canSeeHomework ? items : items.map(redactHomework) });
 });
+
+app.get('/api/homework/export', requireAuth, requirePermission('homework'), (req, res) => {
+  let items = homework.list();
+  if (isScopedToOwnGroups(req.auth)) {
+    const allowed = new Set(assignedGroupIds(req.auth.sub));
+    items = items.filter((h) => allowed.has(h.groupId));
+  }
+  const summaryRows = items.map((h) => {
+    const roster = students.list().filter((s) => s.groupId === h.groupId);
+    const submittedCount = roster.filter((s) => h.submissions?.[s.id]?.submitted).length;
+    return {
+      title: h.title,
+      group: groups.get(h.groupId)?.name || '',
+      assignedDate: h.assignedDate,
+      dueDate: h.dueDate,
+      totalStudents: roster.length,
+      submittedCount,
+      completionPct: roster.length ? Math.round((submittedCount / roster.length) * 100) : 0,
+    };
+  });
+  const submissionRows = [];
+  for (const h of items) {
+    const groupName = groups.get(h.groupId)?.name || '';
+    const roster = students.list().filter((s) => s.groupId === h.groupId);
+    for (const s of roster) {
+      const sub = h.submissions?.[s.id];
+      submissionRows.push({
+        title: h.title,
+        group: groupName,
+        student: s.name,
+        submitted: sub?.submitted ? 'Yes' : 'No',
+        submittedAt: sub?.submittedAt || '',
+      });
+    }
+  }
+  sendXlsx(res, 'homework.xlsx', [
+    {
+      name: 'Assignments',
+      columns: [
+        { header: 'Title', key: 'title', width: 26 },
+        { header: 'Group', key: 'group', width: 20 },
+        { header: 'Assigned', key: 'assignedDate', width: 14 },
+        { header: 'Due', key: 'dueDate', width: 14 },
+        { header: 'Total students', key: 'totalStudents', width: 14 },
+        { header: 'Submitted', key: 'submittedCount', width: 12 },
+        { header: 'Completion %', key: 'completionPct', width: 14 },
+      ],
+      rows: summaryRows,
+    },
+    {
+      name: 'Submissions',
+      columns: [
+        { header: 'Title', key: 'title', width: 26 },
+        { header: 'Group', key: 'group', width: 20 },
+        { header: 'Student', key: 'student', width: 24 },
+        { header: 'Submitted', key: 'submitted', width: 12 },
+        { header: 'Submitted at', key: 'submittedAt', width: 22 },
+      ],
+      rows: submissionRows,
+    },
+  ]);
+});
+
 
 app.post('/api/homework', requireAuth, requirePermission('homework'), (req, res) => {
   const { title, groupId, assignedDate, dueDate } = req.body || {};

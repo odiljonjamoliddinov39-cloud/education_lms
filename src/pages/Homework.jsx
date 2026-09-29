@@ -9,7 +9,7 @@ import Avatar from '../components/Avatar.jsx';
 import FileManager from '../components/FileManager.jsx';
 import FilePreviewModal from '../components/FilePreviewModal.jsx';
 import Modal from '../components/Modal.jsx';
-import { IconPlus, IconEdit, IconTrash, IconDownload } from '../components/icons.jsx';
+import { IconPlus, IconEdit, IconTrash, IconDownload, IconSheet } from '../components/icons.jsx';
 
 const emptyForm = { title: '', groupId: '', assignedDate: '', dueDate: '' };
 
@@ -115,6 +115,18 @@ export default function Homework() {
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(() => new Set());
   const [expandedSubmissions, setExpandedSubmissions] = useState(() => new Set());
+  const [exporting, setExporting] = useState(false);
+
+  async function onExport() {
+    setExporting(true);
+    try {
+      await downloadFile('/homework/export', 'homework.xlsx');
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : t('common.exportError'));
+    } finally {
+      setExporting(false);
+    }
+  }
 
   function rosterFor(groupId) {
     return students.filter((s) => s.groupId === groupId);
@@ -193,6 +205,11 @@ export default function Homework() {
     <div className="content">
       <div className="section__head">
         <span className="section__title">{hw_.title}</span>
+        {canEdit && (
+          <button className="btn btn--ghost btn--sm" onClick={onExport} disabled={exporting}>
+            <IconSheet /> {exporting ? t('common.exporting') : t('common.exportXlsx')}
+          </button>
+        )}
         <button className="btn btn--primary btn--sm" onClick={startCreate} disabled={groups.length === 0}>
           <IconPlus /> {hw_.newAssignment}
         </button>

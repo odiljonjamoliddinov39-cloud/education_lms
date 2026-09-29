@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { api, ApiError } from '../api.js';
+import { api, ApiError, downloadFile } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
+import { useAuth } from '../auth/AuthContext.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
 import Modal from '../components/Modal.jsx';
-import { IconPlus, IconEdit, IconTrash, IconLink } from '../components/icons.jsx';
+import { IconPlus, IconEdit, IconTrash, IconLink, IconSheet } from '../components/icons.jsx';
 
 function initialsFor(name) {
   return name.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
@@ -24,6 +25,8 @@ const emptyForm = {
 };
 
 export default function Students({ initialFilter, onConsumeInitialFilter, initialHighlightId, onConsumeInitialHighlight }) {
+  const { role } = useAuth();
+  const canExport = Boolean(role?.permissions?.students);
   const { t, tr } = useLanguage();
   const st = tr.students;
   const fl = tr.fields;
@@ -66,6 +69,18 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  async function onExport() {
+    setExporting(true);
+    try {
+      await downloadFile('/students/export', 'students.xlsx');
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : t('common.exportError'));
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const counts = useMemo(() => {
     const c = { all: students.length, paid: 0, pending: 0, overdue: 0 };
@@ -149,6 +164,11 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
             </button>
           ))}
         </div>
+        {canExport && (
+          <button className="btn btn--ghost btn--sm" onClick={onExport} disabled={exporting}>
+            <IconSheet /> {exporting ? t('common.exporting') : t('common.exportXlsx')}
+          </button>
+        )}
         <button className="btn btn--primary btn--sm" onClick={startCreate} disabled={groups.length === 0}>
           <IconPlus /> {st.addStudent}
         </button>
