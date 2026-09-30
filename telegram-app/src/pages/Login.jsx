@@ -3,7 +3,7 @@ import { login } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import PasswordInput from '../components/PasswordInput.jsx';
 
-export default function Login({ onSuccess }) {
+export default function Login({ onSuccess, onBack }) {
   const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -26,6 +26,11 @@ export default function Login({ onSuccess }) {
 
   return (
     <div className="center-screen">
+      {onBack && (
+        <button type="button" className="back-btn" onClick={onBack} style={{ alignSelf: 'flex-start' }}>
+          ← {t('common.back')}
+        </button>
+      )}
       <form className="card login-form" onSubmit={onSubmit}>
         <h2 style={{ margin: 0 }}>{t('login.title')}</h2>
         <p className="muted" style={{ margin: '0 0 4px' }}>{t('login.subtitle')}</p>

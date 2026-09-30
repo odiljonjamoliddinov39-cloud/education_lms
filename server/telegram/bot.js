@@ -211,6 +211,15 @@ export function createInviteLink(chatId, name) {
   return withRetry(() => requireBot().telegram.createChatInviteLink(chatId, { name, creates_join_request: true }));
 }
 
+// A direct one-time-use invite link (no join-request step) — used by the
+// Mini App's self-registration flow, where joining an online group is
+// immediate rather than gated by this app's payment status. member_limit
+// and creates_join_request are mutually exclusive on Telegram's side, so
+// this is a genuinely different link type from createInviteLink above.
+export function createOneTimeInviteLink(chatId, name) {
+  return withRetry(() => requireBot().telegram.createChatInviteLink(chatId, { name, member_limit: 1 }));
+}
+
 export function approveJoin(chatId, userId) {
   return withRetry(() => requireBot().telegram.approveChatJoinRequest(chatId, userId));
 }
