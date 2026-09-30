@@ -11,7 +11,7 @@ const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MIN_SESSION_DAYS = 3;
 const MAX_SESSION_DAYS = 5;
 const emptySession = () => ({ days: [], time: '', room: '' });
-const emptyForm = () => ({ name: '', level: '', mode: 'offline', teacherIds: [], sessions: [emptySession()] });
+const emptyForm = () => ({ name: '', level: '', mode: 'offline', tgChatId: '', teacherIds: [], sessions: [emptySession()] });
 
 // Older records may still carry a single `day` string from before
 // multi-day sessions — normalize those into the `days` array shape.
@@ -37,6 +37,7 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [tgBusyId, setTgBusyId] = useState(null);
 
   async function onExport() {
     setExporting(true);
@@ -74,6 +75,7 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
       name: g.name,
       level: g.level,
       mode: g.mode === 'online' ? 'online' : 'offline',
+      tgChatId: g.tgChatId || '',
       teacherIds: g.teacherIds || [],
       sessions: (g.sessions.length ? g.sessions : [emptySession()]).map(normalizeSession),
     });
@@ -141,6 +143,41 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
     }
   }
 
+  async function onGenerateInviteLink(g) {
+    setTgBusyId(g.id);
+    try {
+      await api(`/groups/${g.id}/tg-invite-link`, { method: 'POST' });
+      await refresh();
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : gr.tgErrorGeneric);
+    } finally {
+      setTgBusyId(null);
+    }
+  }
+
+  async function onCopyInviteLink(link) {
+    try {
+      await navigator.clipboard.writeText(link);
+    } catch {
+      // Clipboard API can be unavailable (permissions, non-secure context)
+      // — the link text is still visible and selectable either way.
+    }
+  }
+
+  async function onPostOnboardingMessage(g) {
+    const deadline = prompt(gr.onboardingDeadlinePrompt);
+    if (!deadline) return;
+    setTgBusyId(g.id);
+    try {
+      await api(`/groups/${g.id}/tg-onboarding-message`, { method: 'POST', body: { deadline } });
+      alert(gr.onboardingPosted);
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : gr.tgErrorGeneric);
+    } finally {
+      setTgBusyId(null);
+    }
+  }
+
   return (
     <div className="content">
       <div className="section__head">
@@ -194,6 +231,16 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
               </label>
             </div>
           </div>
+
+          <label className="field">
+            <span>{gr.tgChatId}</span>
+            <input
+              value={form.tgChatId}
+              onChange={(e) => setForm({ ...form, tgChatId: e.target.value })}
+              placeholder="-1001234567890"
+            />
+            <span className="section__note">{gr.tgChatIdHint}</span>
+          </label>
 
           <div className="field">
             <span>{gr.instructor}</span>
@@ -294,6 +341,35 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
                 ))}
                 {g.sessions.length === 0 && <li className="section__note">{gr.noSessions}</li>}
               </ul>
+
+              {canEdit && g.tgChatId && (
+                <div className="group-card__tg">
+                  <span className="section__note mono">{gr.tgChatId}: {g.tgChatId}</span>
+                  <div className="row-actions" style={{ marginTop: 6, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--sm"
+                      disabled={tgBusyId === g.id}
+                      onClick={() => onGenerateInviteLink(g)}
+                    >
+                      {g.tgInviteLink ? gr.regenerateInviteLink : gr.generateInviteLink}
+                    </button>
+                    {g.tgInviteLink && (
+                      <button type="button" className="btn btn--ghost btn--sm" onClick={() => onCopyInviteLink(g.tgInviteLink)}>
+                        {gr.copyLink}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--sm"
+                      disabled={tgBusyId === g.id}
+                      onClick={() => onPostOnboardingMessage(g)}
+                    >
+                      {gr.postOnboarding}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ))}
         </div>

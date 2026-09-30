@@ -1,14 +1,27 @@
 import path from 'node:path';
 import bcrypt from 'bcryptjs';
 import { requireAuth, requireRole, signPortalToken } from '../auth.js';
-import { groups, students, lessons, homework } from '../entities.js';
+import { groups, students, lessons, homework, tgAccessLog } from '../entities.js';
 import { getParentAccount, studentsForParent, verifyParentLogin, setParentTelegramChatId } from '../parentAccounts.js';
 import { UPLOAD_DIR, upload, handleUploadError, buildFileMeta } from '../uploads.js';
 import { verifyInitData } from './initData.js';
+import { initialAccessStatus } from './accessControl.js';
+import { createOneTimeInviteLink } from './bot.js';
 import {
   findOrCreateConversation, listMessages, addMessage, markRead,
   setTyping, isTyping, getMessageFile, conversationSummaryForParty,
 } from '../conversations.js';
+
+// Telegram self-registration (Online/Offline picker) name matching — case
+// and whitespace insensitive, scoped to one group so a same-named student
+// in a different group is never matched by mistake.
+function normalizeName(value) {
+  return (value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+function findStudentInGroupByName(groupId, name) {
+  const target = normalizeName(name);
+  return students.list().find((s) => s.groupId === groupId && normalizeName(s.name) === target) || null;
+}
 
 function verifyStudentLogin(email, password) {
   const student = students.list().find((s) => s.studentEmail && s.studentEmail.toLowerCase() === email.toLowerCase());
@@ -29,6 +42,11 @@ function publicStudent(s) {
     amountDue: s.amountDue,
     dueDate: s.dueDate,
     rating: s.rating || 0,
+    // Only meaningful once this student has gone through Flow 1
+    // (linking their Telegram chat) — undefined otherwise, which the
+    // Mini App treats the same as "not set up yet".
+    telegramAccessStatus: s.telegramAccessStatus || null,
+    tgInviteLink: group?.tgInviteLink || null,
   };
 }
 
@@ -166,10 +184,105 @@ export function registerTelegramRoutes(app) {
       return res.json({ ok: true });
     }
     if (req.auth.role === 'student') {
-      students.update(req.auth.sub, { telegramChatId: result.chatId });
+      const student = students.get(req.auth.sub);
+      const patch = { telegramChatId: result.chatId };
+      // Only stamp a starting access status the very first time this
+      // student links — re-linking (a new device, reopening the app)
+      // must never reset an already-tracked overdue/revoked status back
+      // to active, or Flow 3's removal could be undone just by opening
+      // the Mini App again without actually paying.
+      if (!student?.telegramAccessStatus) patch.telegramAccessStatus = initialAccessStatus(student || {});
+      students.update(req.auth.sub, patch);
       return res.json({ ok: true });
     }
     res.status(401).json({ error: 'Session invalid' });
+  });
+
+  // ---------- Self-registration (Online/Offline picker, no account yet) ----------
+  // Lists this academy's groups for the picker — public (nothing here is
+  // sensitive: a name and level a prospective student would ask staff for
+  // anyway), scoped by mode since the two registration flows show
+  // different group lists.
+  app.get('/api/telegram/register/groups', (req, res) => {
+    const wantOnline = req.query.mode === 'online';
+    const items = groups
+      .list()
+      .filter((g) => (g.mode === 'online') === wantOnline)
+      .map((g) => ({ id: g.id, name: g.name, level: g.level || null }));
+    res.json({ items });
+  });
+
+  // Resolves a Telegram user to a student record — by exact name match
+  // within the chosen group (offline: create if no match; online +
+  // "existing": match only, no create) or by creating a fresh record
+  // (offline no-match, or online + "new") — then links telegramChatId,
+  // exactly like /link-chat above but for a user with no portal account
+  // yet. initData is verified the same way; nothing here trusts a
+  // client-supplied chat id.
+  app.post('/api/telegram/register', async (req, res) => {
+    const { mode, groupId, name, isNew, initData } = req.body || {};
+    const botToken = process.env.TELEGRAM_BOT_TOKEN;
+    const verified = verifyInitData(initData, botToken);
+    if (!verified.ok) {
+      console.warn(`Telegram self-registration rejected (${verified.reason})`);
+      return res.status(400).json({ error: 'Could not verify Telegram data' });
+    }
+    const chatId = verified.chatId;
+
+    const wantOnline = mode === 'online';
+    const group = groups.get(groupId);
+    if (!group || (group.mode === 'online') !== wantOnline) {
+      return res.status(400).json({ error: 'Group not found' });
+    }
+
+    const trimmedName = (name || '').trim();
+    if (!trimmedName) return res.status(400).json({ error: 'Name is required' });
+
+    let student = findStudentInGroupByName(group.id, trimmedName);
+
+    if (student) {
+      if (student.telegramChatId && String(student.telegramChatId) !== String(chatId)) {
+        return res.status(409).json({ error: 'This name is already linked to a different Telegram account. Contact the academy for help.' });
+      }
+    } else {
+      if (wantOnline && isNew !== true) {
+        return res.status(404).json({ error: "No student with that name found in this group. Check the spelling, or choose “New student” instead." });
+      }
+      student = students.create({
+        name: trimmedName,
+        groupId: group.id,
+        paymentStatus: 'pending',
+        amountDue: 0,
+        discount: 0,
+        currency: 'UZS',
+        dueDate: '',
+      });
+    }
+
+    const patch = { telegramChatId: chatId };
+    // Same rule as /link-chat: never reset an already-tracked
+    // overdue/revoked status back to active just by registering again.
+    if (!student.telegramAccessStatus) patch.telegramAccessStatus = initialAccessStatus(student);
+    student = students.update(student.id, patch);
+
+    tgAccessLog.create({ studentId: student.id, groupId: group.id, action: 'self_registered', reason: mode });
+
+    // Online groups hand out a direct one-time join link (no approval
+    // step) rather than routing through the payment-gated join-request
+    // flow — non-fatal if it can't be created (bot not admin yet, chat id
+    // not set): registration still succeeds, just without a link to show.
+    let inviteLink = null;
+    if (wantOnline && group.tgChatId && botToken) {
+      try {
+        const link = await createOneTimeInviteLink(group.tgChatId, `Register ${student.id}`);
+        inviteLink = link.invite_link;
+      } catch (err) {
+        console.warn(`Could not create a one-time invite link for group ${group.id}:`, err.message);
+      }
+    }
+
+    const token = signPortalToken({ id: student.id, role: 'student' });
+    res.json({ token, role: 'student', profile: publicStudent(student), inviteLink });
   });
 
   // ---------- Parent ----------

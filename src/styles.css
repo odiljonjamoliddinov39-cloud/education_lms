@@ -379,6 +379,7 @@ tbody tr:hover { background: var(--surface-2); }
 .group-card__stack { display: flex; }
 .group-card__stack .avatar { width: 24px; height: 24px; font-size: 9.5px; margin-left: -8px; border: 2px solid var(--surface); }
 .group-card__stack .avatar:first-child { margin-left: 0; }
+.group-card__tg { border-top: 1px solid var(--line); padding-top: 10px; }
 .timetable { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 7px; }
 .timetable li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font: 500 12px 'IBM Plex Sans'; }
 .timetable .day { color: var(--ink); font-weight: 600; }

@@ -21,3 +21,14 @@ export function initWebApp() {
   webApp.ready();
   webApp.expand();
 }
+
+// A join-request invite link is a t.me URL — openTelegramLink hands it to
+// Telegram's own client rather than the WebView's browser, which is what
+// actually lets the group's join-request flow (and the bot's
+// approve/decline) trigger correctly. Falls back to a plain new tab
+// outside Telegram (e.g. testing this page in a desktop browser).
+export function openTelegramLink(url) {
+  const webApp = getWebApp();
+  if (webApp?.openTelegramLink) webApp.openTelegramLink(url);
+  else window.open(url, '_blank');
+}

@@ -3,16 +3,27 @@ import { initWebApp, getInitData } from './telegram.js';
 import { whoami, setToken, getToken, api } from './api.js';
 import { useLanguage } from './i18n/LanguageContext.jsx';
 import LangToggle from './components/LangToggle.jsx';
+import Splash from './components/Splash.jsx';
+import Register from './pages/Register.jsx';
 import Login from './pages/Login.jsx';
 import ParentView from './pages/ParentView.jsx';
 import StudentView from './pages/StudentView.jsx';
 import Chat from './pages/Chat.jsx';
+
+const SPLASH_MS = 5000;
 
 export default function App() {
   const { t } = useLanguage();
   const [state, setState] = useState({ status: 'loading', role: null });
   const [view, setView] = useState('main');
   const [unread, setUnread] = useState(0);
+  const [showSplash, setShowSplash] = useState(true);
+  const [showEmailLogin, setShowEmailLogin] = useState(false);
+
+  useEffect(() => {
+    const id = setTimeout(() => setShowSplash(false), SPLASH_MS);
+    return () => clearTimeout(id);
+  }, []);
 
   function restoreSession() {
     setState({ status: 'loading', role: null });
@@ -39,13 +50,8 @@ export default function App() {
   useEffect(() => {
     if (state.status !== 'ready') return;
     const initData = getInitData();
-    if (!initData) {
-      alert('DEBUG: no Telegram initData present on this launch');
-      return;
-    }
-    api('/telegram/link-chat', { method: 'POST', body: { initData } })
-      .then(() => alert('DEBUG: link-chat succeeded'))
-      .catch((err) => alert(`DEBUG: link-chat failed — ${err.message} (status ${err.status})`));
+    if (!initData) return;
+    api('/telegram/link-chat', { method: 'POST', body: { initData } }).catch(() => {});
   }, [state.status]);
 
   // Background-polls the unread count so the chat icon carries a badge
@@ -75,7 +81,10 @@ export default function App() {
     setToken(null);
     setState({ status: 'login', role: null });
     setView('main');
+    setShowEmailLogin(false);
   }
+
+  if (showSplash) return <Splash />;
 
   return (
     <div className="app">
@@ -101,7 +110,12 @@ export default function App() {
         <div className="center-screen"><p className="muted">{t('common.loading')}</p></div>
       )}
 
-      {state.status === 'login' && <Login onSuccess={handleLoginSuccess} />}
+      {state.status === 'login' && showEmailLogin && (
+        <Login onSuccess={handleLoginSuccess} onBack={() => setShowEmailLogin(false)} />
+      )}
+      {state.status === 'login' && !showEmailLogin && (
+        <Register onSuccess={handleLoginSuccess} onUseLogin={() => setShowEmailLogin(true)} />
+      )}
 
       {state.status === 'ready' && view === 'chat' && <Chat onUnreadChange={setUnread} />}
       {state.status === 'ready' && view === 'main' && state.role === 'parent' && <ParentView />}

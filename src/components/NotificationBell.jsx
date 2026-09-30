@@ -13,6 +13,8 @@ function describe(n, no) {
       return no.paymentOverdue(n.meta.studentName);
     case 'event_created':
       return no.eventCreated(n.meta.createdByName, n.meta.title);
+    case 'telegram_access_error':
+      return no.telegramAccessError(n.meta.groupName);
     default:
       return '';
   }
