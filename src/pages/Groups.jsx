@@ -216,7 +216,7 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
                   type="radio"
                   name="group-mode"
                   checked={form.mode === 'offline'}
-                  onChange={() => setForm({ ...form, mode: 'offline' })}
+                  onChange={() => setForm({ ...form, mode: 'offline', tgChatId: '' })}
                 />
                 {gr.modeOffline}
               </label>
@@ -232,15 +232,17 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
             </div>
           </div>
 
-          <label className="field">
-            <span>{gr.tgChatId}</span>
-            <input
-              value={form.tgChatId}
-              onChange={(e) => setForm({ ...form, tgChatId: e.target.value })}
-              placeholder="-1001234567890"
-            />
-            <span className="section__note">{gr.tgChatIdHint}</span>
-          </label>
+          {form.mode === 'online' && (
+            <label className="field">
+              <span>{gr.tgChatId}</span>
+              <input
+                value={form.tgChatId}
+                onChange={(e) => setForm({ ...form, tgChatId: e.target.value })}
+                placeholder="-1001234567890"
+              />
+              <span className="section__note">{gr.tgChatIdHint}</span>
+            </label>
+          )}
 
           <div className="field">
             <span>{gr.instructor}</span>
@@ -342,7 +344,7 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
                 {g.sessions.length === 0 && <li className="section__note">{gr.noSessions}</li>}
               </ul>
 
-              {canEdit && g.tgChatId && (
+              {canEdit && g.mode === 'online' && g.tgChatId && (
                 <div className="group-card__tg">
                   <span className="section__note mono">{gr.tgChatId}: {g.tgChatId}</span>
                   <div className="row-actions" style={{ marginTop: 6, flexWrap: 'wrap' }}>
