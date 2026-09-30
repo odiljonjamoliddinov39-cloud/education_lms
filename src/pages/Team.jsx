@@ -283,6 +283,8 @@ function TelegramAccessPanel({ tm }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [sweepBusy, setSweepBusy] = useState(false);
+  const [sweepMessage, setSweepMessage] = useState('');
 
   async function refresh() {
     setLoading(true);
@@ -312,6 +314,19 @@ function TelegramAccessPanel({ tm }) {
     }
   }
 
+  async function onRunSweep() {
+    setSweepMessage('');
+    setSweepBusy(true);
+    try {
+      await api('/settings/telegram-access/run-sweep', { method: 'POST' });
+      setSweepMessage(tg.sweepRanOk);
+    } catch (err) {
+      setSweepMessage(err instanceof ApiError ? err.message : tg.errorGeneric);
+    } finally {
+      setSweepBusy(false);
+    }
+  }
+
   return (
     <div className="content" style={{ marginTop: 28 }}>
       <div className="section__head">
@@ -332,6 +347,14 @@ function TelegramAccessPanel({ tm }) {
           </div>
           {!status.enabled && <div className="section__note" style={{ marginTop: 10 }}>{tg.offHint}</div>}
           {error && <div className="login__error" style={{ marginTop: 10 }}>{error}</div>}
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--line)' }}>
+            <div className="section__note">{tg.sweepHint}</div>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={onRunSweep} disabled={sweepBusy}>
+              {sweepBusy ? tg.saving : tg.runSweepNow}
+            </button>
+          </div>
+          {sweepMessage && <div className="section__note" style={{ marginTop: 8 }}>{sweepMessage}</div>}
         </div>
       )}
     </div>

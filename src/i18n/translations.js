@@ -86,6 +86,9 @@ export const translations = {
         graceDaysNote: (days) => `Runs daily at 09:00 (Asia/Tashkent). Grace period: ${days} day${days === 1 ? '' : 's'} after the due date.`,
         offHint: "Leave this off until every group's chat id is set, existing members have had a chance to register, and old invite links are revoked — turning it on before then can remove real students who never had a chance to link their account.",
         errorGeneric: 'Could not save this setting',
+        sweepHint: 'For testing: runs the same warn/revoke pass as the scheduled job, right now — works whether the toggle above is on or off.',
+        runSweepNow: 'Run sweep now',
+        sweepRanOk: 'Sweep ran successfully.',
       },
     },
     logs: {
@@ -385,6 +388,9 @@ export const translations = {
         graceDaysNote: (days) => `Запускается ежедневно в 09:00 (Ташкент). Льготный период: ${days} дн. после срока оплаты.`,
         offHint: 'Не включайте это, пока не указан chat id каждой группы, текущим участникам не дана возможность зарегистрироваться, а старые ссылки-приглашения не отозваны — включение раньше времени может удалить реальных студентов, которые ещё не успели привязать аккаунт.',
         errorGeneric: 'Не удалось сохранить эту настройку',
+        sweepHint: 'Для тестирования: запускает тот же цикл предупреждения/удаления, что и плановая задача, прямо сейчас — работает независимо от переключателя выше.',
+        runSweepNow: 'Запустить сейчас',
+        sweepRanOk: 'Задача выполнена успешно.',
       },
     },
     logs: {
@@ -681,6 +687,9 @@ export const translations = {
         graceDaysNote: (days) => `Har kuni soat 09:00 da ishga tushadi (Toshkent). Imtiyoz muddati: to'lov sanasidan keyin ${days} kun.`,
         offHint: "Har bir guruhning chat id'si kiritilmaguncha, mavjud a'zolarga ro'yxatdan o'tish imkoni berilmaguncha va eski taklif havolalari bekor qilinmaguncha buni yoqmang — vaqtidan oldin yoqish hali akkauntini bog'lamagan haqiqiy o'quvchilarni chiqarib yuborishi mumkin.",
         errorGeneric: "Bu sozlamani saqlab bo'lmadi",
+        sweepHint: "Sinov uchun: rejalashtirilgan vazifa bilan bir xil ogohlantirish/chiqarish jarayonini hozir ishga tushiradi — yuqoridagi tugma yoqilgan yoki o'chirilganidan qat'i nazar ishlaydi.",
+        runSweepNow: 'Hozir ishga tushirish',
+        sweepRanOk: "Vazifa muvaffaqiyatli bajarildi.",
       },
     },
     logs: {

@@ -311,6 +311,19 @@ app.put('/api/settings/telegram-access', requireAuth, requirePermission('team'),
   res.json({ enabled: Boolean(getSetting('telegramAccessSweepEnabled')) });
 });
 
+// Manual sweep trigger for testing — runs the exact same warn/revoke pass
+// as the 09:00 cron job, on demand, regardless of the toggle above (which
+// only gates the *scheduled* run). Lets an admin verify the flow against a
+// real test student/group without waiting for the actual cron tick.
+app.post('/api/settings/telegram-access/run-sweep', requireAuth, requirePermission('team'), async (req, res) => {
+  try {
+    await runDailyAccessSweep();
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ---------- Online-groups LMS integration settings (team permission) ----------
 // A separate system (a different Toshqondiy Academy offering — online
 // rather than in-person groups) exposes a read-only API keyed by a single
