@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -180,14 +180,19 @@ function UtelPanel({ tm }) {
   const [form, setForm] = useState({ domain: '', email: '', password: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const loadedOnce = useRef(false);
 
+  // Only the first load shows the loading state — refreshing after a
+  // disconnect must update the status card in place, not hide it and
+  // bring it back, which shifts the page under the reader.
   async function refresh() {
-    setLoading(true);
+    if (!loadedOnce.current) setLoading(true);
     try {
       setStatus(await api('/settings/utel'));
     } catch (err) {
       setError(err.message);
     } finally {
+      loadedOnce.current = true;
       setLoading(false);
     }
   }
@@ -368,14 +373,18 @@ function LmsApiPanel({ tm }) {
   const [apiKey, setApiKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const loadedOnce = useRef(false);
 
+  // Only the first load shows the loading state — same reasoning as
+  // UtelPanel's refresh() above.
   async function refresh() {
-    setLoading(true);
+    if (!loadedOnce.current) setLoading(true);
     try {
       setStatus(await api('/settings/lms-api'));
     } catch (err) {
       setError(err.message);
     } finally {
+      loadedOnce.current = true;
       setLoading(false);
     }
   }
@@ -473,9 +482,14 @@ export default function Team() {
   const [editForm, setEditForm] = useState(null);
   const [editError, setEditError] = useState('');
   const [editBusy, setEditBusy] = useState(false);
+  const loadedOnce = useRef(false);
 
+  // Only the first load shows the loading state — creating an account,
+  // saving an edit, or changing someone's role all call refresh(), and
+  // re-showing "Loading accounts…" each time would swap the whole table
+  // out and scroll the page back to the top on every edit.
   async function refresh() {
-    setLoading(true);
+    if (!loadedOnce.current) setLoading(true);
     try {
       const { users } = await api('/users');
       setUsers(users);
@@ -483,6 +497,7 @@ export default function Team() {
     } catch (err) {
       setError(err.message);
     } finally {
+      loadedOnce.current = true;
       setLoading(false);
     }
   }

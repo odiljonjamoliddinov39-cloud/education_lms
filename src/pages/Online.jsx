@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, downloadFile } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Tag from '../components/Tag.jsx';
@@ -24,9 +24,14 @@ function pickAny(obj, keys) {
 // every tab renders the same friendly way rather than as an error.
 function useOnlineResource(path, enabled) {
   const [state, setState] = useState({ data: null, loading: false, error: '', notConnected: false });
+  const loadedOnce = useRef(false);
 
+  // Only the first load for a given path shows the loading state —
+  // StatusBlock below swaps a tab's whole content out for a loading
+  // message while loading is true, so re-showing it on every "Sync now"
+  // reload would collapse that tab's content and scroll the page back up.
   async function load() {
-    setState((s) => ({ ...s, loading: true, error: '', notConnected: false }));
+    setState((s) => ({ ...s, loading: !loadedOnce.current, error: '', notConnected: false }));
     try {
       const data = await api(path);
       setState({ data, loading: false, error: '', notConnected: false });
@@ -36,10 +41,13 @@ function useOnlineResource(path, enabled) {
       } else {
         setState({ data: null, loading: false, error: err instanceof ApiError ? err.message : 'Something went wrong', notConnected: false });
       }
+    } finally {
+      loadedOnce.current = true;
     }
   }
 
   useEffect(() => {
+    loadedOnce.current = false;
     if (enabled && path) load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, path]);
