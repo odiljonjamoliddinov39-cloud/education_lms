@@ -403,11 +403,21 @@ function withStudentCount(group) {
 
 // ---------- Groups (read: any signed-in role · write: groups permission) ----------
 app.get('/api/groups', requireAuth, (req, res) => {
-  res.json({ items: groups.list().map(withStudentCount) });
+  let items = groups.list();
+  if (scopedToOwnTeaching(req.auth)) {
+    const allowed = new Set(assignedGroupIds(req.auth.sub));
+    items = items.filter((g) => allowed.has(g.id));
+  }
+  res.json({ items: items.map(withStudentCount) });
 });
 
 app.get('/api/groups/export', requireAuth, (req, res) => {
-  const rows = groups.list().map(withStudentCount).map((g) => ({
+  let exportable = groups.list();
+  if (scopedToOwnTeaching(req.auth)) {
+    const allowed = new Set(assignedGroupIds(req.auth.sub));
+    exportable = exportable.filter((g) => allowed.has(g.id));
+  }
+  const rows = exportable.map(withStudentCount).map((g) => ({
     name: g.name,
     level: g.level,
     mode: g.mode === 'online' ? 'Online' : 'Offline',
@@ -597,12 +607,18 @@ function publicStudentRecord(s) {
 
 // ---------- Students & payments ----------
 // Read is open to any signed-in role — teachers need the roster to monitor
-// homework/lessons for their groups — but only the fields above are
-// redacted unless the requester's role has the students permission.
-// Writes stay fully gated by that permission.
+// homework/lessons for their groups, but only *their* groups' roster, not
+// the whole academy's (see scopedToOwnTeaching) — and only the fields
+// above are redacted unless the requester's role has the students
+// permission. Writes stay fully gated by that permission.
 app.get('/api/students', requireAuth, (req, res) => {
   const canSeeBilling = hasPermission(req.auth.role, 'students');
-  const items = students.list().map(publicStudentRecord);
+  let roster = students.list();
+  if (scopedToOwnTeaching(req.auth)) {
+    const allowed = new Set(assignedGroupIds(req.auth.sub));
+    roster = roster.filter((s) => allowed.has(s.groupId));
+  }
+  const items = roster.map(publicStudentRecord);
   res.json({ items: canSeeBilling ? items : items.map(redactStudent) });
 });
 
@@ -865,6 +881,18 @@ function assignedGroupIds(userId) {
 }
 function canManageGroup(req, groupId) {
   return !isScopedToOwnGroups(req.auth) || assignedGroupIds(req.auth.sub).includes(groupId);
+}
+
+// A plain teaching role (lessons/homework/ratings — no 'groups' or
+// 'students' permission) should only ever see the groups and students it
+// personally teaches: the group and student pickers on the Lessons and
+// Homework pages were pulling the academy's entire roster instead, so a
+// teacher could (and the UI would even suggest they should) assign
+// homework against a colleague's group. A role whose job spans groups
+// broadly — it can manage groups itself, or manage student enrollment/
+// payments (Sales Manager) — still needs the full list, same as before.
+function scopedToOwnTeaching(auth) {
+  return isScopedToOwnGroups(auth) && !hasPermission(auth.role, 'students') && !hasPermission(auth.role, 'groups');
 }
 
 // ---------- Lessons & materials (read/write: lessons permission, scoped to assigned groups) ----------
