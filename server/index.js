@@ -411,13 +411,8 @@ app.get('/api/groups', requireAuth, (req, res) => {
   res.json({ items: items.map(withStudentCount) });
 });
 
-app.get('/api/groups/export', requireAuth, (req, res) => {
-  let exportable = groups.list();
-  if (scopedToOwnTeaching(req.auth)) {
-    const allowed = new Set(assignedGroupIds(req.auth.sub));
-    exportable = exportable.filter((g) => allowed.has(g.id));
-  }
-  const rows = exportable.map(withStudentCount).map((g) => ({
+app.get('/api/groups/export', requireAuth, requirePermission('groups'), (req, res) => {
+  const rows = groups.list().map(withStudentCount).map((g) => ({
     name: g.name,
     level: g.level,
     mode: g.mode === 'online' ? 'Online' : 'Offline',
