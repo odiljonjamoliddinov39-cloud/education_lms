@@ -160,6 +160,7 @@ export const translations = {
       receiptUrl: 'Receipt link', receiptUrlPlaceholder: 'Link to the payment receipt (optional)',
       parentName: 'Parent / guardian name', relation: 'Relation', relationPlaceholder: 'Mother / Father',
       parentPhone: 'Parent phone', parentEmail: 'Parent email',
+      guardianPhone: "Representative's phone number",
       lastContact: 'Last contact (free text)', lastContactPlaceholder: 'Oct 30',
     },
     students: {
@@ -462,6 +463,7 @@ export const translations = {
       receiptUrl: 'Ссылка на чек', receiptUrlPlaceholder: 'Ссылка на квитанцию об оплате (необязательно)',
       parentName: 'Имя родителя', relation: 'Кем приходится', relationPlaceholder: 'Мать / Отец',
       parentPhone: 'Телефон родителя', parentEmail: 'Email родителя',
+      guardianPhone: 'Номер телефона представителя',
       lastContact: 'Последний контакт (текст)', lastContactPlaceholder: '30 окт',
     },
     students: {
@@ -761,6 +763,7 @@ export const translations = {
       receiptUrl: 'Chek havolasi', receiptUrlPlaceholder: "To'lov chekiga havola (ixtiyoriy)",
       parentName: 'Ota-ona ismi', relation: 'Qarindoshlik', relationPlaceholder: 'Ona / Ota',
       parentPhone: 'Ota-ona telefoni', parentEmail: 'Ota-ona email',
+      guardianPhone: 'Vakil Telefon Raqami',
       lastContact: "So'nggi aloqa (matn)", lastContactPlaceholder: '30-oktabr',
     },
     students: {

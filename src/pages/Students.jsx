@@ -220,20 +220,8 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
               <input value={form.receiptUrl} onChange={(e) => setForm({ ...form, receiptUrl: e.target.value })} placeholder={fl.receiptUrlPlaceholder} />
             </label>
             <label className="field">
-              <span>{fl.parentName}</span>
-              <input value={form.parentName} onChange={(e) => setForm({ ...form, parentName: e.target.value })} />
-            </label>
-            <label className="field">
-              <span>{fl.relation}</span>
-              <input value={form.parentRelation} onChange={(e) => setForm({ ...form, parentRelation: e.target.value })} placeholder={fl.relationPlaceholder} />
-            </label>
-            <label className="field">
-              <span>{fl.parentPhone}</span>
+              <span>{fl.guardianPhone}</span>
               <input value={form.parentPhone} onChange={(e) => setForm({ ...form, parentPhone: e.target.value })} />
-            </label>
-            <label className="field">
-              <span>{fl.parentEmail}</span>
-              <input type="email" value={form.parentEmail} onChange={(e) => setForm({ ...form, parentEmail: e.target.value })} />
             </label>
             <label className="field">
               <span>{fl.lastContact}</span>
