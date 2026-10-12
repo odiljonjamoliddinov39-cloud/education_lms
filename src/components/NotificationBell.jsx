@@ -8,7 +8,7 @@ function describe(n, no) {
     case 'message':
       return no.message(n.meta.partyName, n.meta.preview);
     case 'login_created':
-      return no.loginCreated(n.meta.role === 'parent' ? no.parent : no.student, n.meta.studentName);
+      return no.loginCreated(no.student, n.meta.studentName);
     case 'payment_overdue':
       return no.paymentOverdue(n.meta.studentName);
     case 'event_created':

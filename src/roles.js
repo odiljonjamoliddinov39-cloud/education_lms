@@ -1,12 +1,9 @@
 // Which sidebar pages a role can see, based on its permissions object
 // (fetched from the backend's /api/roles, configurable from Team & Roles).
-// 'overview' is universal — every staff role can see it. 'parents' rides
-// on the 'students' permission since both pages edit the same student
-// records under the hood.
+// 'overview' is universal — every staff role can see it.
 const PAGE_PERMISSION = {
   overview: null,
   students: 'students',
-  parents: 'students',
   groups: 'groups',
   lessons: 'lessons',
   homework: 'homework',
@@ -25,7 +22,7 @@ const PAGE_PERMISSION = {
   logs: 'team',
 };
 
-const PAGE_ORDER = ['overview', 'students', 'groups', 'parents', 'lessons', 'homework', 'events', 'messages', 'online', 'team', 'logs'];
+const PAGE_ORDER = ['overview', 'students', 'groups', 'lessons', 'homework', 'events', 'messages', 'online', 'team', 'logs'];
 
 export function canAccess(role, pageKey) {
   const permission = PAGE_PERMISSION[pageKey];

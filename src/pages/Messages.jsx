@@ -145,7 +145,7 @@ export default function Messages({ initialConversationId, onConsumeInitialConver
     loadMessages(id);
   }
 
-  // Arriving from elsewhere (e.g. the Parents page's message button) with
+  // Arriving from elsewhere (e.g. the Students page's message button) with
   // a specific conversation already in hand — open straight to it.
   useEffect(() => {
     if (initialConversationId) {
@@ -266,7 +266,7 @@ export default function Messages({ initialConversationId, onConsumeInitialConver
                 data-active={c.id === selectedId}
                 onClick={() => selectConversation(c.id)}
               >
-                <Avatar tint={c.partyType === 'parent' ? 1 : 2} initials={initialsFor(c.name)} />
+                <Avatar tint={2} initials={initialsFor(c.name)} />
                 <div className="msg-list__body">
                   <div className="msg-list__row">
                     <span className="msg-list__name">{c.name}</span>
@@ -288,7 +288,7 @@ export default function Messages({ initialConversationId, onConsumeInitialConver
             <>
               <div className="msg-thread__head">
                 <button type="button" className="msg-thread__back" onClick={() => setSelectedId(null)} aria-label={ms.back}>←</button>
-                <Avatar tint={selected.partyType === 'parent' ? 1 : 2} initials={initialsFor(selected.name)} />
+                <Avatar tint={2} initials={initialsFor(selected.name)} />
                 <div className="msg-thread__who">
                   <div className="msg-thread__name">{selected.name}</div>
                   <div className="msg-thread__email">{selected.email || '—'}</div>

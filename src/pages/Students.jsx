@@ -3,10 +3,11 @@ import { api, ApiError, downloadFile } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
+import { useWebphone } from '../telephony/WebphoneContext.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
 import Modal from '../components/Modal.jsx';
-import { IconPlus, IconEdit, IconTrash, IconLink, IconSheet } from '../components/icons.jsx';
+import { IconPlus, IconEdit, IconTrash, IconLink, IconSheet, IconPhone, IconMessage, IconSend } from '../components/icons.jsx';
 
 function initialsFor(name) {
   return name.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
@@ -21,16 +22,74 @@ const CURRENCIES = ['UZS', 'USD', 'RUB'];
 
 const emptyForm = {
   name: '', groupId: '', paymentStatus: 'pending', amountDue: '', discount: '', currency: 'UZS', dueDate: '', receiptUrl: '',
-  parentName: '', parentRelation: '', parentPhone: '', parentEmail: '', lastContact: '',
+  parentPhone: '', lastContact: '',
 };
 
-export default function Students({ initialFilter, onConsumeInitialFilter, initialHighlightId, onConsumeInitialHighlight }) {
+// Creates or resets the email/password this student uses to sign in to
+// the Telegram Mini App outside of the Telegram self-registration flow —
+// the one capability the old Parents page's login panel still needed to
+// cover once parent accounts were removed.
+function StudentLoginPanel({ student, lg, onClose, onRefresh }) {
+  const linkedEmail = student.studentEmail;
+  const [email, setEmail] = useState(linkedEmail || '');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState('');
+
+  async function submit() {
+    setError('');
+    setBusy(true);
+    setResult(null);
+    try {
+      const res = await api(`/students/${student.id}/student-login`, { method: 'POST', body: { email } });
+      setResult(res);
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : lg.errorGeneric);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal title={`${lg.title} — ${student.name}`} onClose={onClose}>
+      <div className="panel-form">
+        <div className="section__note">{lg.subtitle}</div>
+        <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <Tag scheme={linkedEmail ? 'good' : 'neutral'}>{linkedEmail ? lg.linked : lg.notLinked}</Tag>
+          <Tag scheme={student.studentTelegramLinked ? 'good' : 'neutral'}>{student.studentTelegramLinked ? lg.telegramLinked : lg.telegramNotLinked}</Tag>
+        </span>
+        <label className="field">
+          <span>{lg.emailLabel}</span>
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={lg.emailPlaceholder} required />
+        </label>
+        {result?.password && (
+          <>
+            <div className="code-hint mono">{result.email} — {result.password}</div>
+            <div className="section__note">{lg.passwordHint}</div>
+          </>
+        )}
+        {error && <div className="login__error">{error}</div>}
+        <div className="panel-form__actions">
+          <button type="button" className="btn btn--ghost btn--sm" onClick={onClose}>{lg.close}</button>
+          <button type="button" className="btn btn--primary btn--sm" disabled={busy} onClick={submit}>
+            {busy ? lg.creating : (linkedEmail ? lg.resetPassword : lg.createLogin)}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+export default function Students({ initialFilter, onConsumeInitialFilter, initialHighlightId, onConsumeInitialHighlight, openConversation }) {
   const { role } = useAuth();
   const canExport = Boolean(role?.permissions?.students);
+  const canMessage = Boolean(role?.permissions?.messages);
   const { t, tr } = useLanguage();
   const st = tr.students;
   const fl = tr.fields;
   const gr = tr.groups;
+  const { startCall } = useWebphone();
   const statusTag = { paid: ['good', st.statusPaid], pending: ['warn', st.statusPending], overdue: ['bad', st.statusOverdue] };
   const FILTERS = [
     { key: 'all', label: st.filterAll },
@@ -70,6 +129,8 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [loginPanelId, setLoginPanelId] = useState(null);
+  const [messagingId, setMessagingId] = useState(null);
 
   async function onExport() {
     setExporting(true);
@@ -151,6 +212,24 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
       await refresh();
     } catch (err) {
       alert(err.message);
+    }
+  }
+
+  function onCall(s) {
+    if (!s.parentPhone) return;
+    startCall(s.parentPhone, s.name);
+  }
+
+  async function onMessage(s) {
+    if (messagingId) return;
+    setMessagingId(s.id);
+    try {
+      const { id } = await api(`/students/${s.id}/conversation`, { method: 'POST' });
+      openConversation?.(id);
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : st.errorGeneric);
+    } finally {
+      setMessagingId(null);
     }
   }
 
@@ -239,6 +318,15 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
         </Modal>
       )}
 
+      {loginPanelId && students.find((s) => s.id === loginPanelId) && (
+        <StudentLoginPanel
+          student={students.find((s) => s.id === loginPanelId)}
+          lg={st.login}
+          onClose={() => setLoginPanelId(null)}
+          onRefresh={refresh}
+        />
+      )}
+
       {error && <div className="login__error" style={{ marginBottom: 14 }}>{error}</div>}
 
       {loading ? (
@@ -263,7 +351,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
               <table>
                 <thead>
                   <tr>
-                    <th>{st.colStudent}</th><th>{st.colPayment}</th><th>{st.colAmountDue}</th><th>{st.colDueDate}</th><th>{st.colParent}</th><th></th>
+                    <th>{st.colStudent}</th><th>{st.colPayment}</th><th>{st.colAmountDue}</th><th>{st.colDueDate}</th><th>{st.colTelegram}</th><th></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -294,9 +382,18 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                           )}
                         </td>
                         <td className="date">{s.dueDate}</td>
-                        <td>{s.parentName}</td>
+                        <td className="mono">{s.telegramHandle || '—'}</td>
                         <td>
                           <div className="row-actions">
+                            {canMessage && (
+                              <button className="iconbtn" title={st.message} disabled={messagingId === s.id} onClick={() => onMessage(s)}>
+                                <IconMessage />
+                              </button>
+                            )}
+                            <button className="iconbtn" title={s.parentPhone ? st.call : st.callNoPhone} disabled={!s.parentPhone} onClick={() => onCall(s)}>
+                              <IconPhone />
+                            </button>
+                            <button className="iconbtn" title={st.login.openPanel} onClick={() => setLoginPanelId(s.id)}><IconSend /></button>
                             <button className="iconbtn" title={t('common.edit')} onClick={() => startEdit(s)}><IconEdit /></button>
                             <button className="iconbtn" title={t('common.remove')} onClick={() => onDelete(s)}><IconTrash /></button>
                           </div>

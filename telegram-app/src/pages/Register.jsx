@@ -10,7 +10,7 @@ import { useLanguage } from '../i18n/LanguageContext.jsx';
 //  - Offline: pick a group -> type full name -> matched to an existing
 //    student in that group, or a new one is created
 // "Already have an account?" drops back to the plain email/password form
-// for parents and anyone who'd rather not re-register.
+// for anyone who'd rather not re-register.
 export default function Register({ onSuccess, onUseLogin }) {
   const { t, tr } = useLanguage();
   const r = tr.register;

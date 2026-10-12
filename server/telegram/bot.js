@@ -53,9 +53,9 @@ export function startBot(app, { onChatJoinRequest } = {}) {
 
   bot = new Telegraf(token);
 
-  // Parents and students now sign in with an email/password the academy
-  // hands out directly, rather than linking their Telegram identity — the
-  // bot's only job is to hand them the app link.
+  // Students now sign in with an email/password the academy hands out
+  // directly, rather than linking their Telegram identity — the bot's
+  // only job is to hand them the app link.
   bot.start((ctx) => {
     const keyboard = openAppKeyboard(webAppUrl);
     if (!keyboard) {

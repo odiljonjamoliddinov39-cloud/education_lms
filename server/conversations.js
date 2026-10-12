@@ -1,5 +1,4 @@
 import { createCollection } from './collection.js';
-import { getParentAccount, studentsForParent } from './parentAccounts.js';
 import { students } from './entities.js';
 import { createNotification } from './notifications.js';
 
@@ -20,8 +19,8 @@ export function isTyping(conversationId, side) {
   return Boolean(at) && Date.now() - at < TYPING_TTL_MS;
 }
 
-// One conversation per parent/student account — the academy's staff is a
-// single collective inbox on the other end, not a per-staff-member thread.
+// One conversation per student account — the academy's staff is a single
+// collective inbox on the other end, not a per-staff-member thread.
 export function findOrCreateConversation(partyType, partyId) {
   const existing = conversations.list().find((c) => c.partyType === partyType && c.partyId === partyId);
   if (existing) return existing;
@@ -43,13 +42,6 @@ export function getConversation(id) {
 // (email) — same account they sign in to the Mini App with — plus a
 // human name for context.
 function partyInfo(conversation) {
-  if (conversation.partyType === 'parent') {
-    const account = getParentAccount(conversation.partyId);
-    if (!account) return { email: null, name: 'Deleted parent account' };
-    const kids = studentsForParent(account.id);
-    const name = kids.length ? `Parent of ${kids.map((s) => s.name).join(', ')}` : 'Parent';
-    return { email: account.email, name };
-  }
   const student = students.get(conversation.partyId);
   if (!student) return { email: null, name: 'Deleted student account' };
   return { email: student.studentEmail || null, name: student.name };
@@ -120,8 +112,8 @@ export function addMessage(conversationId, { senderType, senderId, senderName, k
   else patch.partyLastReadAt = now;
   conversations.update(conversationId, patch);
 
-  // A parent/student writing in is the one chat event admins actually
-  // need pinged about — staff replies don't need to notify staff.
+  // A student writing in is the one chat event admins actually need
+  // pinged about — staff replies don't need to notify staff.
   if (senderType === 'party') {
     createNotification({
       type: 'message',

@@ -84,7 +84,7 @@ export default function Topbar({ title, onMenuClick, openConversation, onNavigat
     const q = query.trim().toLowerCase();
     if (!q) return null;
     const studentMatches = canSearchStudents
-      ? students.filter((s) => matchesQuery(s.name, q) || matchesQuery(s.parentName, q)).slice(0, MAX_RESULTS_PER_GROUP)
+      ? students.filter((s) => matchesQuery(s.name, q)).slice(0, MAX_RESULTS_PER_GROUP)
       : [];
     const groupMatches = canSearchGroups
       ? groups.filter((g) => matchesQuery(g.name, q) || matchesQuery(g.level, q)).slice(0, MAX_RESULTS_PER_GROUP)
@@ -133,7 +133,6 @@ export default function Topbar({ title, onMenuClick, openConversation, onNavigat
                 {results.studentMatches.map((s) => (
                   <button key={s.id} className="search__result" onClick={() => selectResult('students', s.id)}>
                     <span className="search__result-title">{s.name}</span>
-                    {s.parentName && <span className="search__result-meta">{s.parentName}</span>}
                   </button>
                 ))}
               </div>

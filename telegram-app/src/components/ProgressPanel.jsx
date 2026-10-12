@@ -15,8 +15,7 @@ function formatSize(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-// Student-only (ParentView uses the file-free StatusPanel instead). Each
-// row leads with what kind of thing this is — "Attached File" / "Attached
+// Each row leads with what kind of thing this is — "Attached File" / "Attached
 // Link" — rather than the filename, with the actual name as a smaller
 // second line and an explicit Open/Download button, rather than a bare
 // icon, so it reads clearly at a glance.

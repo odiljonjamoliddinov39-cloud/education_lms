@@ -75,18 +75,13 @@ export const translations = {
       previewError: 'Could not load the preview',
       pageOf: (page, total) => `Page ${page} of ${total}`,
     },
-    parent: {
-      title: 'Your children',
-      empty: 'No children linked to this account yet.',
-      group: 'Group',
-      payment: {
-        title: 'Payment status',
-        pending: 'Pending',
-        paid: 'Paid',
-        overdue: 'Overdue',
-        amountDue: 'Amount due',
-        dueDate: 'Due date',
-      },
+    payment: {
+      title: 'Payment status',
+      pending: 'Pending',
+      paid: 'Paid',
+      overdue: 'Overdue',
+      amountDue: 'Amount due',
+      dueDate: 'Due date',
     },
     student: {
       title: 'My progress',
@@ -184,18 +179,13 @@ export const translations = {
       previewError: 'Не удалось загрузить предпросмотр',
       pageOf: (page, total) => `Страница ${page} из ${total}`,
     },
-    parent: {
-      title: 'Ваши дети',
-      empty: 'К этому аккаунту пока не привязаны дети.',
-      group: 'Группа',
-      payment: {
-        title: 'Статус оплаты',
-        pending: 'Ожидается',
-        paid: 'Оплачено',
-        overdue: 'Просрочено',
-        amountDue: 'Сумма к оплате',
-        dueDate: 'Срок оплаты',
-      },
+    payment: {
+      title: 'Статус оплаты',
+      pending: 'Ожидается',
+      paid: 'Оплачено',
+      overdue: 'Просрочено',
+      amountDue: 'Сумма к оплате',
+      dueDate: 'Срок оплаты',
     },
     student: {
       title: 'Мой прогресс',
@@ -293,18 +283,13 @@ export const translations = {
       previewError: "Ko'rib chiqishni yuklab bo'lmadi",
       pageOf: (page, total) => `${page}-sahifa, jami ${total}`,
     },
-    parent: {
-      title: 'Farzandlaringiz',
-      empty: "Bu hisobga hali farzand bog'lanmagan.",
-      group: 'Guruh',
-      payment: {
-        title: "To'lov holati",
-        pending: 'Kutilmoqda',
-        paid: "To'langan",
-        overdue: "Muddati o'tgan",
-        amountDue: "To'lov summasi",
-        dueDate: "To'lov muddati",
-      },
+    payment: {
+      title: "To'lov holati",
+      pending: 'Kutilmoqda',
+      paid: "To'langan",
+      overdue: "Muddati o'tgan",
+      amountDue: "To'lov summasi",
+      dueDate: "To'lov muddati",
     },
     student: {
       title: 'Mening natijalarim',

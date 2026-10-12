@@ -15,7 +15,6 @@ import { createNotification, listNotificationsFor, markNotificationRead, markAll
 import { createEvent, listEvents, getEvent, addEventComment, setEventStatus } from './events.js';
 import { unlinkSync } from 'node:fs';
 import path from 'node:path';
-import { createOrLinkParentAccount, resetParentPassword, parentAccountForStudent, generatePassword } from './parentAccounts.js';
 import { registerTelegramRoutes } from './telegram/routes.js';
 import { startBot, sendMessage, sendAndPinAppButtonMessage, createInviteLink, migratedChatId } from './telegram/bot.js';
 import { handleJoinRequest, runDailyAccessSweep, reactivateIfPaid } from './telegram/accessControl.js';
@@ -44,10 +43,10 @@ function removeFilesFor(record, fieldName) {
   }
 }
 
-// Pushes a Telegram DM to every linked student/parent in a group — used
-// for new lesson materials/homework attachments and for new lessons/
-// assignments themselves. Best-effort (sendMessage swallows its own
-// errors) so a missing/blocked chat never affects the action it's attached to.
+// Pushes a Telegram DM to every linked student in a group — used for new
+// lesson materials/homework attachments and for new lessons/assignments
+// themselves. Best-effort (sendMessage swallows its own errors) so a
+// missing/blocked chat never affects the action it's attached to.
 function notifyGroup(groupId, text) {
   const sentTo = new Set();
   for (const student of students.list()) {
@@ -56,12 +55,16 @@ function notifyGroup(groupId, text) {
       sentTo.add(student.telegramChatId);
       sendMessage(student.telegramChatId, text);
     }
-    const parent = parentAccountForStudent(student.id);
-    if (parent?.telegramChatId && !sentTo.has(parent.telegramChatId)) {
-      sentTo.add(parent.telegramChatId);
-      sendMessage(parent.telegramChatId, text);
-    }
   }
+}
+
+// Unambiguous charset — no 0/O/1/I — since staff read this off-screen to
+// hand it to a student.
+const PASSWORD_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+function generatePassword(length = 10) {
+  let out = '';
+  for (let i = 0; i < length; i++) out += PASSWORD_CHARS[Math.floor(Math.random() * PASSWORD_CHARS.length)];
+  return out;
 }
 
 function notifyGroupOfNewMaterial(record, meta, kindLabel, subject) {
@@ -112,8 +115,8 @@ function publicUser(u) {
 // created for real, by a real administrator, from an empty state.
 seedDefaultRoles();
 // No fixed/known default password — a fresh install generates a random
-// one and prints it once to the server console, same as every parent/
-// student login this app hands out. Never logged again after this boot,
+// one and prints it once to the server console, same as every student
+// login this app hands out. Never logged again after this boot,
 // never stored anywhere but the (bcrypt-hashed) users collection.
 const DEFAULT_ADMIN_EMAIL = 'admin@launchdeck.local';
 if (listUsers().length === 0) {
@@ -556,12 +559,12 @@ app.delete('/api/groups/:id', requireAuth, requirePermission('groups'), (req, re
   res.status(204).end();
 });
 
-// Payment and parent-contact fields are only for roles with the students
+// Payment and contact fields are only for roles with the students
 // permission — someone without it (e.g. a teacher) still needs the roster
 // (name/group) to run their own pages, but not billing or contact details.
 // studentPasswordHash never goes out at all, regardless of permission —
 // stripped in publicStudentRecord below, not in this list.
-const SENSITIVE_STUDENT_FIELDS = ['paymentStatus', 'amountDue', 'discount', 'currency', 'dueDate', 'receiptUrl', 'parentName', 'parentRelation', 'parentPhone', 'parentEmail', 'lastContact', 'studentEmail', 'parentLoginEmail'];
+const SENSITIVE_STUDENT_FIELDS = ['paymentStatus', 'amountDue', 'discount', 'currency', 'dueDate', 'receiptUrl', 'parentPhone', 'lastContact', 'studentEmail'];
 const CURRENCIES = ['UZS', 'USD', 'RUB'];
 
 function isValidHttpUrl(url) {
@@ -580,16 +583,15 @@ function redactStudent(s) {
 // students.update() returns the full stored row, password hash included —
 // every response that hands a student record back to a client goes
 // through here first so that hash never actually leaves the server. The
-// raw telegramChatId is stripped the same way — staff only need to know
-// whether a chat is linked, not the numeric id itself.
+// raw telegramChatId is stripped the same way — staff see a display handle
+// (the @username, or the numeric id only as a last resort) rather than the
+// id itself.
 function publicStudentRecord(s) {
-  const { studentPasswordHash, telegramChatId, ...rest } = s;
-  const parentAccount = parentAccountForStudent(s.id);
+  const { studentPasswordHash, telegramChatId, telegramUsername, ...rest } = s;
   return {
     ...rest,
-    parentLoginEmail: parentAccount?.email || null,
     studentTelegramLinked: Boolean(telegramChatId),
-    parentTelegramLinked: Boolean(parentAccount?.telegramChatId),
+    telegramHandle: telegramUsername ? `@${telegramUsername}` : (telegramChatId ? String(telegramChatId) : null),
   };
 }
 
@@ -604,7 +606,7 @@ app.get('/api/students', requireAuth, (req, res) => {
   res.json({ items: canSeeBilling ? items : items.map(redactStudent) });
 });
 
-// Full billing/parent detail, so this needs the same permission writes
+// Full billing/contact detail, so this needs the same permission writes
 // already require rather than the redacted-view permission the plain
 // GET allows any signed-in role to use.
 app.get('/api/students/export', requireAuth, requirePermission('students'), (req, res) => {
@@ -619,10 +621,7 @@ app.get('/api/students/export', requireAuth, requirePermission('students'), (req
       discount: s.discount || 0,
       currency: s.currency || '',
       dueDate: s.dueDate || '',
-      parentName: s.parentName || '',
-      parentRelation: s.parentRelation || '',
       parentPhone: s.parentPhone || '',
-      parentEmail: s.parentEmail || '',
       lastContact: s.lastContact || '',
     };
   });
@@ -637,10 +636,7 @@ app.get('/api/students/export', requireAuth, requirePermission('students'), (req
       { header: 'Discount', key: 'discount', width: 12 },
       { header: 'Currency', key: 'currency', width: 10 },
       { header: 'Due date', key: 'dueDate', width: 14 },
-      { header: 'Parent name', key: 'parentName', width: 22 },
-      { header: 'Relation', key: 'parentRelation', width: 14 },
-      { header: 'Parent phone', key: 'parentPhone', width: 16 },
-      { header: 'Parent email', key: 'parentEmail', width: 24 },
+      { header: "Representative's phone", key: 'parentPhone', width: 20 },
       { header: 'Last contact', key: 'lastContact', width: 18 },
     ],
     rows,
@@ -649,7 +645,7 @@ app.get('/api/students/export', requireAuth, requirePermission('students'), (req
 
 
 app.post('/api/students', requireAuth, requirePermission('students'), (req, res) => {
-  const { name, groupId, paymentStatus, amountDue, discount, currency, dueDate, receiptUrl, parentName, parentRelation, parentPhone, parentEmail, lastContact } = req.body || {};
+  const { name, groupId, paymentStatus, amountDue, discount, currency, dueDate, receiptUrl, parentPhone, lastContact } = req.body || {};
   if (!name || !groupId) return res.status(400).json({ error: 'Name and group are required' });
   if (!requireGroup(groupId, res)) return;
   if (paymentStatus && !PAYMENT_STATUSES.includes(paymentStatus)) {
@@ -670,10 +666,7 @@ app.post('/api/students', requireAuth, requirePermission('students'), (req, res)
     currency: currency || 'UZS',
     dueDate: dueDate || '',
     receiptUrl: receiptUrl || '',
-    parentName: parentName || '',
-    parentRelation: parentRelation || '',
     parentPhone: parentPhone || '',
-    parentEmail: parentEmail || '',
     lastContact: lastContact || '',
   });
   if (row.paymentStatus === 'overdue') {
@@ -685,7 +678,7 @@ app.post('/api/students', requireAuth, requirePermission('students'), (req, res)
 app.patch('/api/students/:id', requireAuth, requirePermission('students'), async (req, res) => {
   const existing = students.get(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Student not found' });
-  const fields = ['name', 'groupId', 'paymentStatus', 'amountDue', 'discount', 'currency', 'dueDate', 'receiptUrl', 'parentName', 'parentRelation', 'parentPhone', 'parentEmail', 'lastContact'];
+  const fields = ['name', 'groupId', 'paymentStatus', 'amountDue', 'discount', 'currency', 'dueDate', 'receiptUrl', 'parentPhone', 'lastContact'];
   const patch = {};
   for (const f of fields) if (req.body?.[f] !== undefined) patch[f] = req.body[f];
   if (patch.groupId && !requireGroup(patch.groupId, res)) return;
@@ -724,33 +717,11 @@ app.delete('/api/students/:id', requireAuth, requirePermission('students'), (req
   res.status(204).end();
 });
 
-// ---------- Parent & student portal logins (students permission) ----------
-// Replaces the old Telegram invite-code linking flow: staff generate a
-// password directly instead of a code the parent/student redeems inside
-// the bot. A parent with more than one child enrolled shares one login —
-// see createOrLinkParentAccount for why a second child never regenerates
-// the first child's password.
-app.post('/api/students/:id/parent-login', requireAuth, requirePermission('students'), (req, res) => {
-  const { email } = req.body || {};
-  const result = createOrLinkParentAccount(req.params.id, email, req.auth.sub);
-  if (!result.ok) return res.status(400).json({ error: result.error });
-  res.status(201).json({ email: result.account.email, password: result.password, alreadyLinked: Boolean(result.alreadyLinked) });
-});
-
-app.post('/api/students/:id/parent-login/reset', requireAuth, requirePermission('students'), (req, res) => {
-  const student = students.get(req.params.id);
-  if (!student) return res.status(404).json({ error: 'Student not found' });
-  const account = parentAccountForStudent(student.id);
-  if (!account) return res.status(404).json({ error: 'No parent login exists for this student yet' });
-  const { password } = resetParentPassword(account.id);
-  res.json({ email: account.email, password });
-});
-
 // ---------- Telephony (Utel click-to-call) ----------
 // Any signed-in staff member can trigger a call — they can only reach this
-// route with a phone number the frontend already showed them (e.g. a
-// parent's number on the Parents page, itself gated by the students
-// permission), so no extra permission check is needed here.
+// route with a phone number the frontend already showed them (the
+// representative's number on the Students page, itself gated by the
+// students permission), so no extra permission check is needed here.
 app.post('/api/telephony/call', requireAuth, async (req, res) => {
   const { phone } = req.body || {};
   if (!phone) return res.status(400).json({ error: 'A phone number is required' });
@@ -855,17 +826,15 @@ app.post('/api/telephony/extensions', requireAuth, requirePermission('team'), as
   }
 });
 
-// Used by the Parents page's message button to jump straight into a chat
-// with that student's parent — finds (or lazily creates) the conversation
-// so staff can reach out first, not just reply once a parent has written.
+// Used by the Students page's message button to jump straight into a chat
+// with that student — finds (or lazily creates) the conversation so staff
+// can reach out first, not just reply once a student has written in.
 // Requires both permissions since it's a students-page action that lands
 // in the messages inbox.
 app.post('/api/students/:id/conversation', requireAuth, requirePermission('students'), requirePermission('messages'), (req, res) => {
   const student = students.get(req.params.id);
   if (!student) return res.status(404).json({ error: 'Student not found' });
-  const account = parentAccountForStudent(student.id);
-  if (!account) return res.status(400).json({ error: 'This student has no parent login yet' });
-  const conversation = findOrCreateConversation('parent', account.id);
+  const conversation = findOrCreateConversation('student', student.id);
   res.json({ id: conversation.id });
 });
 
@@ -1034,7 +1003,7 @@ app.patch('/api/lessons/:id/attendance/:studentId', requireAuth, requirePermissi
 // Rated per lesson, right alongside attendance, so every student gets a
 // score for that specific lesson rather than one overall standing. The
 // student record still carries a cached rating/ratedAt (surfaced to the
-// parent/student Mini App) which this keeps pointed at whichever lesson
+// student Mini App) which this keeps pointed at whichever lesson
 // was rated most recently.
 app.patch('/api/lessons/:id/rating/:studentId', requireAuth, requirePermission('ratings'), (req, res) => {
   const lesson = lessons.get(req.params.id);
@@ -1208,7 +1177,7 @@ app.patch('/api/homework/:id/submissions/:studentId', requireAuth, requirePermis
   res.json({ item: homework.update(req.params.id, { submissions }) });
 });
 
-// Download a file the student/parent uploaded for their submission (teacher review).
+// Download a file the student uploaded for their submission (teacher review).
 app.get('/api/homework/:id/submissions/:studentId/files/:fileId', requireAuth, requirePermission('homework'), (req, res) => {
   const hw = homework.get(req.params.id);
   if (!hw || !canManageGroup(req, hw.groupId)) return res.status(404).json({ error: 'File not found' });
@@ -1223,8 +1192,8 @@ registerFileRoutes(app, {
   onFileAdded: (record, meta) => notifyGroupOfNewMaterial(record, meta, 'homework attachment', record.title),
 });
 
-// ---------- Messages (direct chat between staff and a parent/student account) ----------
-// One conversation per parent/student login — the academy's staff side is
+// ---------- Messages (direct chat between staff and a student account) ----------
+// One conversation per student login — the academy's staff side is
 // a single shared inbox, not per-staff-member threads. A conversation is
 // created lazily the first time either side reaches for it.
 app.get('/api/conversations', requireAuth, requirePermission('messages'), (req, res) => {

@@ -2,7 +2,6 @@ import path from 'node:path';
 import bcrypt from 'bcryptjs';
 import { requireAuth, requireRole, signPortalToken } from '../auth.js';
 import { groups, students, lessons, homework, tgAccessLog } from '../entities.js';
-import { getParentAccount, studentsForParent, verifyParentLogin, setParentTelegramChatId } from '../parentAccounts.js';
 import { UPLOAD_DIR, upload, handleUploadError, buildFileMeta } from '../uploads.js';
 import { verifyInitData } from './initData.js';
 import { initialAccessStatus } from './accessControl.js';
@@ -129,16 +128,10 @@ export function registerTelegramRoutes(app) {
     res.json({ tokenSet: Boolean(token), tokenPrefix: token ? token.slice(0, 6) : null, tokenLength: token.length });
   });
 
-  // ---------- Auth: email + password, for both parents and students ----------
+  // ---------- Auth: email + password, for students ----------
   app.post('/api/telegram/login', (req, res) => {
     const { email, password } = req.body || {};
     if (!email || !password) return res.status(400).json({ error: 'Email and password are required' });
-
-    const parent = verifyParentLogin(email, password);
-    if (parent) {
-      const token = signPortalToken({ id: parent.id, role: 'parent' });
-      return res.json({ token, role: 'parent', profile: { childCount: parent.studentIds.length } });
-    }
 
     const student = verifyStudentLogin(email, password);
     if (student) {
@@ -152,11 +145,6 @@ export function registerTelegramRoutes(app) {
   // Restores a session on app reopen without asking for the password
   // again, as long as the saved token is still valid.
   app.get('/api/telegram/me', requireAuth, (req, res) => {
-    if (req.auth.role === 'parent') {
-      const account = getParentAccount(req.auth.sub);
-      if (!account) return res.status(401).json({ error: 'Session invalid' });
-      return res.json({ role: 'parent', profile: { childCount: account.studentIds.length } });
-    }
     if (req.auth.role === 'student') {
       const student = students.get(req.auth.sub);
       if (!student) return res.status(401).json({ error: 'Session invalid' });
@@ -179,13 +167,9 @@ export function registerTelegramRoutes(app) {
       return res.status(400).json({ error: 'Could not verify Telegram data' });
     }
 
-    if (req.auth.role === 'parent') {
-      setParentTelegramChatId(req.auth.sub, result.chatId);
-      return res.json({ ok: true });
-    }
     if (req.auth.role === 'student') {
       const student = students.get(req.auth.sub);
-      const patch = { telegramChatId: result.chatId };
+      const patch = { telegramChatId: result.chatId, telegramUsername: result.user.username || null };
       // Only stamp a starting access status the very first time this
       // student links — re-linking (a new device, reopening the app)
       // must never reset an already-tracked overdue/revoked status back
@@ -259,7 +243,7 @@ export function registerTelegramRoutes(app) {
       });
     }
 
-    const patch = { telegramChatId: chatId };
+    const patch = { telegramChatId: chatId, telegramUsername: verified.user.username || null };
     // Same rule as /link-chat: never reset an already-tracked
     // overdue/revoked status back to active just by registering again.
     if (!student.telegramAccessStatus) patch.telegramAccessStatus = initialAccessStatus(student);
@@ -284,41 +268,6 @@ export function registerTelegramRoutes(app) {
     const token = signPortalToken({ id: student.id, role: 'student' });
     res.json({ token, role: 'student', profile: publicStudent(student), inviteLink });
   });
-
-  // ---------- Parent ----------
-  app.get('/api/telegram/parent/children', requireAuth, requireRole('parent'), (req, res) => {
-    const kids = studentsForParent(req.auth.sub).map(publicStudent);
-    res.json({ items: kids });
-  });
-
-  function ownedChild(req, res) {
-    const kids = studentsForParent(req.auth.sub);
-    const child = kids.find((s) => s.id === req.params.studentId);
-    if (!child) {
-      res.status(404).json({ error: 'Not found' });
-      return null;
-    }
-    return child;
-  }
-
-  app.get('/api/telegram/parent/children/:studentId/lessons', requireAuth, requireRole('parent'), (req, res) => {
-    const child = ownedChild(req, res);
-    if (!child) return;
-    res.json({ items: lessonsForStudent(child) });
-  });
-
-  app.get('/api/telegram/parent/children/:studentId/homework', requireAuth, requireRole('parent'), (req, res) => {
-    const child = ownedChild(req, res);
-    if (!child) return;
-    res.json({ items: homeworkForStudent(child) });
-  });
-
-  // Deliberately no file-serving or upload routes for parents beyond this
-  // point — the parent view is read-only status/attendance/rating, not a
-  // way to open links or pull file bytes off the server. lessonsForStudent/
-  // homeworkForStudent above still include material/attachment metadata in
-  // their JSON (harmless — names and, for links, the URL text), but there
-  // is nothing here for the frontend to call to fetch actual file bytes.
 
   // ---------- Student ----------
   function selfStudent(req, res) {
@@ -385,33 +334,28 @@ export function registerTelegramRoutes(app) {
     sendFile(res, hw.submissions?.[student.id]?.files?.find((f) => f.id === req.params.fileId));
   });
 
-  // ---------- Chat with the academy (parent or student side) ----------
+  // ---------- Chat with the academy (student side) ----------
   // One conversation per account, found or created on first touch — the
   // school's staff is a single shared inbox on the other end.
   function partySenderName(req) {
-    if (req.auth.role === 'parent') {
-      const account = getParentAccount(req.auth.sub);
-      const kids = account ? studentsForParent(account.id) : [];
-      return kids.length ? `Parent of ${kids.map((s) => s.name).join(', ')}` : 'Parent';
-    }
     return students.get(req.auth.sub)?.name || 'Student';
   }
   function partyConversation(req) {
     return findOrCreateConversation(req.auth.role, req.auth.sub);
   }
 
-  app.get('/api/telegram/conversation', requireAuth, requireRole('parent', 'student'), (req, res) => {
+  app.get('/api/telegram/conversation', requireAuth, requireRole('student'), (req, res) => {
     res.json(conversationSummaryForParty(partyConversation(req)));
   });
 
-  app.get('/api/telegram/conversation/messages', requireAuth, requireRole('parent', 'student'), (req, res) => {
+  app.get('/api/telegram/conversation/messages', requireAuth, requireRole('student'), (req, res) => {
     const conversation = partyConversation(req);
     const items = listMessages(conversation.id);
     markRead(conversation.id, 'party');
     res.json({ items });
   });
 
-  app.post('/api/telegram/conversation/messages', requireAuth, requireRole('parent', 'student'), (req, res) => {
+  app.post('/api/telegram/conversation/messages', requireAuth, requireRole('student'), (req, res) => {
     const text = (req.body?.text || '').trim();
     if (!text) return res.status(400).json({ error: 'Message text is required' });
     const conversation = partyConversation(req);
@@ -423,7 +367,7 @@ export function registerTelegramRoutes(app) {
 
   app.post(
     '/api/telegram/conversation/messages/file',
-    requireAuth, requireRole('parent', 'student'), upload.single('file'), handleUploadError,
+    requireAuth, requireRole('student'), upload.single('file'), handleUploadError,
     (req, res) => {
       if (!req.file) return res.status(400).json({ error: 'No file was uploaded' });
       const conversation = partyConversation(req);
@@ -436,17 +380,17 @@ export function registerTelegramRoutes(app) {
     },
   );
 
-  app.get('/api/telegram/conversation/messages/:messageId/file', requireAuth, requireRole('parent', 'student'), (req, res) => {
+  app.get('/api/telegram/conversation/messages/:messageId/file', requireAuth, requireRole('student'), (req, res) => {
     const conversation = partyConversation(req);
     sendFile(res, getMessageFile(conversation.id, req.params.messageId));
   });
 
-  app.post('/api/telegram/conversation/typing', requireAuth, requireRole('parent', 'student'), (req, res) => {
+  app.post('/api/telegram/conversation/typing', requireAuth, requireRole('student'), (req, res) => {
     setTyping(partyConversation(req).id, 'party');
     res.status(204).end();
   });
 
-  app.get('/api/telegram/conversation/typing', requireAuth, requireRole('parent', 'student'), (req, res) => {
+  app.get('/api/telegram/conversation/typing', requireAuth, requireRole('student'), (req, res) => {
     res.json({ typing: isTyping(partyConversation(req).id, 'staff') });
   });
 }

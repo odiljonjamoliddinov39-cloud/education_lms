@@ -4,7 +4,6 @@ import Topbar from './components/Topbar.jsx';
 import Overview from './pages/Overview.jsx';
 import Students from './pages/Students.jsx';
 import Groups from './pages/Groups.jsx';
-import Parents from './pages/Parents.jsx';
 import Lessons from './pages/Lessons.jsx';
 import Homework from './pages/Homework.jsx';
 import Events from './pages/Events.jsx';
@@ -23,7 +22,6 @@ const PAGES = {
   overview: { navKey: 'overview', Component: Overview },
   students: { navKey: 'students', Component: Students },
   groups: { navKey: 'groups', Component: Groups },
-  parents: { navKey: 'parents', Component: Parents },
   lessons: { navKey: 'lessons', Component: Lessons },
   homework: { navKey: 'homework', Component: Homework },
   events: { navKey: 'events', Component: Events },
@@ -55,7 +53,7 @@ function Dashboard() {
     setNavOpen(false);
   }
 
-  // Lets a page (e.g. the Parents page's message button) jump straight
+  // Lets a page (e.g. the Students page's message button) jump straight
   // into a specific conversation instead of only being reachable from
   // the Messages page's own conversation list.
   function openConversation(conversationId) {

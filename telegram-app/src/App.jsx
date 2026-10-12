@@ -6,7 +6,6 @@ import LangToggle from './components/LangToggle.jsx';
 import Splash from './components/Splash.jsx';
 import Register from './pages/Register.jsx';
 import Login from './pages/Login.jsx';
-import ParentView from './pages/ParentView.jsx';
 import StudentView from './pages/StudentView.jsx';
 import Chat from './pages/Chat.jsx';
 
@@ -55,7 +54,7 @@ export default function App() {
   }, [state.status]);
 
   // Background-polls the unread count so the chat icon carries a badge
-  // even while the parent/student is looking at their lessons, not chat.
+  // even while the student is looking at their lessons, not chat.
   useEffect(() => {
     if (state.status !== 'ready') return undefined;
     let cancelled = false;
@@ -118,7 +117,6 @@ export default function App() {
       )}
 
       {state.status === 'ready' && view === 'chat' && <Chat onUnreadChange={setUnread} />}
-      {state.status === 'ready' && view === 'main' && state.role === 'parent' && <ParentView />}
       {state.status === 'ready' && view === 'main' && state.role === 'student' && <StudentView />}
 
       {/* Fixed to the viewport (not the scrolling page), bottom-right —

@@ -8,10 +8,9 @@ export function signToken(user) {
   return jwt.sign({ sub: user.id, role: user.role }, JWT_SECRET, { expiresIn: TOKEN_TTL });
 }
 
-// Parent/student sessions aren't backed by the staff users collection —
-// the token's subject is the parent account id or student record id
-// directly, since login is email+password rather than a Telegram
-// identity lookup.
+// Student portal sessions aren't backed by the staff users collection —
+// the token's subject is the student record id directly, since login is
+// email+password rather than a Telegram identity lookup.
 export function signPortalToken({ id, role }) {
   return jwt.sign({ sub: id, role }, JWT_SECRET, { expiresIn: TOKEN_TTL });
 }
