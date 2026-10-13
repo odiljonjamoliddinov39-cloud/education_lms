@@ -864,6 +864,29 @@ app.post('/api/students/:id/student-login', requireAuth, requirePermission('stud
   res.status(201).json({ email, password });
 });
 
+// Directly sets a student's Telegram link fields — for staff correcting a
+// bad link (wrong chat id, a changed username), or for linking a student
+// who already has a verified Telegram identity from elsewhere (e.g. a
+// migration from another system) without making them run through Mini App
+// self-registration again. Bypasses initialAccessStatus()'s "never set
+// overdue on first link" rule since the caller is asserting the status
+// directly, not linking for the first time.
+app.post('/api/students/:id/telegram-link', requireAuth, requirePermission('students'), (req, res) => {
+  const student = students.get(req.params.id);
+  if (!student) return res.status(404).json({ error: 'Student not found' });
+  const { telegramChatId, telegramUsername, telegramAccessStatus } = req.body || {};
+  const patch = {};
+  if (telegramChatId !== undefined) patch.telegramChatId = telegramChatId ? String(telegramChatId) : null;
+  if (telegramUsername !== undefined) patch.telegramUsername = telegramUsername || null;
+  if (telegramAccessStatus !== undefined) {
+    if (telegramAccessStatus !== null && !['active', 'overdue', 'revoked'].includes(telegramAccessStatus)) {
+      return res.status(400).json({ error: "telegramAccessStatus must be 'active', 'overdue', 'revoked', or null" });
+    }
+    patch.telegramAccessStatus = telegramAccessStatus;
+  }
+  res.json({ item: publicStudentRecord(students.update(student.id, patch)) });
+});
+
 // Every role except one marked `unscoped` (Administrator, by default —
 // but any role can carry this flag, so it isn't tied to that specific
 // id) only sees/manages lessons, homework, materials, and ratings for
