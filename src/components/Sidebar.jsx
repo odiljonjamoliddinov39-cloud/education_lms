@@ -1,4 +1,4 @@
-import { IconGrid, IconUsers, IconCalendar, IconBook, IconClipboard, IconMegaphone, IconMessage, IconGlobe, IconShield, IconTerminal, IconLogout, IconX } from './icons.jsx';
+import { IconGrid, IconUsers, IconCalendar, IconBook, IconClipboard, IconMegaphone, IconMessage, IconShield, IconTerminal, IconLogout, IconX } from './icons.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 
@@ -10,7 +10,6 @@ const ALL_NAV_ITEMS = [
   { key: 'homework', navKey: 'homework', Icon: IconClipboard },
   { key: 'events', navKey: 'events', Icon: IconMegaphone },
   { key: 'messages', navKey: 'messages', Icon: IconMessage },
-  { key: 'online', navKey: 'online', Icon: IconGlobe },
   { key: 'team', navKey: 'team', Icon: IconShield },
   { key: 'logs', navKey: 'logs', Icon: IconTerminal },
 ];

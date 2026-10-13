@@ -15,14 +15,13 @@ const PAGE_PERMISSION = {
   // Events.jsx and on the backend.
   events: null,
   messages: 'messages',
-  online: 'online',
   team: 'team',
   // Logs rides on 'team' too — same "server internals" trust level as
-  // Utel/LMS API settings and role management, all on the Team page.
+  // Utel settings and role management, all on the Team page.
   logs: 'team',
 };
 
-const PAGE_ORDER = ['overview', 'students', 'groups', 'lessons', 'homework', 'events', 'messages', 'online', 'team', 'logs'];
+const PAGE_ORDER = ['overview', 'students', 'groups', 'lessons', 'homework', 'events', 'messages', 'team', 'logs'];
 
 export function canAccess(role, pageKey) {
   const permission = PAGE_PERMISSION[pageKey];

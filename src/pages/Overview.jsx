@@ -27,34 +27,6 @@ function sessionDays(s) {
   return Array.isArray(s.days) ? s.days : s.day ? [s.day] : [];
 }
 
-// One combined call for the whole online-program picture (group/student/
-// teacher headcounts + payment totals) — separate from the students/
-// groups/homework loading gate below, since the online integration lives
-// on another server and may not be connected at all. Fetches
-// independently and just omits its stat cards rather than blocking (or
-// erroring out) the whole dashboard.
-function useOnlineDashboardStats(enabled) {
-  const [stats, setStats] = useState(null);
-
-  useEffect(() => {
-    if (!enabled) return;
-    let cancelled = false;
-    api('/online/dashboard-stats')
-      .then((data) => {
-        if (!cancelled) setStats(data);
-      })
-      .catch(() => {
-        // Not connected, no permission, or the remote API is unreachable
-        // right now — any of those just means "don't show the cards".
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [enabled]);
-
-  return stats;
-}
-
 // Counts accounts whose role is literally named "Teacher" — not every
 // account with lessons permission (that would include admins). Requires
 // the 'groups' permission like the /api/teachers picker it sits next to;
@@ -82,12 +54,10 @@ function useTeacherCount(enabled) {
 export default function Overview({ openStudentsFilter, onNavigate }) {
   const { role } = useAuth();
   const canSeeBilling = Boolean(role?.permissions?.students);
-  const canSeeOnline = Boolean(role?.permissions?.online);
   const canSeeTeachers = Boolean(role?.permissions?.groups);
   const canSeeGroupsPage = canAccess(role, 'groups');
   const canSeeTeamPage = canAccess(role, 'team');
   const canSeeHomeworkPage = canAccess(role, 'homework');
-  const canSeeOnlinePage = canAccess(role, 'online');
   const { tr } = useLanguage();
   const ov = tr.overview;
   const renewalCardRef = useRef(null);
@@ -95,8 +65,20 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
   const { items: groups, loading: loadingGroups } = useApiList('/groups');
   const { items: homework, loading: loadingHomework } = useApiList('/homework');
   const loading = loadingStudents || loadingGroups || loadingHomework;
-  const onlineStats = useOnlineDashboardStats(canSeeOnline);
-  const offlineTeacherCount = useTeacherCount(canSeeTeachers);
+  const totalTeacherCount = useTeacherCount(canSeeTeachers);
+
+  // Online and offline students/groups now live in the same collections —
+  // Group.mode is the only thing distinguishing them, so every split below
+  // reads straight off that instead of a separate system's own numbers.
+  const groupModeById = useMemo(() => new Map(groups.map((g) => [g.id, g.mode])), [groups]);
+  const isOnlineStudent = (s) => groupModeById.get(s.groupId) === 'online';
+  const onlineGroupsArr = useMemo(() => groups.filter((g) => g.mode === 'online'), [groups]);
+  const offlineGroupsArr = useMemo(() => groups.filter((g) => g.mode !== 'online'), [groups]);
+  // A teacher is "online" or "offline" by which groups they're assigned
+  // to teach — the same account could in principle teach both, so these
+  // are two independent counts, not a split of one total.
+  const onlineTeacherIdCount = useMemo(() => new Set(onlineGroupsArr.flatMap((g) => g.teacherIds || [])).size, [onlineGroupsArr]);
+  const offlineTeacherIdCount = useMemo(() => new Set(offlineGroupsArr.flatMap((g) => g.teacherIds || [])).size, [offlineGroupsArr]);
 
   const stats = useMemo(() => {
     const paid = students.filter((s) => s.paymentStatus === 'paid');
@@ -115,8 +97,8 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
     }
     const homeworkPct = rosterTotal ? Math.round((doneTotal / rosterTotal) * 100) : 0;
 
-    return { totalStudents: students.length, paidCount: paid.length, paidSum, outstanding, overdueCount: overdue.length, overdueSum, activeGroups: groups.length, homeworkPct };
-  }, [students, groups, homework]);
+    return { totalStudents: students.length, paidCount: paid.length, paidSum, outstanding, overdueCount: overdue.length, overdueSum, homeworkPct };
+  }, [students, homework]);
 
   // Which students are already renewed into next month's cycle, and which
   // still need it — computed fresh each render so "next month" is always
@@ -157,27 +139,35 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
     () => (canSeeBilling ? students.filter((s) => s.paymentStatus !== 'pending').slice(0, 5) : []),
     [students, canSeeBilling]
   );
-  const offlineByCurrency = useMemo(() => {
-    if (!canSeeBilling) return {};
+  function byCurrency(list) {
     const map = {};
-    for (const s of students) {
+    for (const s of list) {
       const cur = s.currency || 'UZS';
       if (!map[cur]) map[cur] = { paid: 0, unpaid: 0 };
       if (s.paymentStatus === 'paid') map[cur].paid += s.amountDue || 0;
       else map[cur].unpaid += s.amountDue || 0;
     }
     return map;
-  }, [students, canSeeBilling]);
+  }
+  const offlineByCurrency = useMemo(
+    () => (canSeeBilling ? byCurrency(students.filter((s) => !isOnlineStudent(s))) : {}),
+    [students, canSeeBilling, groupModeById]
+  );
+  const onlineByCurrency = useMemo(
+    () => (canSeeBilling ? byCurrency(students.filter((s) => isOnlineStudent(s))) : {}),
+    [students, canSeeBilling, groupModeById]
+  );
   const groupName = (id) => groups.find((g) => g.id === id)?.name || 'Unassigned';
 
   if (loading) {
     return <div className="content"><p className="section__note">{ov.loading}</p></div>;
   }
 
-  const offlineStudents = stats.totalStudents;
-  const onlineStudents = onlineStats?.studentCount ?? 0;
-  const offlineGroups = stats.activeGroups;
-  const onlineGroups = onlineStats?.groupCount ?? 0;
+  const offlineStudentsCount = students.filter((s) => !isOnlineStudent(s)).length;
+  const onlineStudentsCount = students.filter((s) => isOnlineStudent(s)).length;
+  const offlineGroupsCount = offlineGroupsArr.length;
+  const onlineGroupsCount = onlineGroupsArr.length;
+  const hasOnlineProgram = onlineGroupsCount > 0;
 
   // Every tile that can go somewhere does — but only to a page this role
   // can actually see. Several tiles (Total Students, Total Groups, Total
@@ -189,14 +179,13 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
   const goGroups = canSeeGroupsPage ? () => onNavigate?.('groups') : undefined;
   const goTeam = canSeeTeamPage ? () => onNavigate?.('team') : undefined;
   const goHomework = canSeeHomeworkPage ? () => onNavigate?.('homework') : undefined;
-  const goOnline = canSeeOnlinePage ? () => onNavigate?.('online') : undefined;
   const goRenewal = canSeeBilling ? () => renewalCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : undefined;
 
   const STATS = [
-    { Icon: IconUsers, tone: 'accent', value: String(offlineStudents + onlineStudents), label: ov.totalStudents, meta: ov.totalStudentsMeta(offlineStudents, onlineStudents), onClick: goStudents && (() => goStudents('all')) },
-    { Icon: IconUsers, tone: 'accent', value: String(offlineStudents), label: ov.offlineStudents, meta: ov.offlineStudentsMeta(offlineGroups), onClick: goStudents && (() => goStudents('all')) },
-    ...(onlineStats ? [
-      { Icon: IconGlobe, tone: 'accent', value: String(onlineStudents), label: ov.onlineStudentsLabel, meta: ov.onlineStudentsMeta(onlineGroups), onClick: goOnline },
+    { Icon: IconUsers, tone: 'accent', value: String(stats.totalStudents), label: ov.totalStudents, meta: ov.totalStudentsMeta(offlineStudentsCount, onlineStudentsCount), onClick: goStudents && (() => goStudents('all')) },
+    { Icon: IconUsers, tone: 'accent', value: String(offlineStudentsCount), label: ov.offlineStudents, meta: ov.offlineStudentsMeta(offlineGroupsCount), onClick: goStudents && (() => goStudents('all')) },
+    ...(hasOnlineProgram ? [
+      { Icon: IconGlobe, tone: 'accent', value: String(onlineStudentsCount), label: ov.onlineStudentsLabel, meta: ov.onlineStudentsMeta(onlineGroupsCount), onClick: goStudents && (() => goStudents('all')) },
     ] : []),
     ...(canSeeBilling ? [
       { Icon: IconWallet, tone: 'good', value: stats.paidSum.toLocaleString(), label: ov.paidLabel(stats.paidCount), meta: ov.paidMeta, onClick: () => goStudents('paid') },
@@ -204,22 +193,22 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
       { Icon: IconAlertTriangle, tone: 'bad', value: stats.overdueSum.toLocaleString(), label: ov.overdueLabel(stats.overdueCount), meta: stats.overdueCount ? ov.overdueNeedsFollowup : ov.overdueAllClear, onClick: () => goStudents('overdue') },
       { Icon: IconCalendar, tone: renewal.needsRenewal.length ? 'accent' : 'good', value: String(renewal.renewedCount), label: ov.renewedLabel, meta: ov.renewedMeta(stats.totalStudents), onClick: goRenewal },
     ] : []),
-    { Icon: IconGrid, tone: 'accent', value: String(offlineGroups + onlineGroups), label: ov.totalGroups, meta: ov.totalGroupsMeta(offlineGroups, onlineGroups), onClick: goGroups },
-    { Icon: IconGrid, tone: 'accent', value: String(offlineGroups), label: ov.activeGroups, meta: ov.activeGroupsMeta(students.length), onClick: goGroups },
-    ...(onlineStats ? [
-      { Icon: IconGlobe, tone: 'accent', value: String(onlineGroups), label: ov.onlineGroups, meta: ov.onlineGroupsMeta(onlineStudents), onClick: goOnline },
+    { Icon: IconGrid, tone: 'accent', value: String(offlineGroupsCount + onlineGroupsCount), label: ov.totalGroups, meta: ov.totalGroupsMeta(offlineGroupsCount, onlineGroupsCount), onClick: goGroups },
+    { Icon: IconGrid, tone: 'accent', value: String(offlineGroupsCount), label: ov.activeGroups, meta: ov.activeGroupsMeta(offlineStudentsCount), onClick: goGroups },
+    ...(hasOnlineProgram ? [
+      { Icon: IconGlobe, tone: 'accent', value: String(onlineGroupsCount), label: ov.onlineGroups, meta: ov.onlineGroupsMeta(onlineStudentsCount), onClick: goGroups },
     ] : []),
-    ...(offlineTeacherCount !== null ? [
-      { Icon: IconBook, tone: 'accent', value: String(offlineTeacherCount + (onlineStats?.teacherCount ?? 0)), label: ov.totalTeachers, meta: ov.totalTeachersMeta(offlineTeacherCount, onlineStats?.teacherCount ?? 0), onClick: goTeam },
-      { Icon: IconBook, tone: 'accent', value: String(offlineTeacherCount), label: ov.teacherCount, meta: ov.teacherCountMeta, onClick: goTeam },
-      ...(onlineStats ? [
-        { Icon: IconGlobe, tone: 'accent', value: String(onlineStats.teacherCount), label: ov.onlineTeachersLabel, meta: ov.onlineTeachersMeta, onClick: goOnline },
+    ...(totalTeacherCount !== null ? [
+      { Icon: IconBook, tone: 'accent', value: String(totalTeacherCount), label: ov.totalTeachers, meta: ov.totalTeachersMeta(offlineTeacherIdCount, onlineTeacherIdCount), onClick: goTeam },
+      { Icon: IconBook, tone: 'accent', value: String(offlineTeacherIdCount), label: ov.teacherCount, meta: ov.teacherCountMeta, onClick: goTeam },
+      ...(hasOnlineProgram ? [
+        { Icon: IconGlobe, tone: 'accent', value: String(onlineTeacherIdCount), label: ov.onlineTeachersLabel, meta: ov.onlineTeachersMeta, onClick: goTeam },
       ] : []),
     ] : []),
     { Icon: IconCheckCircle, tone: 'good', value: `${stats.homeworkPct}%`, label: ov.homeworkCompletion, meta: ov.homeworkMeta(homework.length), onClick: goHomework },
   ];
 
-  const showPaymentsOverview = canSeeBilling || (canSeeOnline && onlineStats);
+  const showPaymentsOverview = canSeeBilling;
 
   return (
     <div className="content">
@@ -296,13 +285,19 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
                   )}
                 </div>
               )}
-              {canSeeOnline && onlineStats && (
+              {canSeeBilling && hasOnlineProgram && (
                 <div>
                   <div className="section__note" style={{ marginBottom: 6, fontWeight: 700 }}>{ov.onlinePayments}</div>
-                  <div className="list__sub" style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                    <span>{ov.paidUnpaidCount(onlineStats.fullyPaidCount, onlineStats.count)}</span>
-                    <span className="mono">{ov.paidUnpaid(onlineStats.totalPaid.toLocaleString(), onlineStats.totalDebt.toLocaleString())}</span>
-                  </div>
+                  {Object.keys(onlineByCurrency).length === 0 ? (
+                    <div className="section__note">{ov.noPaidOverdue}</div>
+                  ) : (
+                    Object.entries(onlineByCurrency).map(([currency, sums]) => (
+                      <div key={currency} className="list__sub" style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                        <span>{currency}</span>
+                        <span className="mono">{ov.paidUnpaid(sums.paid.toLocaleString(), sums.unpaid.toLocaleString())}</span>
+                      </div>
+                    ))
+                  )}
                 </div>
               )}
             </div>

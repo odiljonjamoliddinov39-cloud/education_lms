@@ -9,7 +9,7 @@ import PasswordInput from '../components/PasswordInput.jsx';
 import Modal from '../components/Modal.jsx';
 import { IconPlus, IconTrash, IconEdit, IconLock } from '../components/icons.jsx';
 
-const SECTIONS = ['students', 'groups', 'lessons', 'homework', 'ratings', 'team', 'messages', 'events', 'online'];
+const SECTIONS = ['students', 'groups', 'lessons', 'homework', 'ratings', 'team', 'messages', 'events'];
 
 function initialsFor(name) {
   return name
@@ -366,103 +366,6 @@ function TelegramAccessPanel({ tm }) {
   );
 }
 
-function LmsApiPanel({ tm }) {
-  const lp = tm.lmsApi;
-  const [status, setStatus] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [apiKey, setApiKey] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const loadedOnce = useRef(false);
-
-  // Only the first load shows the loading state — same reasoning as
-  // UtelPanel's refresh() above.
-  async function refresh() {
-    if (!loadedOnce.current) setLoading(true);
-    try {
-      setStatus(await api('/settings/lms-api'));
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      loadedOnce.current = true;
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    refresh();
-  }, []);
-
-  async function onSave(e) {
-    e.preventDefault();
-    setError('');
-    setBusy(true);
-    try {
-      setStatus(await api('/settings/lms-api', { method: 'PUT', body: { apiKey } }));
-      setApiKey('');
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : lp.errorGeneric);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function onDisconnect() {
-    if (!confirm(lp.confirmDisconnect)) return;
-    try {
-      await api('/settings/lms-api', { method: 'DELETE' });
-      await refresh();
-    } catch (err) {
-      alert(err.message);
-    }
-  }
-
-  return (
-    <div className="content" style={{ marginTop: 28 }}>
-      <div className="section__head">
-        <span className="section__title">{lp.title}</span>
-        <span className="section__note">{lp.subtitle}</span>
-      </div>
-
-      {!loading && status && (
-        <div className="card" style={{ padding: 16, marginBottom: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-            <div>
-              <Tag scheme={status.configured ? 'good' : 'neutral'} dot>
-                {status.configured ? lp.connected : lp.notConnected}
-              </Tag>
-            </div>
-            {status.configured && (
-              <button type="button" className="btn btn--ghost btn--sm" onClick={onDisconnect}>{lp.disconnect}</button>
-            )}
-          </div>
-        </div>
-      )}
-
-      <form className="panel-form" onSubmit={onSave}>
-        <div className="section__note" style={{ marginBottom: 8 }}>{lp.formHint}</div>
-        <div className="panel-form__grid">
-          <label className="field">
-            <span>{lp.keyLabel}</span>
-            <PasswordInput
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              placeholder={lp.keyPlaceholder}
-              required
-            />
-          </label>
-        </div>
-        {error && <div className="login__error">{error}</div>}
-        <div className="panel-form__actions">
-          <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>
-            {busy ? lp.saving : lp.save}
-          </button>
-        </div>
-      </form>
-    </div>
-  );
-}
-
 export default function Team() {
   const { user: me } = useAuth();
   const { t, tr } = useLanguage();
@@ -786,7 +689,6 @@ export default function Team() {
 
       <RolesPanel tm={tm} t={t} roles={roles} loading={rolesLoading} error={rolesError} refresh={refreshRoles} />
       <UtelPanel tm={tm} />
-      <LmsApiPanel tm={tm} />
       <TelegramAccessPanel tm={tm} />
     </div>
   );

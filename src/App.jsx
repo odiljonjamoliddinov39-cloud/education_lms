@@ -8,7 +8,6 @@ import Lessons from './pages/Lessons.jsx';
 import Homework from './pages/Homework.jsx';
 import Events from './pages/Events.jsx';
 import Messages from './pages/Messages.jsx';
-import Online from './pages/Online.jsx';
 import Team from './pages/Team.jsx';
 import Logs from './pages/Logs.jsx';
 import Login from './pages/Login.jsx';
@@ -26,7 +25,6 @@ const PAGES = {
   homework: { navKey: 'homework', Component: Homework },
   events: { navKey: 'events', Component: Events },
   messages: { navKey: 'messages', Component: Messages },
-  online: { navKey: 'online', Component: Online },
   team: { navKey: 'team', Component: Team },
   logs: { navKey: 'logs', Component: Logs },
 };
