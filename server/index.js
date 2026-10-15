@@ -4,7 +4,7 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import { requireAuth, requirePermission, signToken } from './auth.js';
 import { countUnscopedActive, createUser, deleteUser, findByEmail, findById, listUsers, updateUser } from './store.js';
-import { groups, students, lessons, homework } from './entities.js';
+import { groups, students, lessons, homework, topics } from './entities.js';
 import { seedDefaultRoles, listRoles, getRole, createRole, updateRole, deleteRole, normalizePermissions, hasPermission, isUnscopedRole, countUnscopedRoles } from './roles.js';
 import { registerFileRoutes, UPLOAD_DIR, upload, handleUploadError, buildFileMeta } from './uploads.js';
 import {
@@ -881,6 +881,42 @@ function canManageGroup(req, groupId) {
 function scopedToOwnTeaching(auth) {
   return isScopedToOwnGroups(auth) && !hasPermission(auth.role, 'students') && !hasPermission(auth.role, 'groups');
 }
+
+// ---------- Topics (read: any signed-in role · write: topics permission) ----------
+// A reusable bank of lesson topics so a teacher picks one instead of
+// retyping the same topic text for every period/group. Shared/global —
+// not scoped per teacher or per group, since the point is reuse across
+// everyone teaching the same level. `level` is optional free text
+// matching Group.level; a topic with no level is offered for any group.
+app.get('/api/topics', requireAuth, (req, res) => {
+  const items = [...topics.list()].sort((a, b) => a.name.localeCompare(b.name));
+  res.json({ items });
+});
+
+app.post('/api/topics', requireAuth, requirePermission('topics'), (req, res) => {
+  const { name, level } = req.body || {};
+  if (!name || !String(name).trim()) return res.status(400).json({ error: 'Name is required' });
+  const row = topics.create({ name: String(name).trim(), level: level ? String(level).trim() : '' });
+  res.status(201).json({ item: row });
+});
+
+app.patch('/api/topics/:id', requireAuth, requirePermission('topics'), (req, res) => {
+  if (!topics.get(req.params.id)) return res.status(404).json({ error: 'Topic not found' });
+  const { name, level } = req.body || {};
+  const patch = {};
+  if (name !== undefined) {
+    if (!String(name).trim()) return res.status(400).json({ error: 'Name is required' });
+    patch.name = String(name).trim();
+  }
+  if (level !== undefined) patch.level = String(level).trim();
+  res.json({ item: topics.update(req.params.id, patch) });
+});
+
+app.delete('/api/topics/:id', requireAuth, requirePermission('topics'), (req, res) => {
+  if (!topics.get(req.params.id)) return res.status(404).json({ error: 'Topic not found' });
+  topics.remove(req.params.id);
+  res.json({ ok: true });
+});
 
 // ---------- Lessons & materials (read/write: lessons permission, scoped to assigned groups) ----------
 app.get('/api/lessons', requireAuth, requirePermission('lessons'), (req, res) => {

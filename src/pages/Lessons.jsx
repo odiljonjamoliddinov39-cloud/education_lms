@@ -28,6 +28,7 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
   const { items: lessons, loading, error, refresh } = useApiList('/lessons');
   const { items: groups } = useApiList('/groups');
   const { items: students } = useApiList('/students');
+  const { items: topics } = useApiList('/topics');
   const groupName = (id) => groups.find((g) => g.id === id)?.name || 'Unassigned';
   const rosterFor = (groupId) => students.filter((s) => s.groupId === groupId);
 
@@ -36,6 +37,12 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [customTopic, setCustomTopic] = useState(false);
+
+  const selectedGroup = groups.find((g) => g.id === form.groupId);
+  const topicsForGroup = topics
+    .filter((top) => !top.level || !selectedGroup?.level || top.level.toLowerCase() === selectedGroup.level.toLowerCase())
+    .sort((a, b) => a.name.localeCompare(b.name));
   const [expanded, setExpanded] = useState(() => new Set());
   const [busyRatingId, setBusyRatingId] = useState(null);
   const [exporting, setExporting] = useState(false);
@@ -66,12 +73,14 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
   function startCreate() {
     setEditingId(null);
     setForm({ ...emptyForm, groupId: groups[0]?.id || '' });
+    setCustomTopic(topics.length === 0);
     setFormError('');
     setShowForm(true);
   }
   function startEdit(l) {
     setEditingId(l.id);
     setForm({ period: l.period, topic: l.topic, groupId: l.groupId, status: l.status });
+    setCustomTopic(!topics.some((top) => top.name === l.topic));
     setFormError('');
     setShowForm(true);
   }
@@ -157,11 +166,27 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
             </label>
             <label className="field" style={{ gridColumn: 'span 2' }}>
               <span>{le.topic}</span>
-              <input value={form.topic} onChange={(e) => setForm({ ...form, topic: e.target.value })} required />
+              {customTopic || topicsForGroup.length === 0 ? (
+                <input value={form.topic} onChange={(e) => setForm({ ...form, topic: e.target.value })} required />
+              ) : (
+                <select value={form.topic} onChange={(e) => setForm({ ...form, topic: e.target.value })} required>
+                  <option value="" disabled>{le.selectTopic}</option>
+                  {topicsForGroup.map((top) => <option key={top.id} value={top.name}>{top.name}</option>)}
+                </select>
+              )}
+              {topics.length > 0 && (
+                <button type="button" className="link-btn" style={{ marginTop: 4 }} onClick={() => setCustomTopic((v) => !v)}>
+                  {customTopic ? le.useExistingTopic : le.useCustomTopic}
+                </button>
+              )}
             </label>
             <label className="field">
               <span>{fl.group}</span>
-              <select value={form.groupId} onChange={(e) => setForm({ ...form, groupId: e.target.value })} required>
+              <select
+                value={form.groupId}
+                onChange={(e) => setForm({ ...form, groupId: e.target.value, topic: customTopic ? form.topic : '' })}
+                required
+              >
                 <option value="" disabled>{fl.selectGroup}</option>
                 {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select>

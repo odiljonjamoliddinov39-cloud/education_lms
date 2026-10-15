@@ -9,7 +9,7 @@ import PasswordInput from '../components/PasswordInput.jsx';
 import Modal from '../components/Modal.jsx';
 import { IconPlus, IconTrash, IconEdit, IconLock } from '../components/icons.jsx';
 
-const SECTIONS = ['students', 'groups', 'lessons', 'homework', 'ratings', 'team', 'messages', 'events'];
+const SECTIONS = ['students', 'groups', 'lessons', 'topics', 'homework', 'ratings', 'team', 'messages', 'events'];
 
 function initialsFor(name) {
   return name

@@ -5,6 +5,7 @@ import Overview from './pages/Overview.jsx';
 import Students from './pages/Students.jsx';
 import Groups from './pages/Groups.jsx';
 import Lessons from './pages/Lessons.jsx';
+import Topics from './pages/Topics.jsx';
 import Homework from './pages/Homework.jsx';
 import Events from './pages/Events.jsx';
 import Messages from './pages/Messages.jsx';
@@ -22,6 +23,7 @@ const PAGES = {
   students: { navKey: 'students', Component: Students },
   groups: { navKey: 'groups', Component: Groups },
   lessons: { navKey: 'lessons', Component: Lessons },
+  topics: { navKey: 'topics', Component: Topics },
   homework: { navKey: 'homework', Component: Homework },
   events: { navKey: 'events', Component: Events },
   messages: { navKey: 'messages', Component: Messages },

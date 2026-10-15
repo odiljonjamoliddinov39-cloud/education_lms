@@ -43,6 +43,14 @@ export function IconBook(props) {
     </svg>
   );
 }
+export function IconTag(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <path d="M9.4 2.6h-4a1 1 0 0 0-.7.3l-2.1 2.1a1 1 0 0 0 0 1.4l7.8 7.8a1 1 0 0 0 1.4 0l5.1-5.1a1 1 0 0 0 0-1.4L9.9 2.9a1 1 0 0 0-.5-.3Z" />
+      <circle cx="6.2" cy="6.2" r="1" />
+    </svg>
+  );
+}
 export function IconClipboard(props) {
   return (
     <svg viewBox="0 0 20 20" {...base} {...props}>
