@@ -373,7 +373,7 @@ function withStudentCount(group) {
 // ---------- Groups (read: any signed-in role · write: groups permission) ----------
 app.get('/api/groups', requireAuth, (req, res) => {
   let items = groups.list();
-  if (scopedToOwnTeaching(req.auth)) {
+  if (isScopedToOwnGroups(req.auth)) {
     const allowed = new Set(assignedGroupIds(req.auth.sub));
     items = items.filter((g) => allowed.has(g.id));
   }
@@ -381,7 +381,12 @@ app.get('/api/groups', requireAuth, (req, res) => {
 });
 
 app.get('/api/groups/export', requireAuth, requirePermission('groups'), (req, res) => {
-  const rows = groups.list().map(withStudentCount).map((g) => ({
+  let list = groups.list();
+  if (isScopedToOwnGroups(req.auth)) {
+    const allowed = new Set(assignedGroupIds(req.auth.sub));
+    list = list.filter((g) => allowed.has(g.id));
+  }
+  const rows = list.map(withStudentCount).map((g) => ({
     name: g.name,
     level: g.level,
     mode: g.mode === 'online' ? 'Online' : 'Offline',
@@ -444,6 +449,7 @@ app.post('/api/groups', requireAuth, requirePermission('groups'), (req, res) => 
 
 app.patch('/api/groups/:id', requireAuth, requirePermission('groups'), (req, res) => {
   if (!groups.get(req.params.id)) return res.status(404).json({ error: 'Group not found' });
+  if (!canManageGroup(req, req.params.id)) return res.status(403).json({ error: 'You are not assigned to this group' });
   const { name, level, teacherIds, sessions, mode, tgChatId } = req.body || {};
   const patch = {};
   if (name !== undefined) patch.name = name;
@@ -483,6 +489,7 @@ function requireBotConfigured(res) {
 app.post('/api/groups/:id/tg-invite-link', requireAuth, requirePermission('groups'), async (req, res) => {
   const group = groups.get(req.params.id);
   if (!group) return res.status(404).json({ error: 'Group not found' });
+  if (!canManageGroup(req, group.id)) return res.status(403).json({ error: 'You are not assigned to this group' });
   if (!group.tgChatId) return res.status(400).json({ error: 'Set the Telegram chat id first' });
   if (!requireBotConfigured(res)) return;
   try {
@@ -504,6 +511,7 @@ app.post('/api/groups/:id/tg-invite-link', requireAuth, requirePermission('group
 app.post('/api/groups/:id/tg-onboarding-message', requireAuth, requirePermission('groups'), async (req, res) => {
   const group = groups.get(req.params.id);
   if (!group) return res.status(404).json({ error: 'Group not found' });
+  if (!canManageGroup(req, group.id)) return res.status(403).json({ error: 'You are not assigned to this group' });
   if (!group.tgChatId) return res.status(400).json({ error: 'Set the Telegram chat id first' });
   if (!requireBotConfigured(res)) return;
   const deadline = (req.body?.deadline || '').trim();
@@ -516,6 +524,7 @@ app.post('/api/groups/:id/tg-onboarding-message', requireAuth, requirePermission
 
 app.delete('/api/groups/:id', requireAuth, requirePermission('groups'), (req, res) => {
   if (!groups.get(req.params.id)) return res.status(404).json({ error: 'Group not found' });
+  if (!canManageGroup(req, req.params.id)) return res.status(403).json({ error: 'You are not assigned to this group' });
 
   const counts = {
     students: students.list().filter((s) => s.groupId === req.params.id).length,
@@ -572,13 +581,13 @@ function publicStudentRecord(s) {
 // ---------- Students & payments ----------
 // Read is open to any signed-in role — teachers need the roster to monitor
 // homework/lessons for their groups, but only *their* groups' roster, not
-// the whole academy's (see scopedToOwnTeaching) — and only the fields
+// the whole academy's (see isScopedToOwnGroups) — and only the fields
 // above are redacted unless the requester's role has the students
 // permission. Writes stay fully gated by that permission.
 app.get('/api/students', requireAuth, (req, res) => {
   const canSeeBilling = hasPermission(req.auth.role, 'students');
   let roster = students.list();
-  if (scopedToOwnTeaching(req.auth)) {
+  if (isScopedToOwnGroups(req.auth)) {
     const allowed = new Set(assignedGroupIds(req.auth.sub));
     roster = roster.filter((s) => allowed.has(s.groupId));
   }
@@ -590,7 +599,12 @@ app.get('/api/students', requireAuth, (req, res) => {
 // already require rather than the redacted-view permission the plain
 // GET allows any signed-in role to use.
 app.get('/api/students/export', requireAuth, requirePermission('students'), (req, res) => {
-  const rows = students.list().map((s) => {
+  let roster = students.list();
+  if (isScopedToOwnGroups(req.auth)) {
+    const allowed = new Set(assignedGroupIds(req.auth.sub));
+    roster = roster.filter((s) => allowed.has(s.groupId));
+  }
+  const rows = roster.map((s) => {
     const group = groups.get(s.groupId);
     return {
       name: s.name,
@@ -627,7 +641,7 @@ app.get('/api/students/export', requireAuth, requirePermission('students'), (req
 app.post('/api/students', requireAuth, requirePermission('students'), (req, res) => {
   const { name, groupId, paymentStatus, amountDue, discount, currency, dueDate, receiptUrl, parentPhone, lastContact } = req.body || {};
   if (!name || !groupId) return res.status(400).json({ error: 'Name and group are required' });
-  if (!requireGroup(groupId, res)) return;
+  if (!requireManageableGroup(req, groupId, res)) return;
   if (paymentStatus && !PAYMENT_STATUSES.includes(paymentStatus)) {
     return res.status(400).json({ error: `paymentStatus must be one of: ${PAYMENT_STATUSES.join(', ')}` });
   }
@@ -658,10 +672,11 @@ app.post('/api/students', requireAuth, requirePermission('students'), (req, res)
 app.patch('/api/students/:id', requireAuth, requirePermission('students'), async (req, res) => {
   const existing = students.get(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Student not found' });
+  if (!canManageGroup(req, existing.groupId)) return res.status(403).json({ error: 'You are not assigned to this group' });
   const fields = ['name', 'groupId', 'paymentStatus', 'amountDue', 'discount', 'currency', 'dueDate', 'receiptUrl', 'parentPhone', 'lastContact'];
   const patch = {};
   for (const f of fields) if (req.body?.[f] !== undefined) patch[f] = req.body[f];
-  if (patch.groupId && !requireGroup(patch.groupId, res)) return;
+  if (patch.groupId && !requireManageableGroup(req, patch.groupId, res)) return;
   if (patch.paymentStatus && !PAYMENT_STATUSES.includes(patch.paymentStatus)) {
     return res.status(400).json({ error: `paymentStatus must be one of: ${PAYMENT_STATUSES.join(', ')}` });
   }
@@ -692,7 +707,9 @@ app.patch('/api/students/:id', requireAuth, requirePermission('students'), async
 });
 
 app.delete('/api/students/:id', requireAuth, requirePermission('students'), (req, res) => {
-  if (!students.get(req.params.id)) return res.status(404).json({ error: 'Student not found' });
+  const existing = students.get(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Student not found' });
+  if (!canManageGroup(req, existing.groupId)) return res.status(403).json({ error: 'You are not assigned to this group' });
   students.remove(req.params.id);
   res.status(204).end();
 });
@@ -814,6 +831,7 @@ app.post('/api/telephony/extensions', requireAuth, requirePermission('team'), as
 app.post('/api/students/:id/conversation', requireAuth, requirePermission('students'), requirePermission('messages'), (req, res) => {
   const student = students.get(req.params.id);
   if (!student) return res.status(404).json({ error: 'Student not found' });
+  if (!canManageGroup(req, student.groupId)) return res.status(403).json({ error: 'You are not assigned to this group' });
   const conversation = findOrCreateConversation('student', student.id);
   res.json({ id: conversation.id });
 });
@@ -822,6 +840,7 @@ app.post('/api/students/:id/student-login', requireAuth, requirePermission('stud
   const { email } = req.body || {};
   const student = students.get(req.params.id);
   if (!student) return res.status(404).json({ error: 'Student not found' });
+  if (!canManageGroup(req, student.groupId)) return res.status(403).json({ error: 'You are not assigned to this group' });
   if (!email || !email.includes('@')) return res.status(400).json({ error: 'A valid email is required' });
   const taken = students.list().some((s) => s.id !== student.id && s.studentEmail?.toLowerCase() === email.toLowerCase());
   if (taken) return res.status(400).json({ error: 'That email is already used for another student login' });
@@ -843,6 +862,7 @@ app.post('/api/students/:id/student-login', requireAuth, requirePermission('stud
 app.post('/api/students/:id/telegram-link', requireAuth, requirePermission('students'), (req, res) => {
   const student = students.get(req.params.id);
   if (!student) return res.status(404).json({ error: 'Student not found' });
+  if (!canManageGroup(req, student.groupId)) return res.status(403).json({ error: 'You are not assigned to this group' });
   const { telegramChatId, telegramUsername, telegramAccessStatus } = req.body || {};
   const patch = {};
   if (telegramChatId !== undefined) patch.telegramChatId = telegramChatId ? String(telegramChatId) : null;
@@ -858,8 +878,14 @@ app.post('/api/students/:id/telegram-link', requireAuth, requirePermission('stud
 
 // Every role except one marked `unscoped` (Administrator, by default —
 // but any role can carry this flag, so it isn't tied to that specific
-// id) only sees/manages lessons, homework, materials, and ratings for
-// the groups they're personally assigned to teach (Group.teacherIds).
+// id) only sees/manages groups, students, lessons, homework, materials,
+// and ratings for the groups they're personally assigned to teach
+// (Group.teacherIds) — regardless of which permission checkboxes a role
+// happens to also have. Holding the 'groups' or 'students' permission
+// only controls whether a role can *use* those pages at all; it no
+// longer implies academy-wide visibility on its own — a role meant to
+// see everyone (like Sales Manager) must be marked `unscoped` instead,
+// via the "Full access to all groups" toggle on its role.
 function isScopedToOwnGroups(auth) {
   return !isUnscopedRole(auth.role);
 }
@@ -868,18 +894,6 @@ function assignedGroupIds(userId) {
 }
 function canManageGroup(req, groupId) {
   return !isScopedToOwnGroups(req.auth) || assignedGroupIds(req.auth.sub).includes(groupId);
-}
-
-// A plain teaching role (lessons/homework/ratings — no 'groups' or
-// 'students' permission) should only ever see the groups and students it
-// personally teaches: the group and student pickers on the Lessons and
-// Homework pages were pulling the academy's entire roster instead, so a
-// teacher could (and the UI would even suggest they should) assign
-// homework against a colleague's group. A role whose job spans groups
-// broadly — it can manage groups itself, or manage student enrollment/
-// payments (Sales Manager) — still needs the full list, same as before.
-function scopedToOwnTeaching(auth) {
-  return isScopedToOwnGroups(auth) && !hasPermission(auth.role, 'students') && !hasPermission(auth.role, 'groups');
 }
 
 // ---------- Topics (read: any signed-in role · write: topics permission) ----------

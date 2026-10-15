@@ -29,7 +29,7 @@ export function seedDefaultRoles() {
       permissions: Object.fromEntries(SECTIONS.map((s) => [s, true])),
     });
     roles.create({
-      id: 'sales_manager', name: 'Sales Manager', locked: false,
+      id: 'sales_manager', name: 'Sales Manager', locked: false, unscoped: true,
       permissions: normalizePermissions({ students: true }),
     });
     roles.create({
@@ -48,6 +48,20 @@ export function seedDefaultRoles() {
   const admin = roles.get('administrator');
   if (admin && (SECTIONS.some((s) => !admin.permissions?.[s]) || !admin.unscoped)) {
     roles.update('administrator', { permissions: Object.fromEntries(SECTIONS.map((s) => [s, true])), unscoped: true });
+  }
+
+  // Sales Manager's whole job is academy-wide enrollment/payment
+  // visibility, not a personal subset of groups — unlike a Teacher who
+  // might separately be granted the 'students' or 'groups' permission for
+  // a narrower reason. Needed because holding either permission no longer
+  // implies seeing everyone (see isScopedToOwnGroups in index.js) — only
+  // an explicitly unscoped role does — and Sales Manager isn't assigned
+  // as a teacher to any group, so without this it would suddenly see
+  // nothing. Only touches it if it still exists, same as the admin sync
+  // above.
+  const salesManager = roles.get('sales_manager');
+  if (salesManager && !salesManager.unscoped) {
+    roles.update('sales_manager', { unscoped: true });
   }
 }
 
