@@ -7,7 +7,7 @@ import { useWebphone } from '../telephony/WebphoneContext.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
 import Modal from '../components/Modal.jsx';
-import { IconPlus, IconEdit, IconTrash, IconLink, IconSheet, IconPhone, IconMessage, IconSend } from '../components/icons.jsx';
+import { IconPlus, IconEdit, IconTrash, IconLink, IconSheet, IconPhone, IconMessage, IconSend, IconCheckCircle, IconX } from '../components/icons.jsx';
 
 function initialsFor(name) {
   return name.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
@@ -85,6 +85,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
   const { role } = useAuth();
   const canExport = Boolean(role?.permissions?.students);
   const canMessage = Boolean(role?.permissions?.messages);
+  const canAdmit = Boolean(role?.permissions?.admissions);
   const { t, tr } = useLanguage();
   const st = tr.students;
   const fl = tr.fields;
@@ -233,6 +234,30 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
     }
   }
 
+  const [admissionBusyId, setAdmissionBusyId] = useState(null);
+  async function onAdmit(s) {
+    setAdmissionBusyId(s.id);
+    try {
+      await api(`/students/${s.id}/admit`, { method: 'POST' });
+      await refresh();
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : st.errorGeneric);
+    } finally {
+      setAdmissionBusyId(null);
+    }
+  }
+  async function onReject(s) {
+    if (!confirm(st.confirmReject(s.name))) return;
+    setAdmissionBusyId(s.id);
+    try {
+      await api(`/students/${s.id}/reject`, { method: 'POST' });
+      await refresh();
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : st.errorGeneric);
+      setAdmissionBusyId(null);
+    }
+  }
+
   return (
     <div className="content">
       <div className="section__head">
@@ -362,7 +387,10 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                         <td>
                           <div className="who">
                             <Avatar tint={tintFor(s.id)} initials={initialsFor(s.name)} />
-                            <div className="who__name">{s.name}</div>
+                            <div className="who__name" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              {s.name}
+                              {s.admissionStatus === 'pending' && <Tag scheme="warn">{st.pendingAdmission}</Tag>}
+                            </div>
                           </div>
                         </td>
                         <td>
@@ -385,6 +413,28 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                         <td className="mono">{s.telegramHandle || '—'}</td>
                         <td>
                           <div className="row-actions">
+                            {canAdmit && s.admissionStatus === 'pending' && (
+                              <>
+                                <button
+                                  className="iconbtn"
+                                  title={st.admit}
+                                  disabled={admissionBusyId === s.id}
+                                  onClick={() => onAdmit(s)}
+                                  style={{ color: 'var(--good)' }}
+                                >
+                                  <IconCheckCircle />
+                                </button>
+                                <button
+                                  className="iconbtn"
+                                  title={st.reject}
+                                  disabled={admissionBusyId === s.id}
+                                  onClick={() => onReject(s)}
+                                  style={{ color: 'var(--bad)' }}
+                                >
+                                  <IconX />
+                                </button>
+                              </>
+                            )}
                             {canMessage && (
                               <button className="iconbtn" title={st.message} disabled={messagingId === s.id} onClick={() => onMessage(s)}>
                                 <IconMessage />

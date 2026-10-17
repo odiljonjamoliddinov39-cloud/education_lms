@@ -240,6 +240,13 @@ export function registerTelegramRoutes(app) {
         discount: 0,
         currency: 'UZS',
         dueDate: '',
+        // Nobody on staff has ever seen this person — an account with the
+        // 'admissions' permission has to explicitly admit them (see
+        // POST /api/students/:id/admit in index.js) before they're let
+        // into the actual Telegram group. A student who instead matched
+        // an existing staff-entered name (the `if (student)` branch above)
+        // never gets this field set at all.
+        admissionStatus: 'pending',
       });
     }
 
@@ -251,12 +258,16 @@ export function registerTelegramRoutes(app) {
 
     tgAccessLog.create({ studentId: student.id, groupId: group.id, action: 'self_registered', reason: mode });
 
+    const pendingAdmission = student.admissionStatus === 'pending';
+
     // Online groups hand out a direct one-time join link (no approval
     // step) rather than routing through the payment-gated join-request
     // flow — non-fatal if it can't be created (bot not admin yet, chat id
     // not set): registration still succeeds, just without a link to show.
+    // Withheld entirely while awaiting admission — see admissionStatus
+    // above; issued later by POST /api/students/:id/admit once approved.
     let inviteLink = null;
-    if (wantOnline && group.tgChatId && botToken) {
+    if (wantOnline && group.tgChatId && botToken && !pendingAdmission) {
       try {
         const link = await createOneTimeInviteLink(group.tgChatId, `Register ${student.id}`);
         inviteLink = link.invite_link;
@@ -266,7 +277,7 @@ export function registerTelegramRoutes(app) {
     }
 
     const token = signPortalToken({ id: student.id, role: 'student' });
-    res.json({ token, role: 'student', profile: publicStudent(student), inviteLink });
+    res.json({ token, role: 'student', profile: publicStudent(student), inviteLink, pendingAdmission });
   });
 
   // ---------- Student ----------

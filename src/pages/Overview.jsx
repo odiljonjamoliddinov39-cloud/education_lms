@@ -3,9 +3,9 @@ import { useApiList } from '../hooks/useApiList.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { computeProgress } from '../lib/progress.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
-import { api } from '../api.js';
+import { api, ApiError } from '../api.js';
 import { canAccess } from '../roles.js';
-import { IconUsers, IconWallet, IconAlertTriangle, IconGrid, IconCheckCircle, IconGlobe, IconBook, IconCalendar } from '../components/icons.jsx';
+import { IconUsers, IconWallet, IconAlertTriangle, IconGrid, IconCheckCircle, IconGlobe, IconBook, IconCalendar, IconX } from '../components/icons.jsx';
 import Tag from '../components/Tag.jsx';
 
 const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -55,13 +55,14 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
   const { role } = useAuth();
   const canSeeBilling = Boolean(role?.permissions?.students);
   const canSeeTeachers = Boolean(role?.permissions?.groups);
+  const canAdmit = Boolean(role?.permissions?.admissions);
   const canSeeGroupsPage = canAccess(role, 'groups');
   const canSeeTeamPage = canAccess(role, 'team');
   const canSeeHomeworkPage = canAccess(role, 'homework');
   const { tr } = useLanguage();
   const ov = tr.overview;
   const renewalCardRef = useRef(null);
-  const { items: students, loading: loadingStudents } = useApiList('/students');
+  const { items: students, loading: loadingStudents, refresh: refreshStudents } = useApiList('/students');
   const { items: groups, loading: loadingGroups } = useApiList('/groups');
   const { items: homework, loading: loadingHomework } = useApiList('/homework');
   const loading = loadingStudents || loadingGroups || loadingHomework;
@@ -159,6 +160,39 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
   );
   const groupName = (id) => groups.find((g) => g.id === id)?.name || 'Unassigned';
 
+  // Students who self-registered through the Telegram bot with no
+  // matching staff-entered record — not yet let into the actual Telegram
+  // group (server/telegram/accessControl.js declines their join request,
+  // and online groups never issued them an invite link) until admitted
+  // here or on the Students page.
+  const pendingAdmissions = useMemo(
+    () => (canAdmit ? students.filter((s) => s.admissionStatus === 'pending') : []),
+    [students, canAdmit]
+  );
+  const [admissionBusyId, setAdmissionBusyId] = useState(null);
+  async function onAdmit(s) {
+    setAdmissionBusyId(s.id);
+    try {
+      await api(`/students/${s.id}/admit`, { method: 'POST' });
+      await refreshStudents();
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : ov.admissionErrorGeneric);
+    } finally {
+      setAdmissionBusyId(null);
+    }
+  }
+  async function onReject(s) {
+    if (!confirm(ov.confirmRejectAdmission(s.name))) return;
+    setAdmissionBusyId(s.id);
+    try {
+      await api(`/students/${s.id}/reject`, { method: 'POST' });
+      await refreshStudents();
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : ov.admissionErrorGeneric);
+      setAdmissionBusyId(null);
+    }
+  }
+
   if (loading) {
     return <div className="content"><p className="section__note">{ov.loading}</p></div>;
   }
@@ -212,6 +246,48 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
 
   return (
     <div className="content">
+      {pendingAdmissions.length > 0 && (
+        <div className="card" style={{ marginBottom: 20, borderColor: 'var(--warn)' }}>
+          <div className="card__head">
+            <span className="card__title">
+              <IconAlertTriangle style={{ color: 'var(--warn)', marginInlineEnd: 6, verticalAlign: 'middle' }} />
+              {ov.pendingAdmissionsTitle}
+            </span>
+            <span className="section__note mono">{ov.pendingAdmissionsMeta(pendingAdmissions.length)}</span>
+          </div>
+          <ul className="list">
+            {pendingAdmissions.map((s) => (
+              <li key={s.id}>
+                <div className="list__main">
+                  <div className="list__title">{s.name}</div>
+                  <div className="list__sub">{groupName(s.groupId)}</div>
+                </div>
+                <div className="row-actions">
+                  <button
+                    type="button"
+                    className="btn btn--sm"
+                    style={{ background: 'var(--good)', color: '#fff', borderColor: 'var(--good)' }}
+                    disabled={admissionBusyId === s.id}
+                    onClick={() => onAdmit(s)}
+                  >
+                    {ov.admit}
+                  </button>
+                  <button
+                    type="button"
+                    className="iconbtn"
+                    title={ov.reject}
+                    disabled={admissionBusyId === s.id}
+                    onClick={() => onReject(s)}
+                  >
+                    <IconX />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="stat-grid">
         {STATS.map((s, i) => {
           const Tile = s.onClick ? 'button' : 'div';

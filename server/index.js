@@ -16,7 +16,10 @@ import { createEvent, listEvents, getEvent, addEventComment, setEventStatus } fr
 import { unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { registerTelegramRoutes } from './telegram/routes.js';
-import { startBot, sendMessage, sendAndPinAppButtonMessage, createInviteLink, migratedChatId } from './telegram/bot.js';
+import {
+  startBot, sendMessage, sendAndPinAppButtonMessage, sendMessageWithAppButton, sendMessageWithUrlButton,
+  createInviteLink, createOneTimeInviteLink, kickMember, migratedChatId,
+} from './telegram/bot.js';
 import { handleJoinRequest, runDailyAccessSweep, reactivateIfPaid } from './telegram/accessControl.js';
 import { isUtelConfigured, requestCallback, getUtelStatus, connectUtel, disconnectUtel, diagnoseOutboundCalling, getSocketInfo, findFreeExtensions, createExtension } from './utel.js';
 import { applyOverduePayments } from './paymentSweep.js';
@@ -874,6 +877,73 @@ app.post('/api/students/:id/telegram-link', requireAuth, requirePermission('stud
     patch.telegramAccessStatus = telegramAccessStatus;
   }
   res.json({ item: publicStudentRecord(students.update(student.id, patch)) });
+});
+
+// ---------- Admission approval (self-registered-via-bot students awaiting review) ----------
+// A student self-registering through the Telegram bot with no existing
+// staff-entered record (server/telegram/routes.js' /register) lands with
+// admissionStatus:'pending' — not yet let into the actual Telegram group
+// (no invite link issued, and the join-request flow declines them too, see
+// accessControl.js) until an account with the 'admissions' permission
+// admits or rejects them here. A student entered directly by staff, or one
+// who matched an existing staff-entered name, never gets this field set at
+// all and is unaffected by any of this.
+app.post('/api/students/:id/admit', requireAuth, requirePermission('admissions'), async (req, res) => {
+  const student = students.get(req.params.id);
+  if (!student) return res.status(404).json({ error: 'Student not found' });
+  if (!canManageGroup(req, student.groupId)) return res.status(403).json({ error: 'You are not assigned to this group' });
+  if (student.admissionStatus !== 'pending') return res.status(400).json({ error: 'This student is not awaiting admission' });
+
+  const updated = students.update(student.id, { admissionStatus: 'approved' });
+  const group = groups.get(student.groupId);
+
+  if (student.telegramChatId) {
+    if (group?.mode === 'online' && group.tgChatId) {
+      // Pending online students never got the usual one-time join link —
+      // issue it now that they're approved.
+      try {
+        const link = await createOneTimeInviteLink(group.tgChatId, `Admit ${student.id}`);
+        await sendMessageWithUrlButton(student.telegramChatId, "✅ You've been admitted! Tap to join your group.", 'Join group', link.invite_link);
+      } catch (err) {
+        console.error(`Could not create/send the admission invite link for student ${student.id}:`, err.message);
+      }
+    } else {
+      await sendMessageWithAppButton(student.telegramChatId, "✅ You've been admitted to the academy.", 'Open Toshqondiy Academy');
+    }
+  }
+
+  res.json({ item: publicStudentRecord(updated) });
+});
+
+app.post('/api/students/:id/reject', requireAuth, requirePermission('admissions'), async (req, res) => {
+  const student = students.get(req.params.id);
+  if (!student) return res.status(404).json({ error: 'Student not found' });
+  if (!canManageGroup(req, student.groupId)) return res.status(403).json({ error: 'You are not assigned to this group' });
+  if (student.admissionStatus !== 'pending') return res.status(400).json({ error: 'This student is not awaiting admission' });
+
+  if (student.telegramChatId) {
+    await sendMessageWithAppButton(
+      student.telegramChatId,
+      '❌ Your registration was not approved. Contact the academy if you think this is a mistake.',
+      'Open Toshqondiy Academy',
+    ).catch(() => {});
+    // Best-effort only — a pending student normally never actually made it
+    // into the Telegram group (no invite link was ever issued, and the
+    // join-request flow declines them), but this covers any edge case
+    // where they ended up in it some other way.
+    const group = groups.get(student.groupId);
+    if (group?.tgChatId) {
+      try {
+        await kickMember(group.tgChatId, student.telegramChatId);
+      } catch {
+        // Not worth retrying or blocking the rejection on — they were
+        // never legitimately admitted either way.
+      }
+    }
+  }
+
+  students.remove(student.id);
+  res.status(204).end();
 });
 
 // Every role except one marked `unscoped` (Administrator, by default —

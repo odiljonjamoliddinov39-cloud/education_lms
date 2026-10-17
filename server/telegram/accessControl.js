@@ -86,6 +86,13 @@ export async function handleJoinRequest(ctx) {
     return;
   }
 
+  if (student.admissionStatus === 'pending') {
+    await safeDecline(chatId, fromId);
+    await sendMessageWithAppButton(fromId, 'Your registration is still awaiting admin approval. You’ll be notified once it’s reviewed.', 'Open Toshqondiy Academy');
+    logAccess({ studentId: student.id, groupId: group.id, action: 'join_declined', reason: 'pending_admission' });
+    return;
+  }
+
   if (!isCoveredToday(student)) {
     await safeDecline(chatId, fromId);
     await sendMessageWithAppButton(fromId, 'Payment is due before you can join the group.', 'Pay in the app');

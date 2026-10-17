@@ -79,7 +79,7 @@ export default function Register({ onSuccess, onUseLogin }) {
         method: 'POST',
         body: { mode, groupId: gId, name: name.trim(), isNew: isNew === true, initData },
       });
-      if (mode === 'online') {
+      if (mode === 'online' || res.pendingAdmission) {
         setResult(res);
         setStep('done');
       } else {
@@ -210,7 +210,9 @@ export default function Register({ onSuccess, onUseLogin }) {
       {step === 'done' && (
         <>
           <h2>{r.doneTitle}</h2>
-          {result?.inviteLink ? (
+          {result?.pendingAdmission ? (
+            <p className="muted" style={{ margin: '0 0 4px' }}>{r.doneHintPending}</p>
+          ) : result?.inviteLink ? (
             <>
               <p className="muted" style={{ margin: '0 0 4px' }}>{r.doneHintWithLink}</p>
               <button type="button" className="upload-btn" onClick={() => openTelegramLink(result.inviteLink)}>
