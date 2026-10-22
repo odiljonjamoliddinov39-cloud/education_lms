@@ -18,7 +18,7 @@ import path from 'node:path';
 import { registerTelegramRoutes } from './telegram/routes.js';
 import {
   startBot, sendMessage, sendAndPinAppButtonMessage, sendMessageWithAppButton, sendMessageWithUrlButton,
-  createInviteLink, createOneTimeInviteLink, kickMember, migratedChatId,
+  createInviteLink, createOneTimeInviteLink, getChat, kickMember, migratedChatId,
 } from './telegram/bot.js';
 import { handleJoinRequest, handleMyChatMember, runDailyAccessSweep, reactivateIfPaid } from './telegram/accessControl.js';
 import { isUtelConfigured, requestCallback, getUtelStatus, connectUtel, disconnectUtel, diagnoseOutboundCalling, getSocketInfo, findFreeExtensions, createExtension } from './utel.js';
@@ -523,6 +523,43 @@ app.post('/api/groups/:id/tg-onboarding-message', requireAuth, requirePermission
   const ok = await sendAndPinAppButtonMessage(group.tgChatId, text, 'Open Toshqondiy Academy');
   if (!ok) return res.status(502).json({ error: 'Could not post the message — check the bot is an admin in that group' });
   res.json({ ok: true });
+});
+
+// Manual fallback for linking a Telegram group the automatic
+// my_chat_member listener (see telegram/accessControl.js'
+// handleMyChatMember) missed — most commonly because the bot was added
+// to it before this install had that listener at all. There's no Bot API
+// call that lists every chat a bot is a member of, so staff supplying
+// the chat id directly (visible in Telegram via a bot like @userinfobot,
+// or the group's admin settings) is the only way to recover one of those.
+app.post('/api/groups/link-telegram', requireAuth, requirePermission('groups'), async (req, res) => {
+  const chatId = String(req.body?.tgChatId || '').trim();
+  if (!chatId) return res.status(400).json({ error: 'A Telegram chat id is required' });
+  if (!requireBotConfigured(res)) return;
+
+  const existing = groups.list().find((g) => String(g.tgChatId) === chatId);
+  if (existing) return res.status(409).json({ error: `Already linked to "${existing.name}"` });
+
+  let chat;
+  try {
+    chat = await getChat(chatId);
+  } catch (err) {
+    return res.status(400).json({ error: 'Could not find that chat — make sure the bot is a member and the id is correct (e.g. starts with -100)' });
+  }
+  if (chat.type !== 'group' && chat.type !== 'supergroup') {
+    return res.status(400).json({ error: 'That chat is not a group or supergroup' });
+  }
+
+  const row = groups.create({
+    name: chat.title || `Telegram group ${chatId}`,
+    level: '',
+    mode: 'offline',
+    tgChatId: chatId,
+    teacherIds: [],
+    sessions: [],
+    tgInviteLink: '',
+  });
+  res.status(201).json({ item: withStudentCount(row) });
 });
 
 app.delete('/api/groups/:id', requireAuth, requirePermission('groups'), (req, res) => {

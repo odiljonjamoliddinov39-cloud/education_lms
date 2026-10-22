@@ -127,6 +127,9 @@ export const translations = {
       admit: 'Admit', reject: 'Reject',
       confirmRejectAdmission: (name) => `Reject ${name}? Their record will be deleted — this can't be undone.`,
       admissionErrorGeneric: 'Could not complete that action',
+      linkTelegramGroup: 'Link Telegram Group', linkTelegramGroupTitle: 'Link an existing Telegram group',
+      linkTelegramGroupHint: "For a group the bot was already added to before it showed up here automatically — paste its chat id and the system will look it up directly.",
+      linkingGroup: 'Linking…', linkGroupErrorGeneric: 'Could not link that group',
     },
     files: {
       materials: 'Materials', attachments: 'Attachments',
@@ -409,6 +412,9 @@ export const translations = {
       admit: 'Принять', reject: 'Отклонить',
       confirmRejectAdmission: (name) => `Отклонить ${name}? Запись будет удалена — это действие необратимо.`,
       admissionErrorGeneric: 'Не удалось выполнить действие',
+      linkTelegramGroup: 'Привязать группу Telegram', linkTelegramGroupTitle: 'Привязать существующую группу Telegram',
+      linkTelegramGroupHint: 'Для группы, в которую бота уже добавили до того, как она появилась здесь автоматически — вставьте её chat id, и система найдёт её напрямую.',
+      linkingGroup: 'Привязка…', linkGroupErrorGeneric: 'Не удалось привязать эту группу',
     },
     files: {
       materials: 'Материалы', attachments: 'Вложения',
@@ -688,6 +694,9 @@ export const translations = {
       admit: 'Qabul qilish', reject: 'Rad etish',
       confirmRejectAdmission: (name) => `${name} rad etilsinmi? Yozuvi o'chiriladi — buni ortga qaytarib bo'lmaydi.`,
       admissionErrorGeneric: "Amalni bajarib bo'lmadi",
+      linkTelegramGroup: "Telegram guruhini bog'lash", linkTelegramGroupTitle: "Mavjud Telegram guruhini bog'lash",
+      linkTelegramGroupHint: "Bot avval shu yerda avtomatik ko'rinishidan oldin qo'shilgan guruh uchun — chat id sini joylashtiring, tizim uni to'g'ridan-to'g'ri topadi.",
+      linkingGroup: "Bog'lanmoqda…", linkGroupErrorGeneric: "Bu guruhni bog'lab bo'lmadi",
     },
     files: {
       materials: 'Materiallar', attachments: 'Ilovalar',

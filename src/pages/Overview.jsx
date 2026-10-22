@@ -5,8 +5,9 @@ import { computeProgress } from '../lib/progress.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import { api, ApiError } from '../api.js';
 import { canAccess } from '../roles.js';
-import { IconUsers, IconWallet, IconAlertTriangle, IconGrid, IconCheckCircle, IconGlobe, IconBook, IconCalendar, IconX } from '../components/icons.jsx';
+import { IconUsers, IconWallet, IconAlertTriangle, IconGrid, IconCheckCircle, IconGlobe, IconBook, IconCalendar, IconX, IconLink } from '../components/icons.jsx';
 import Tag from '../components/Tag.jsx';
+import Modal from '../components/Modal.jsx';
 
 const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -56,14 +57,15 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
   const canSeeBilling = Boolean(role?.permissions?.students);
   const canSeeTeachers = Boolean(role?.permissions?.groups);
   const canAdmit = Boolean(role?.permissions?.admissions);
+  const canManageGroups = Boolean(role?.permissions?.groups);
   const canSeeGroupsPage = canAccess(role, 'groups');
   const canSeeTeamPage = canAccess(role, 'team');
   const canSeeHomeworkPage = canAccess(role, 'homework');
-  const { tr } = useLanguage();
+  const { t, tr } = useLanguage();
   const ov = tr.overview;
   const renewalCardRef = useRef(null);
   const { items: students, loading: loadingStudents, refresh: refreshStudents } = useApiList('/students');
-  const { items: groups, loading: loadingGroups } = useApiList('/groups');
+  const { items: groups, loading: loadingGroups, refresh: refreshGroups } = useApiList('/groups');
   const { items: homework, loading: loadingHomework } = useApiList('/homework');
   const loading = loadingStudents || loadingGroups || loadingHomework;
   const totalTeacherCount = useTeacherCount(canSeeTeachers);
@@ -193,6 +195,32 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
     }
   }
 
+  // Manual fallback for a Telegram group the automatic my_chat_member
+  // listener missed (most commonly: the bot was added to it before this
+  // install had that listener at all — there's no Bot API call that
+  // lists every chat a bot is in, so staff supplying the chat id
+  // directly is the only way to recover one of those).
+  const [showLinkGroup, setShowLinkGroup] = useState(false);
+  const [linkChatId, setLinkChatId] = useState('');
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkError, setLinkError] = useState('');
+  async function onLinkTelegramGroup(e) {
+    e.preventDefault();
+    setLinkError('');
+    setLinkBusy(true);
+    try {
+      await api('/groups/link-telegram', { method: 'POST', body: { tgChatId: linkChatId.trim() } });
+      setShowLinkGroup(false);
+      setLinkChatId('');
+      await refreshGroups();
+      onNavigate?.('groups');
+    } catch (err) {
+      setLinkError(err instanceof ApiError ? err.message : ov.linkGroupErrorGeneric);
+    } finally {
+      setLinkBusy(false);
+    }
+  }
+
   if (loading) {
     return <div className="content"><p className="section__note">{ov.loading}</p></div>;
   }
@@ -246,6 +274,34 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
 
   return (
     <div className="content">
+      {canManageGroups && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 14 }}>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowLinkGroup(true)}>
+            <IconLink /> {ov.linkTelegramGroup}
+          </button>
+        </div>
+      )}
+
+      {showLinkGroup && (
+        <Modal title={ov.linkTelegramGroupTitle} onClose={() => setShowLinkGroup(false)}>
+          <form className="panel-form" onSubmit={onLinkTelegramGroup}>
+            <div className="section__note">{ov.linkTelegramGroupHint}</div>
+            <label className="field">
+              <span>{tr.groups.tgChatId}</span>
+              <input value={linkChatId} onChange={(e) => setLinkChatId(e.target.value)} placeholder="-100…" required />
+              <span className="section__note">{tr.groups.tgChatIdHint}</span>
+            </label>
+            {linkError && <div className="login__error">{linkError}</div>}
+            <div className="panel-form__actions">
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowLinkGroup(false)}>{t('common.cancel')}</button>
+              <button type="submit" className="btn btn--primary btn--sm" disabled={linkBusy}>
+                {linkBusy ? ov.linkingGroup : ov.linkTelegramGroup}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
       {pendingAdmissions.length > 0 && (
         <div className="card" style={{ marginBottom: 20, borderColor: 'var(--warn)' }}>
           <div className="card__head">

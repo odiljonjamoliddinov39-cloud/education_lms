@@ -221,6 +221,15 @@ export function createOneTimeInviteLink(chatId, name) {
   return withRetry(() => requireBot().telegram.createChatInviteLink(chatId, { name, member_limit: 1 }));
 }
 
+// Looks up a chat the bot is already a member of — the manual fallback
+// for linking a group the automatic my_chat_member listener missed (e.g.
+// the bot was added before this install had that listener at all; there
+// is no Bot API call that lists every chat a bot is in, so staff
+// supplying the chat id directly is the only way to recover those).
+export function getChat(chatId) {
+  return withRetry(() => requireBot().telegram.getChat(chatId));
+}
+
 export function approveJoin(chatId, userId) {
   return withRetry(() => requireBot().telegram.approveChatJoinRequest(chatId, userId));
 }
