@@ -15,6 +15,8 @@ function describe(n, no) {
       return no.eventCreated(n.meta.createdByName, n.meta.title);
     case 'telegram_access_error':
       return no.telegramAccessError(n.meta.groupName);
+    case 'telegram_group_added':
+      return no.telegramGroupAdded(n.meta.groupName);
     default:
       return '';
   }
@@ -76,6 +78,8 @@ export default function NotificationBell({ openConversation, onNavigate }) {
       openConversation(n.meta.conversationId);
     } else if (n.type === 'event_created' && onNavigate) {
       onNavigate('events');
+    } else if (n.type === 'telegram_group_added' && onNavigate) {
+      onNavigate('groups');
     }
     setOpen(false);
   }

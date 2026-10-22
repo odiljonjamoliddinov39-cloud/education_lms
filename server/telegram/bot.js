@@ -4,11 +4,11 @@ import { Telegraf, Markup } from 'telegraf';
 export const WEBHOOK_PATH = '/api/telegram/webhook';
 
 // Telegram only delivers update types it's been told about via
-// allowed_updates — chat_join_request is not part of the default set for
-// every bot, so every place that starts receiving updates (webhook or
-// polling) must ask for it explicitly or join requests silently never
-// arrive.
-const ALLOWED_UPDATES = ['message', 'callback_query', 'chat_join_request'];
+// allowed_updates — chat_join_request and my_chat_member aren't part of
+// the default set for every bot, so every place that starts receiving
+// updates (webhook or polling) must ask for them explicitly or join
+// requests / the bot's own membership changes silently never arrive.
+const ALLOWED_UPDATES = ['message', 'callback_query', 'chat_join_request', 'my_chat_member'];
 
 let bot = null;
 let cachedWebAppUrl = null;
@@ -34,11 +34,11 @@ async function setMenuButton(bot, webAppUrl) {
 // instead) and starts the bot. Must be called before app.listen so the
 // webhook route exists before Telegram can hit it.
 //
-// onChatJoinRequest, when given, is wired up before the bot ever starts
-// receiving updates (webhook set or polling launched) — registering it
-// any later risks missing the very first request if one arrives while
-// this function is still running.
-export function startBot(app, { onChatJoinRequest } = {}) {
+// onChatJoinRequest and onMyChatMember, when given, are wired up before
+// the bot ever starts receiving updates (webhook set or polling launched)
+// — registering them any later risks missing the very first one if it
+// arrives while this function is still running.
+export function startBot(app, { onChatJoinRequest, onMyChatMember } = {}) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) {
     console.log('TELEGRAM_BOT_TOKEN not set — Telegram bot disabled.');
@@ -73,6 +73,7 @@ export function startBot(app, { onChatJoinRequest } = {}) {
   });
 
   if (onChatJoinRequest) bot.on('chat_join_request', onChatJoinRequest);
+  if (onMyChatMember) bot.on('my_chat_member', onMyChatMember);
 
   bot.catch((err) => {
     console.error('Telegram bot error:', err);

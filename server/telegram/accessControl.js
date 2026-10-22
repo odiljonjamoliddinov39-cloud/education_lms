@@ -143,6 +143,43 @@ async function handleGroupCallFailure(err, group, retry) {
   return false;
 }
 
+// Flow 5 — bot.on('my_chat_member', handleMyChatMember). Fires whenever
+// the bot's own membership status in a chat changes. Previously the only
+// way a Group ever got linked to a Telegram chat was staff manually
+// pasting the chat id in after creating the group by hand — now, being
+// added to a group/supergroup chat the system doesn't already know about
+// auto-creates a Group for it (named after the chat's title), so staff
+// just have to be added as an admin like normal. Only reacts to the
+// "wasn't in the chat, now is" transition — promotions (member ->
+// administrator) and anything else are ignored, since the bot was
+// already in the chat for those.
+export function handleMyChatMember(ctx) {
+  const update = ctx.myChatMember;
+  if (!update) return;
+  const chat = update.chat;
+  if (chat.type !== 'group' && chat.type !== 'supergroup') return;
+
+  const MEMBER_STATUSES = ['member', 'administrator', 'creator'];
+  const wasIn = MEMBER_STATUSES.includes(update.old_chat_member?.status);
+  const isIn = MEMBER_STATUSES.includes(update.new_chat_member?.status);
+  if (wasIn || !isIn) return;
+
+  const chatId = String(chat.id);
+  if (groupByChatId(chatId)) return; // Already linked to an existing group.
+
+  const row = groups.create({
+    name: chat.title || `Telegram group ${chatId}`,
+    level: '',
+    mode: 'offline',
+    tgChatId: chatId,
+    teacherIds: [],
+    sessions: [],
+    tgInviteLink: '',
+  });
+  logAccess({ groupId: row.id, action: 'group_auto_created' });
+  createNotification({ type: 'telegram_group_added', meta: { groupId: row.id, groupName: row.name } });
+}
+
 // Flow 3 — run once a day (see index.js' cron wiring). Idempotent by
 // construction: each step only acts on students still in the status it
 // reads, so a second run the same day finds nothing left to warn or
