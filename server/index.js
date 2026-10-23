@@ -20,7 +20,7 @@ import {
   startBot, sendMessage, sendAndPinAppButtonMessage, sendMessageWithAppButton, sendMessageWithUrlButton,
   createInviteLink, createOneTimeInviteLink, getChat, kickMember, migratedChatId,
 } from './telegram/bot.js';
-import { handleJoinRequest, handleMyChatMember, handleAddGroupCommand, runDailyAccessSweep, reactivateIfPaid } from './telegram/accessControl.js';
+import { handleJoinRequest, handleMyChatMember, handleAddGroupCommand, handleGroupMessage, dismissChat, allowChat, runDailyAccessSweep, reactivateIfPaid } from './telegram/accessControl.js';
 import { isUtelConfigured, requestCallback, getUtelStatus, connectUtel, disconnectUtel, diagnoseOutboundCalling, getSocketInfo, findFreeExtensions, createExtension } from './utel.js';
 import { applyOverduePayments } from './paymentSweep.js';
 import { installConsoleCapture, getLogs, clearLogs, rawConsole } from './logStore.js';
@@ -550,6 +550,7 @@ app.post('/api/groups/link-telegram', requireAuth, requirePermission('groups'), 
     return res.status(400).json({ error: 'That chat is not a group or supergroup' });
   }
 
+  allowChat(chatId);
   const row = groups.create({
     name: chat.title || `Telegram group ${chatId}`,
     level: '',
@@ -578,6 +579,7 @@ app.delete('/api/groups/:id', requireAuth, requirePermission('groups'), (req, re
     if (counts.homework) parts.push(`${counts.homework} homework assignment${counts.homework === 1 ? '' : 's'}`);
     return res.status(400).json({ error: `Cannot delete: still has ${parts.join(', ')} assigned to it` });
   }
+  dismissChat(groups.get(req.params.id)?.tgChatId);
   groups.remove(req.params.id);
   res.status(204).end();
 });
@@ -1506,7 +1508,7 @@ registerTelegramRoutes(app);
 
 // Must run before app.listen so the webhook route (if the bot ends up in
 // webhook mode) exists before Telegram can hit it.
-startBot(app, { onChatJoinRequest: handleJoinRequest, onMyChatMember: handleMyChatMember, onAddGroupCommand: handleAddGroupCommand });
+startBot(app, { onChatJoinRequest: handleJoinRequest, onMyChatMember: handleMyChatMember, onAddGroupCommand: handleAddGroupCommand, onGroupMessage: handleGroupMessage });
 
 // Payment due dates are date-only and staff don't necessarily open the
 // dashboard the moment one passes, so this is the one background timer

@@ -1,5 +1,6 @@
 import { groups, students, tgAccessLog } from '../entities.js';
 import { createNotification } from '../notifications.js';
+import { getSetting, setSetting } from '../settings.js';
 import {
   sendMessage, sendMessageWithAppButton, sendMessageWithUrlButton,
   approveJoin, declineJoin, kickMember, migratedChatId,
@@ -164,16 +165,22 @@ export function handleMyChatMember(ctx) {
   const isIn = MEMBER_STATUSES.includes(update.new_chat_member?.status);
   if (wasIn || !isIn) return;
 
-  linkChatAsGroup(chat);
+  linkChatAsGroup(chat, { explicit: true }); // Re-adding the bot is deliberate.
 }
 
 // Creates a Group for a Telegram chat the system doesn't know about yet.
 // Returns { group, created } — created is false when a Group is already
 // linked to that chat id, in which case nothing is touched.
-function linkChatAsGroup(chat) {
+//
+// A chat whose group staff deleted is remembered (see dismissChat) so the
+// automatic paths don't resurrect it the next time someone writes there;
+// `explicit` (a staff member asking for it by name) overrides that.
+function linkChatAsGroup(chat, { explicit = false } = {}) {
   const chatId = String(chat.id);
   const existing = groupByChatId(chatId);
   if (existing) return { group: existing, created: false };
+  if (explicit) undismissChat(chatId);
+  else if (dismissedChats().includes(chatId)) return { group: null, created: false };
 
   const row = groups.create({
     name: chat.title || `Telegram group ${chatId}`,
@@ -212,9 +219,56 @@ export async function handleAddGroupCommand(ctx) {
     return ctx.reply("Couldn't verify your admin status here — try again in a moment.");
   }
 
-  const { group, created } = linkChatAsGroup(chat);
+  const { group, created } = linkChatAsGroup(chat, { explicit: true });
   if (!created) return ctx.reply(`This group is already in the system as "${group.name}".`);
   return ctx.reply(`✅ Added "${group.name}" to the system. Staff can now set its level and teacher.`);
+}
+
+// Flow 7 — bot.on('message', handleGroupMessage). A bot that's an admin in
+// a group (or has privacy mode off) is sent every message there, so the
+// first message in a group the system doesn't know yet registers it —
+// this is what recovers groups the bot was added to before the
+// my_chat_member listener existed, with nothing for staff to type. Never
+// blocks other handlers (always calls next()).
+export async function handleGroupMessage(ctx, next) {
+  try {
+    const msg = ctx.message;
+    const chat = ctx.chat;
+    if (msg && chat && (chat.type === 'group' || chat.type === 'supergroup')) {
+      if (msg.migrate_to_chat_id) {
+        // Old basic-group id announcing its upgrade — the new supergroup
+        // id is handled below, via migrate_from_chat_id.
+      } else if (msg.migrate_from_chat_id) {
+        const old = groupByChatId(msg.migrate_from_chat_id);
+        if (old) groups.update(old.id, { tgChatId: String(chat.id) });
+        else linkChatAsGroup(chat);
+      } else {
+        linkChatAsGroup(chat);
+      }
+    }
+  } catch (err) {
+    console.error('Could not auto-register a Telegram group from a message:', err.message);
+  }
+  return next();
+}
+
+function dismissedChats() {
+  return getSetting('telegramDismissedChats') || [];
+}
+function undismissChat(chatId) {
+  const list = dismissedChats();
+  if (list.includes(chatId)) setSetting('telegramDismissedChats', list.filter((id) => id !== chatId));
+}
+// Called when staff delete a group, so a chat they deliberately removed
+// isn't re-registered by the next message in it.
+export function dismissChat(chatId) {
+  const id = String(chatId || '');
+  if (!id) return;
+  const list = dismissedChats();
+  if (!list.includes(id)) setSetting('telegramDismissedChats', [...list, id]);
+}
+export function allowChat(chatId) {
+  undismissChat(String(chatId || ''));
 }
 
 // Flow 3 — run once a day (see index.js' cron wiring). Idempotent by
