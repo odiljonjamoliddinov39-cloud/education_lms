@@ -38,7 +38,7 @@ async function setMenuButton(bot, webAppUrl) {
 // the bot ever starts receiving updates (webhook set or polling launched)
 // — registering them any later risks missing the very first one if it
 // arrives while this function is still running.
-export function startBot(app, { onChatJoinRequest, onMyChatMember } = {}) {
+export function startBot(app, { onChatJoinRequest, onMyChatMember, onAddGroupCommand } = {}) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) {
     console.log('TELEGRAM_BOT_TOKEN not set — Telegram bot disabled.');
@@ -74,6 +74,7 @@ export function startBot(app, { onChatJoinRequest, onMyChatMember } = {}) {
 
   if (onChatJoinRequest) bot.on('chat_join_request', onChatJoinRequest);
   if (onMyChatMember) bot.on('my_chat_member', onMyChatMember);
+  if (onAddGroupCommand) bot.command('addgroup', onAddGroupCommand);
 
   bot.catch((err) => {
     console.error('Telegram bot error:', err);

@@ -164,8 +164,16 @@ export function handleMyChatMember(ctx) {
   const isIn = MEMBER_STATUSES.includes(update.new_chat_member?.status);
   if (wasIn || !isIn) return;
 
+  linkChatAsGroup(chat);
+}
+
+// Creates a Group for a Telegram chat the system doesn't know about yet.
+// Returns { group, created } — created is false when a Group is already
+// linked to that chat id, in which case nothing is touched.
+function linkChatAsGroup(chat) {
   const chatId = String(chat.id);
-  if (groupByChatId(chatId)) return; // Already linked to an existing group.
+  const existing = groupByChatId(chatId);
+  if (existing) return { group: existing, created: false };
 
   const row = groups.create({
     name: chat.title || `Telegram group ${chatId}`,
@@ -178,6 +186,35 @@ export function handleMyChatMember(ctx) {
   });
   logAccess({ groupId: row.id, action: 'group_auto_created' });
   createNotification({ type: 'telegram_group_added', meta: { groupId: row.id, groupName: row.name } });
+  return { group: row, created: true };
+}
+
+// Flow 6 — bot.command('addgroup', handleAddGroupCommand). Manual trigger
+// for a group the automatic listener above missed (typically the bot was
+// added before this install listened for my_chat_member at all — Telegram
+// has no call that lists every chat a bot is in, so those can't be found
+// from the server side). Sent from inside the group itself, so the chat's
+// id and title come straight from the message — nothing to look up or
+// type. Limited to that chat's admins so a regular member can't create
+// groups in the system.
+export async function handleAddGroupCommand(ctx) {
+  const chat = ctx.chat;
+  if (chat.type !== 'group' && chat.type !== 'supergroup') {
+    return ctx.reply('Send /addgroup inside the group you want to add.');
+  }
+
+  try {
+    const member = await ctx.getChatMember(ctx.from.id);
+    if (!['administrator', 'creator'].includes(member.status)) {
+      return ctx.reply('Only a group admin can add this group.');
+    }
+  } catch {
+    return ctx.reply("Couldn't verify your admin status here — try again in a moment.");
+  }
+
+  const { group, created } = linkChatAsGroup(chat);
+  if (!created) return ctx.reply(`This group is already in the system as "${group.name}".`);
+  return ctx.reply(`✅ Added "${group.name}" to the system. Staff can now set its level and teacher.`);
 }
 
 // Flow 3 — run once a day (see index.js' cron wiring). Idempotent by

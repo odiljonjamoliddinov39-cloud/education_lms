@@ -20,7 +20,7 @@ import {
   startBot, sendMessage, sendAndPinAppButtonMessage, sendMessageWithAppButton, sendMessageWithUrlButton,
   createInviteLink, createOneTimeInviteLink, getChat, kickMember, migratedChatId,
 } from './telegram/bot.js';
-import { handleJoinRequest, handleMyChatMember, runDailyAccessSweep, reactivateIfPaid } from './telegram/accessControl.js';
+import { handleJoinRequest, handleMyChatMember, handleAddGroupCommand, runDailyAccessSweep, reactivateIfPaid } from './telegram/accessControl.js';
 import { isUtelConfigured, requestCallback, getUtelStatus, connectUtel, disconnectUtel, diagnoseOutboundCalling, getSocketInfo, findFreeExtensions, createExtension } from './utel.js';
 import { applyOverduePayments } from './paymentSweep.js';
 import { installConsoleCapture, getLogs, clearLogs, rawConsole } from './logStore.js';
@@ -1506,7 +1506,7 @@ registerTelegramRoutes(app);
 
 // Must run before app.listen so the webhook route (if the bot ends up in
 // webhook mode) exists before Telegram can hit it.
-startBot(app, { onChatJoinRequest: handleJoinRequest, onMyChatMember: handleMyChatMember });
+startBot(app, { onChatJoinRequest: handleJoinRequest, onMyChatMember: handleMyChatMember, onAddGroupCommand: handleAddGroupCommand });
 
 // Payment due dates are date-only and staff don't necessarily open the
 // dashboard the moment one passes, so this is the one background timer

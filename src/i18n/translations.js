@@ -128,7 +128,7 @@ export const translations = {
       confirmRejectAdmission: (name) => `Reject ${name}? Their record will be deleted — this can't be undone.`,
       admissionErrorGeneric: 'Could not complete that action',
       linkTelegramGroup: 'Link Telegram Group', linkTelegramGroupTitle: 'Link an existing Telegram group',
-      linkTelegramGroupHint: "For a group the bot was already added to before it showed up here automatically — paste its chat id and the system will look it up directly.",
+      linkTelegramGroupHint: "Easier: open the group in Telegram and send /addgroup there (group admins only) — no id needed. Otherwise paste its chat id here and the system will look it up.",
       linkingGroup: 'Linking…', linkGroupErrorGeneric: 'Could not link that group',
     },
     files: {
@@ -413,7 +413,7 @@ export const translations = {
       confirmRejectAdmission: (name) => `Отклонить ${name}? Запись будет удалена — это действие необратимо.`,
       admissionErrorGeneric: 'Не удалось выполнить действие',
       linkTelegramGroup: 'Привязать группу Telegram', linkTelegramGroupTitle: 'Привязать существующую группу Telegram',
-      linkTelegramGroupHint: 'Для группы, в которую бота уже добавили до того, как она появилась здесь автоматически — вставьте её chat id, и система найдёт её напрямую.',
+      linkTelegramGroupHint: 'Проще: откройте группу в Telegram и отправьте там /addgroup (только админы группы) — id не нужен. Иначе вставьте chat id здесь, и система найдёт группу.',
       linkingGroup: 'Привязка…', linkGroupErrorGeneric: 'Не удалось привязать эту группу',
     },
     files: {
@@ -695,7 +695,7 @@ export const translations = {
       confirmRejectAdmission: (name) => `${name} rad etilsinmi? Yozuvi o'chiriladi — buni ortga qaytarib bo'lmaydi.`,
       admissionErrorGeneric: "Amalni bajarib bo'lmadi",
       linkTelegramGroup: "Telegram guruhini bog'lash", linkTelegramGroupTitle: "Mavjud Telegram guruhini bog'lash",
-      linkTelegramGroupHint: "Bot avval shu yerda avtomatik ko'rinishidan oldin qo'shilgan guruh uchun — chat id sini joylashtiring, tizim uni to'g'ridan-to'g'ri topadi.",
+      linkTelegramGroupHint: "Osonroq: guruhni Telegramda oching va u yerda /addgroup yuboring (faqat guruh adminlari) — id kerak emas. Aks holda chat id ni shu yerga joylashtiring, tizim guruhni topadi.",
       linkingGroup: "Bog'lanmoqda…", linkGroupErrorGeneric: "Bu guruhni bog'lab bo'lmadi",
     },
     files: {
