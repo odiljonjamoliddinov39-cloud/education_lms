@@ -27,18 +27,21 @@ const TEXT = {
     toTeacher: '✅ Homework received — sent to your teacher.',
     toAcademy: '✅ Homework received — sent to the academy.',
     notLinked: "⚠️ Couldn't match your account, so this wasn't sent. Register in the app first.",
+    staffOnly: "ℹ️ Only a registered student's #homework post is forwarded to the teacher chat — this one wasn't.",
     failed: (n) => `⚠️ ${n} file${n === 1 ? '' : 's'} couldn't be delivered (too large or not an accepted type) — send ${n === 1 ? 'it' : 'them'} in the app.`,
   },
   uz: {
     toTeacher: "✅ Uy vazifasi qabul qilindi — o'qituvchingizga yuborildi.",
     toAcademy: '✅ Uy vazifasi qabul qilindi — akademiyaga yuborildi.',
     notLinked: "⚠️ Hisobingiz topilmadi, shuning uchun yuborilmadi. Avval ilovada ro'yxatdan o'ting.",
+    staffOnly: "ℹ️ O'qituvchi chatiga faqat ro'yxatdan o'tgan o'quvchining #homework xabari yuboriladi — bu yuborilmadi.",
     failed: (n) => `⚠️ ${n} ta faylni yetkazib bo'lmadi (hajmi katta yoki tur qabul qilinmaydi) — ilova orqali yuboring.`,
   },
   ru: {
     toTeacher: '✅ Домашнее задание получено — отправлено вашему преподавателю.',
     toAcademy: '✅ Домашнее задание получено — отправлено в академию.',
     notLinked: '⚠️ Не удалось найти ваш аккаунт, поэтому сообщение не отправлено. Сначала зарегистрируйтесь в приложении.',
+    staffOnly: 'ℹ️ В чат преподавателя пересылаются только сообщения #homework зарегистрированных студентов — это не отправлено.',
     failed: (n) => `⚠️ Не удалось доставить файлов: ${n} (слишком большие или недопустимый тип) — отправьте через приложение.`,
   },
 };
@@ -183,12 +186,15 @@ async function forwardHomework(ctx) {
 
   const student = findSenderStudent(ctx.from.id, group.id);
   if (!student) {
-    // A teacher or other staff using the hashtag isn't a submission;
-    // only a student who can't be matched needs to hear about it.
+    // Say why nothing was forwarded rather than ignoring it silently —
+    // otherwise a post that quietly goes nowhere looks like a broken bot.
+    // Staff (who have no student record) get a different explanation
+    // than a student whose account couldn't be matched.
     const key = `${chat.id}:${ctx.from.id}`;
-    if (lang && now - (lastNotice.get(key) || 0) > NOTICE_COOLDOWN_MS && !(await isChatAdmin(ctx))) {
+    if (lang && now - (lastNotice.get(key) || 0) > NOTICE_COOLDOWN_MS) {
       lastNotice.set(key, now);
-      await ctx.reply(t.notLinked, replyTo).catch(() => {});
+      const staff = await isChatAdmin(ctx);
+      await ctx.reply(staff ? t.staffOnly : t.notLinked, replyTo).catch(() => {});
     }
     return;
   }
