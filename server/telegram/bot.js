@@ -38,7 +38,7 @@ async function setMenuButton(bot, webAppUrl) {
 // the bot ever starts receiving updates (webhook set or polling launched)
 // — registering them any later risks missing the very first one if it
 // arrives while this function is still running.
-export function startBot(app, { onChatJoinRequest, onMyChatMember, onAddGroupCommand, onGroupMessage } = {}) {
+export function startBot(app, { onChatJoinRequest, onMyChatMember, onAddGroupCommand, onGroupMessage, onHomeworkMessage } = {}) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) {
     console.log('TELEGRAM_BOT_TOKEN not set — Telegram bot disabled.');
@@ -78,6 +78,9 @@ export function startBot(app, { onChatJoinRequest, onMyChatMember, onAddGroupCom
   // Registered after the commands above so they keep priority; the handler
   // always passes control on rather than swallowing the message.
   if (onGroupMessage) bot.on('message', onGroupMessage);
+  // After the registration handler, so a brand-new group already exists by
+  // the time its first #homework message is looked up.
+  if (onHomeworkMessage) bot.on('message', onHomeworkMessage);
 
   bot.catch((err) => {
     console.error('Telegram bot error:', err);
