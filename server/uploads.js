@@ -37,7 +37,7 @@ const ALLOWED_MIME_TYPES = new Set([
   'audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/x-m4a', 'audio/aac', 'audio/flac',
 ]);
 
-function classifyFile(mimeType) {
+export function classifyFile(mimeType) {
   if (mimeType === 'application/pdf') return 'pdf';
   if (mimeType === 'application/msword' || mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'doc';
   if (mimeType === 'application/vnd.ms-excel' || mimeType === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') return 'sheet';
@@ -82,6 +82,12 @@ export function handleUploadError(err, req, res, next) {
     return res.status(400).json({ error: err.message || 'Could not upload that file' });
   }
   next();
+}
+
+// Same whitelist the HTTP upload filter enforces, for callers that store
+// a file some other way (e.g. one fetched from Telegram).
+export function isAllowedMimeType(mimeType) {
+  return ALLOWED_MIME_TYPES.has(mimeType);
 }
 
 export function buildFileMeta(file) {

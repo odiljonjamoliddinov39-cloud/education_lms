@@ -1371,21 +1371,47 @@ registerFileRoutes(app, {
 // One conversation per student login — the academy's staff side is
 // a single shared inbox, not per-staff-member threads. A conversation is
 // created lazily the first time either side reaches for it.
+// A role that isn't unscoped (Teacher, by default) only reaches the chats
+// of students in groups it personally teaches — holding the 'messages'
+// permission opens the page, not everyone's conversations. Mirrors the
+// groups/students scoping above.
+function canAccessConversation(req, conversation) {
+  if (!isScopedToOwnGroups(req.auth)) return true;
+  if (conversation.partyType !== 'student') return false;
+  const student = students.get(conversation.partyId);
+  return Boolean(student) && assignedGroupIds(req.auth.sub).includes(student.groupId);
+}
+// Same 404 whether the conversation doesn't exist or the requester just
+// can't reach it, so ids can't be probed.
+function requireAccessibleConversation(req, res) {
+  const conversation = getConversation(req.params.id);
+  if (!conversation || !canAccessConversation(req, conversation)) {
+    res.status(404).json({ error: 'Conversation not found' });
+    return null;
+  }
+  return conversation;
+}
+
 app.get('/api/conversations', requireAuth, requirePermission('messages'), (req, res) => {
-  res.json({ items: listConversationsForStaff() });
+  let items = listConversationsForStaff();
+  if (isScopedToOwnGroups(req.auth)) {
+    const allowed = new Set(assignedGroupIds(req.auth.sub));
+    items = items.filter((c) => c.partyType === 'student' && allowed.has(students.get(c.partyId)?.groupId));
+  }
+  res.json({ items });
 });
 
 app.get('/api/conversations/:id/messages', requireAuth, requirePermission('messages'), (req, res) => {
-  const conversation = getConversation(req.params.id);
-  if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
+  const conversation = requireAccessibleConversation(req, res);
+  if (!conversation) return;
   const items = listMessages(conversation.id);
   markRead(conversation.id, 'staff');
   res.json({ items });
 });
 
 app.post('/api/conversations/:id/messages', requireAuth, requirePermission('messages'), (req, res) => {
-  const conversation = getConversation(req.params.id);
-  if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
+  const conversation = requireAccessibleConversation(req, res);
+  if (!conversation) return;
   const text = (req.body?.text || '').trim();
   if (!text) return res.status(400).json({ error: 'Message text is required' });
   const sender = findById(req.auth.sub);
@@ -1399,8 +1425,8 @@ app.post('/api/conversations/:id/messages', requireAuth, requirePermission('mess
 // — which bubble it renders as is decided by the uploaded mimetype
 // (audio/* → voice), not by a separate field the client has to set.
 app.post('/api/conversations/:id/messages/file', requireAuth, requirePermission('messages'), upload.single('file'), handleUploadError, (req, res) => {
-  const conversation = getConversation(req.params.id);
-  if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
+  const conversation = requireAccessibleConversation(req, res);
+  if (!conversation) return;
   if (!req.file) return res.status(400).json({ error: 'No file was uploaded' });
   const sender = findById(req.auth.sub);
   const file = buildFileMeta(req.file);
@@ -1412,8 +1438,8 @@ app.post('/api/conversations/:id/messages/file', requireAuth, requirePermission(
 });
 
 app.get('/api/conversations/:id/messages/:messageId/file', requireAuth, requirePermission('messages'), (req, res) => {
-  const conversation = getConversation(req.params.id);
-  if (!conversation) return res.status(404).json({ error: 'Not found' });
+  const conversation = requireAccessibleConversation(req, res);
+  if (!conversation) return;
   const file = getMessageFile(conversation.id, req.params.messageId);
   if (!file || !file.storedName) return res.status(404).json({ error: 'File not found' });
   res.download(path.join(UPLOAD_DIR, file.storedName), file.originalName);
@@ -1422,15 +1448,15 @@ app.get('/api/conversations/:id/messages/:messageId/file', requireAuth, requireP
 // Typing is polled, not pushed — cheap and good enough at this scale, and
 // avoids standing up a WebSocket server just for a "…" indicator.
 app.post('/api/conversations/:id/typing', requireAuth, requirePermission('messages'), (req, res) => {
-  const conversation = getConversation(req.params.id);
-  if (!conversation) return res.status(404).json({ error: 'Not found' });
+  const conversation = requireAccessibleConversation(req, res);
+  if (!conversation) return;
   setTyping(conversation.id, 'staff');
   res.status(204).end();
 });
 
 app.get('/api/conversations/:id/typing', requireAuth, requirePermission('messages'), (req, res) => {
-  const conversation = getConversation(req.params.id);
-  if (!conversation) return res.status(404).json({ error: 'Not found' });
+  const conversation = requireAccessibleConversation(req, res);
+  if (!conversation) return;
   res.json({ typing: isTyping(conversation.id, 'party') });
 });
 

@@ -1,4 +1,5 @@
 import { createCollection } from './collection.js';
+import { getSetting, setSetting } from './settings.js';
 
 const roles = createCollection('roles');
 
@@ -34,7 +35,7 @@ export function seedDefaultRoles() {
     });
     roles.create({
       id: 'teacher', name: 'Teacher', locked: false,
-      permissions: normalizePermissions({ lessons: true, topics: true, homework: true, ratings: true }),
+      permissions: normalizePermissions({ lessons: true, topics: true, homework: true, ratings: true, messages: true }),
     });
     return;
   }
@@ -62,6 +63,19 @@ export function seedDefaultRoles() {
   const salesManager = roles.get('sales_manager');
   if (salesManager && !salesManager.unscoped) {
     roles.update('sales_manager', { unscoped: true });
+  }
+
+  // Students' #homework posts from Telegram groups land in the Messages
+  // chat, so the Teacher role needs that permission to read them — safe
+  // now that conversations are scoped to a teacher's own groups. Applied
+  // exactly once (tracked in settings) so an admin who later turns it
+  // back off isn't overridden on every restart.
+  if (!getSetting('migrationTeacherMessages')) {
+    const teacher = roles.get('teacher');
+    if (teacher && !teacher.permissions?.messages) {
+      roles.update('teacher', { permissions: { ...teacher.permissions, messages: true } });
+    }
+    setSetting('migrationTeacherMessages', true);
   }
 }
 
