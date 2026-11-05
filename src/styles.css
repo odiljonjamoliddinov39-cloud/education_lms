@@ -751,3 +751,354 @@ a.file-list__name:hover { text-decoration: underline; }
   .topbar__heading { flex: 1 1 100px; }
   .topbar .search { order: 10; flex: 1 0 100%; max-width: none; }
 }
+
+/* Dars plan to‘plamlari uchun yangi ish maydoni. */
+.lesson-plan-workspace { min-height: 100svh; }
+.lesson-plan-workspace__actions { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.lesson-plan-workspace__actions button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; padding: 18px 22px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: 600 15px/1.4 'IBM Plex Sans', sans-serif; text-align: left; cursor: pointer; }
+.lesson-plan-workspace__actions button:hover { background: var(--surface-2); border-color: var(--muted); }
+.lesson-plan-workspace__actions svg { width: 22px; height: 22px; flex-shrink: 0; }
+.lesson-plan-workspace__create { max-width: 55%; }
+.lesson-plan-workspace__books { max-width: 45%; }
+@media (max-width: 560px) {
+  .lesson-plan-workspace__actions { gap: 10px; }
+  .lesson-plan-workspace__actions button { padding: 12px; gap: 7px; font-size: 13px; min-height: 72px; }
+}
+
+.books-overlay { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,.55); }
+.books-window { width: 760px; max-width: 100%; max-height: 90svh; overflow: auto; border: 1px solid var(--line); border-radius: 18px; background: var(--paper); box-shadow: var(--shadow); }
+.books-window__head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; border-bottom: 1px solid var(--line); }
+.books-window__head h2 { font: 600 18px/1.4 'IBM Plex Sans', sans-serif; overflow-wrap: anywhere; min-width: 0; }
+.books-window__head button { flex-shrink: 0; }
+.books-window__body { display: flex; align-items: stretch; gap: 24px; min-height: 260px; padding: 24px; }
+.books-add { width: 160px; min-height: 185px; flex-shrink: 0; align-self: flex-start; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; border: 1px dashed var(--muted); border-radius: 12px; color: var(--ink); background: var(--surface); cursor: pointer; }
+.books-add:hover { background: var(--surface-2); }
+.books-add svg { width: 40px; height: 40px; }
+.books-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--muted); text-align: center; }
+.books-empty svg { width: 48px; height: 48px; }
+.books-list { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit,minmax(140px,1fr)); gap: 12px; }
+.books-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 18px 12px; min-height: 185px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
+.books-item svg { width: 38px; height: 38px; }
+.books-item small { color: var(--muted); }
+.books-window--reader { width: 1000px; }
+.books-window__toolbar { padding: 12px 20px; }
+.books-window__reader { padding: 0 16px 20px; }
+.books-window__reader canvas { max-width: 100%; height: auto; }
+@media (max-width: 560px) { .books-overlay { padding: 12px; } .books-window__body { padding: 16px; gap: 14px; } .books-add { width: 120px; min-height: 160px; } .books-window__head h2 { font-size: 16px; } }
+
+/* Kitoblar: to‘rtta teng karta, qo‘shish kartasi ro‘yxat oxirida. */
+.books-window { height: 460px; display: flex; flex-direction: column; overflow: hidden; }
+.books-window__head { flex-shrink: 0; }
+.books-window__body { display: block; flex: 1; min-height: 0; overflow-y: auto; padding: 20px; }
+.books-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; align-content: start; }
+.books-card, .books-grid > .books-add { height: 185px; width: 100%; min-width: 0; min-height: 0; position: relative; }
+.books-grid .books-item { width: 100%; height: 100%; min-height: 0; padding: 30px 12px 14px; }
+.books-item > span { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.books-card__more { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: var(--surface-2); color: var(--ink); font-size: 24px; line-height: 1; cursor: pointer; }
+.books-card__menu { position: absolute; top: 38px; right: 6px; z-index: 3; padding: 5px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); }
+.books-card__menu button { border: 0; border-radius: 5px; background: none; color: var(--ink); padding: 8px 14px; cursor: pointer; }
+.books-card__menu button:hover { background: var(--surface-2); }
+.books-grid .books-empty { grid-column: 2 / -1; min-height: 185px; }
+.books-window--reader { height: 90svh; }
+.books-window__reader { flex: 1; min-height: 0; overflow-y: auto; }
+.books-confirm-overlay { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,.55); }
+.books-confirm { width: 390px; max-width: 100%; padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); box-shadow: var(--shadow); }
+.books-confirm h3 { font: 600 18px/1.5 'IBM Plex Sans',sans-serif; }
+.books-confirm p { overflow-wrap: anywhere; color: var(--muted); }
+.books-confirm__actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
+.books-confirm__actions button { min-width: 85px; padding: 10px 18px; border: 1px solid var(--line); border-radius: 9px; cursor: pointer; }
+.books-confirm__no { background: #c1432e; border-color: #c1432e !important; color: white; }
+.books-confirm__yes { background: var(--surface); color: var(--ink); }
+@media(max-width:560px) { .books-grid { gap: 8px; } .books-window__body { padding: 12px; } .books-card,.books-grid > .books-add { height: 145px; } .books-grid .books-item { padding: 30px 6px 10px; gap: 8px; font-size: 11px; } .books-grid .books-add { padding: 10px 4px; font-size: 11px; gap: 10px; } .books-grid .books-add svg,.books-grid .books-item svg { width: 28px; height: 28px; } }
+
+/* PDF kitob: varaqlar pastga ketma-ket, eniga holatda bitta varaq ekranga sig‘adi. */
+.books-window--reader { height: min(92svh,1000px); }
+.books-window--reader .books-window__head { padding: 10px 16px; }
+.books-window--reader .books-window__head h2 { font-size: 15px; }
+.books-window--reader .books-window__toolbar { padding: 6px 16px; }
+.books-window--reader .books-window__reader { display: flex; min-height: 0; overflow: hidden; padding: 0 8px 8px; }
+.book-flow { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+.book-flow__controls { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 5px 0 9px; flex-shrink: 0; }
+.book-flow__controls .iconbtn { width: 30px; height: 30px; }
+.book-flow__zoom { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.book-flow__zoom input { width: 90px; accent-color: var(--ink); }
+.book-flow__stage { position: relative; flex: 1; min-height: 0; }
+.book-flow__scroll { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.book-flow__scroll::-webkit-scrollbar { display: none; }
+.book-flow__pages { position: relative; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 12px 42px 12px 12px; width: max-content; min-width: 100%; }
+.book-flow__page { flex-shrink: 0; background: #fff; box-shadow: 0 2px 12px #0003; }
+.book-flow__page canvas { display: block; }
+.book-flow__track { position: absolute; right: 4px; top: 8px; bottom: 8px; width: 40px; opacity: 0; pointer-events: none; transition: opacity .2s; border-radius: 10px; background: #8882; }
+.book-flow__track[data-visible='true'] { opacity: 1; pointer-events: auto; }
+.book-flow__handle { width: 40px; height: 42px; display: flex; flex-direction: column; align-items: center; justify-content: center; position: absolute; top: 0; left: 0; border: 1px solid var(--line); border-radius: 9px; color: var(--ink); background: var(--surface-2); box-shadow: 0 2px 6px #0003; cursor: grab; touch-action: none; user-select: none; font-size: 13px; }
+.book-flow__handle:active { cursor: grabbing; }
+.book-flow__handle small { font-size: 9px; color: var(--muted); }
+@media(orientation:landscape) and (max-height:700px) { .books-overlay { padding: 8px 20px 35px; } .books-window--reader { height: 100%; max-height: 100%; } .books-window--reader .books-window__head { padding: 5px 12px; } .books-window--reader .books-window__toolbar { padding: 3px 12px; } .book-flow__controls { padding: 3px 0; } }
+
+/* Kitoblar bo‘sh holati butun oynaning markazida. */
+.books-window__body { position: relative; }
+.books-grid .books-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; min-height: 0; pointer-events: none; }
+.books-grid > .books-add { z-index: 1; }
+.plan-collections { display: flex; flex-direction: column; gap: 14px; margin-top: 24px; }
+.plan-collection { display: flex; flex-direction: column; justify-content: center; gap: 12px; width: 100%; min-height: 128px; padding: 24px; text-align: left; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; cursor: pointer; }
+.plan-collection:hover { background: var(--surface-2); }
+.plan-collection__title { font: 700 23px/1.4 'IBM Plex Sans',sans-serif; overflow-wrap: anywhere; }
+.plan-collection__meta { font: 400 13px/1.5 'IBM Plex Sans',sans-serif; color: var(--ink); opacity: .75; }
+.plan-detail { min-height: calc(100svh - 110px); }
+.plan-detail__title { margin-top: 22px; font: 700 23px/1.4 'IBM Plex Sans',sans-serif; color: var(--ink); overflow-wrap: anywhere; }
+@media(max-width:560px) { .plan-collection { padding: 20px; min-height: 120px; } .plan-collection__title { font-size: 20px; } .books-empty p { max-width: 42%; font-size: 12px; } }
+
+.plan-card-shell { position: relative; }
+.plan-card-shell--open { z-index: 25; }
+.plan-card-shell .plan-collection { padding-right: 68px; }
+.plan-card__more { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--ink); font-size: 26px; line-height: 1; cursor: pointer; }
+.plan-access-panel { position: absolute; right: 16px; top: 58px; width: 340px; max-width: calc(100vw - 70px); max-height: 70svh; overflow-y: auto; border: 1px solid var(--line); border-radius: 13px; background: var(--paper); color: var(--ink); box-shadow: 0 12px 38px #0004; padding: 10px; }
+.plan-access-panel__access { display: flex; align-items: center; justify-content: space-between; width: 100%; border: 0; background: var(--surface-2); color: var(--ink); padding: 12px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+.plan-access-panel__assigned { padding: 14px 10px; }
+.plan-access-panel__assigned h3 { margin: 0 0 8px; font: 600 13px/1.5 'IBM Plex Sans',sans-serif; }
+.plan-access-panel__assigned p { margin: 0; font-size: 12px; color: var(--muted); }
+.plan-access-panel__assigned ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; max-height: 130px; overflow-y: auto; }
+.plan-access-panel__assigned li { padding: 5px 8px; border: 1px solid var(--line); background: var(--surface); border-radius: 6px; font-size: 12px; }
+.plan-access-panel__delete { display: flex; align-items: center; gap: 9px; padding: 12px 10px; border: 0; border-top: 1px solid var(--line); color: var(--ink); background: none; width: 100%; cursor: pointer; text-align: left; }
+.plan-access-panel__delete svg { width: 17px; height: 17px; }
+.plan-teachers { padding-top: 12px; }
+.plan-teachers__label { padding: 0 10px 8px; font-size: 12px; color: var(--muted); }
+.plan-teachers__list { max-height: 204px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 8px; }
+.plan-teachers__row { display: flex; align-items: center; gap: 8px; padding: 12px 10px; cursor: pointer; }
+.plan-teachers__row + .plan-teachers__row { border-top: 1px solid var(--line); }
+.plan-teachers__row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.plan-teachers__row input { accent-color: var(--ink); }
+.plan-teachers__row small { color: var(--muted); font-size: 10px; }
+.plan-teachers__row[data-active='true'] { background: var(--surface-2); }
+.plan-teachers__row[data-active='true'] small { color: var(--good); }
+.plan-teachers__done { display: block; margin: 10px 0 0 auto; }
+
+.plan-collection__footer { display:flex; width:100%; align-items:baseline; justify-content:space-between; gap:8px 20px; flex-wrap:wrap; }
+.plan-collection__author { margin-left:auto; text-align:right; font:400 13px/1.5 'IBM Plex Sans',sans-serif; color:var(--ink); overflow-wrap:anywhere; }
+/* Plan kartasida nom yuqorida, hisob va muallif/sana pastki chetda. */
+.plan-card-shell .plan-collection { min-height:128px; justify-content:flex-start; padding:20px 24px 14px; }
+.plan-collection__title { padding-right:44px; }
+.plan-collection__footer { margin-top:auto; align-items:flex-end; flex-wrap:nowrap; }
+.plan-collection__author { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:baseline; gap:4px 14px; font-size:12px; }
+.plan-collection__date { white-space:nowrap; opacity:.75; }
+.content--plan-detail { height:calc(100dvh - 110px); min-height:0; overflow:hidden; display:flex; flex-direction:column; }
+.content--plan-detail > div[hidden] { display:none; }
+.plan-detail { position:relative; display:flex; flex-direction:column; flex:1; min-height:0; overflow:hidden; }
+.plan-detail__head { display:flex; align-items:center; gap:14px; flex-shrink:0; padding-bottom:18px; }
+.plan-detail__back { flex-shrink:0; font-size:14px; }
+.plan-detail__title { margin:0; min-width:0; overflow-wrap:anywhere; font:600 15px/1.5 'IBM Plex Sans',sans-serif; }
+.plan-detail__topics { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:2px 2px 90px; display:flex; flex-direction:column; gap:14px; }
+.plan-topic { flex-shrink:0; display:flex; flex-direction:column; gap:16px; min-height:100px; padding:20px; border:1px solid var(--line); border-radius:12px; background:var(--surface); color:var(--ink); text-align:left; cursor:pointer; }
+.plan-topic__name { font:600 18px/1.5 'IBM Plex Sans',sans-serif; overflow-wrap:anywhere; }
+.plan-topic__changed { align-self:flex-end; margin-top:auto; color:var(--muted); font:400 11px/1.4 'IBM Plex Sans',sans-serif; }
+.plan-detail__create { position:absolute; right:8px; bottom:14px; z-index:5; display:flex; align-items:center; gap:10px; border-radius:12px; box-shadow:0 5px 20px #0003; }
+.plan-detail__create svg { width:21px; height:21px; }
+@media(max-width:700px) { .content--plan-detail { height:calc(100dvh - 165px); } .plan-detail__head { gap:10px; } .plan-collection__footer { gap:8px; } .plan-collection__meta { font-size:11px; } }
+.plan-detail__title { font-size:23px; font-weight:700; }
+.plan-topic-shell { position:relative; flex-shrink:0; }
+.plan-topic-shell--open { z-index:6; }
+.plan-topic-shell .plan-topic { width:100%; min-height:75px; position:relative; padding:12px 62px 12px 20px; justify-content:center; gap:0; }
+.plan-topic__changed { position:absolute; bottom:5px; right:12px; font-size:10px; }
+.plan-topic__more { position:absolute; top:50%; right:16px; transform:translateY(-50%); width:32px; height:32px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--ink); cursor:pointer; font-size:24px; line-height:1; }
+.plan-topic__menu { position:absolute; top:calc(50% + 18px); right:16px; min-width:180px; padding:6px; background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px #0003; }
+.plan-topic__menu button { width:100%; display:block; border:0; border-radius:6px; padding:11px 10px; background:none; color:inherit; text-align:left; cursor:pointer; }
+.plan-topic__menu button:hover { background:var(--surface-2); }
+.plan-topic-confirm { padding:20px; color:var(--ink); }
+.topic-reader { flex:1; min-height:0; position:relative; display:flex; flex-direction:column; }
+.topic-reader__nav { display:flex; gap:8px; justify-content:flex-end; flex-shrink:0; padding-bottom:8px; }
+.topic-reader__scroll { flex:1; min-height:0; overflow-y:auto; overscroll-behavior-y:contain; -webkit-overflow-scrolling:touch; }
+.topic-reader__body { min-height:100%; }
+.topic-turn { position:absolute; left:50%; transform:translateX(-50%); width:44px; height:44px; color:var(--ink); background:var(--paper); border-radius:50%; box-shadow:0 3px 16px #0002; pointer-events:none; }
+.topic-turn--next { bottom:14px; }
+.topic-turn--previous { top:42px; }
+.topic-turn svg { width:44px; height:44px; transform:rotate(-90deg); }
+.topic-turn circle { fill:none; stroke-width:3; }
+.topic-turn__track { stroke:var(--line); }
+.topic-turn__fill { stroke:currentColor; stroke-linecap:round; transition:stroke-dashoffset 70ms linear; }
+.topic-turn > span { position:absolute; inset:0; display:grid; place-items:center; font-size:19px; }
+
+/* Chekka surish pardasi: aylana shu parda ichida. */
+.topic-turn { left:0; right:0; transform:none; width:auto; height:94px; display:flex; align-items:center; justify-content:center; border-radius:0; box-shadow:none; background:linear-gradient(to top,rgba(125,125,125,.28),rgba(125,125,125,0)); }
+.topic-turn--next { bottom:0; }
+.topic-turn--previous { top:0; background:linear-gradient(to bottom,rgba(125,125,125,.28),rgba(125,125,125,0)); }
+.topic-turn__ring { position:relative; width:44px; height:44px; }
+.topic-turn__ring > span { position:absolute; inset:0; display:grid; place-items:center; font-size:19px; }
+.topic-reader__scroll { position:relative; }
+.topic-reader__body { display:flex; flex-direction:column; gap:18px; padding:8px 6px 28px; }
+.topic-reader__composer { flex-shrink:0; padding-top:10px; display:flex; justify-content:flex-end; }
+.topic-compose { display:flex; align-items:flex-end; gap:8px; position:relative; width:min(480px,100%); padding-bottom:3px; }
+.topic-compose textarea { flex:1; min-width:0; min-height:42px; max-height:110px; padding:11px 13px; resize:vertical; border:1px solid var(--line); border-radius:13px; color:var(--ink); background:var(--surface); font:400 14px/1.4 'IBM Plex Sans',sans-serif; }
+.topic-compose__plus,.topic-compose__send { flex-shrink:0; width:42px; height:42px; display:grid; place-items:center; border:1px solid var(--line); color:var(--ink); background:var(--surface-2); cursor:pointer; }
+.topic-compose__plus { border-radius:50%; font-size:28px; }
+.topic-compose__send { border-radius:12px; font-size:20px; }
+.topic-compose__send:disabled { opacity:.35; cursor:default; }
+.topic-compose__attach { position:relative; }
+.topic-compose__choices,.topic-material__menu { position:absolute; bottom:calc(100% + 8px); left:0; z-index:15; min-width:230px; padding:6px; border:1px solid var(--line); border-radius:10px; background:var(--paper); color:var(--ink); box-shadow:0 8px 24px #0003; }
+.topic-compose__choices button,.topic-material__menu button { border:0; padding:12px 10px; width:100%; text-align:left; background:none; color:inherit; border-radius:6px; cursor:pointer; }
+.topic-compose__choices button:hover,.topic-material__menu button:hover { background:var(--surface-2); }
+.topic-compose__progress { position:absolute; bottom:100%; right:50px; padding:4px 8px; color:var(--muted); background:var(--paper); }
+.topic-plain-text { color:var(--ink); white-space:pre-wrap; overflow-wrap:anywhere; font:400 16px/1.7 'IBM Plex Sans',sans-serif; }
+.topic-material { position:relative; flex-shrink:0; width:min(660px,100%); border:1px solid var(--line); border-radius:13px; background:var(--surface); color:var(--ink); overflow:visible; }
+.topic-material__media { border-radius:12px 12px 0 0; overflow:hidden; min-height:64px; }
+.topic-material__media > img,.topic-material__media > video { display:block; width:100%; max-height:460px; object-fit:contain; background:#0001; }
+.topic-material__media > button.btn { margin:20px; }
+.topic-media-placeholder { min-height:140px; padding:24px; display:grid; place-items:center; overflow-wrap:anywhere; color:var(--muted); }
+.topic-material__caption { padding:15px; white-space:pre-wrap; overflow-wrap:anywhere; font:400 15px/1.7 'IBM Plex Sans',sans-serif; }
+.topic-material__more { position:absolute; top:9px; right:9px; width:32px; height:32px; border:1px solid var(--line); border-radius:8px; background:var(--paper); color:var(--ink); font-size:24px; cursor:pointer; z-index:2; }
+.topic-material__menu { left:auto; right:9px; bottom:auto; top:45px; min-width:160px; }
+.topic-file-open { width:100%; padding:20px 56px 20px 18px; display:flex; gap:14px; align-items:center; border:0; color:var(--ink); background:none; cursor:pointer; text-align:left; overflow-wrap:anywhere; }
+.topic-file-open > span:first-child { font-size:20px; flex-shrink:0; }
+.topic-file-open small { display:block; font-size:11px; color:var(--muted); margin-top:5px; }
+.topic-link-preview { display:block; margin:8px 0; }
+.topic-link-preview img,.topic-link-preview video,.topic-link-preview iframe { display:block; width:min(100%,660px); max-height:420px; border:0; border-radius:9px; object-fit:contain; }
+.topic-link-preview iframe { aspect-ratio:16/9; }
+.topic-link-preview a { display:block; font-size:13px; overflow-wrap:anywhere; }
+.topic-pdf { height:70dvh; padding:12px; }
+.topic-turn { background:linear-gradient(to top,rgba(125,125,125,.5),rgba(125,125,125,0)); transition:height 70ms linear,opacity 70ms linear; }
+.topic-turn--previous { background:linear-gradient(to bottom,rgba(125,125,125,.5),rgba(125,125,125,0)); }
+.topic-turn--next { bottom:62px; }
+
+/* Plan ochilganda faqat materiallar suriladi; navigator va sarlavha to‘liq qoladi. */
+.body--plan-open { overflow:hidden; }
+.app--plan-open { height:calc(var(--plan-viewport,100dvh) - var(--plan-bottom-inset,0px)); min-height:0; overflow:hidden; }
+.app--plan-open .main { height:100%; min-height:0; overflow:hidden; }
+.app--plan-open .rail { height:100%; min-height:0; overflow-y:auto; }
+.app--plan-open .topbar { flex-shrink:0; position:relative; top:auto; }
+.app--plan-open .content--plan-detail { flex:1; height:auto; min-height:0; padding:16px 32px 0; overflow:hidden; }
+.app--plan-open .plan-detail__head { padding-top:6px; padding-bottom:16px; align-items:center; }
+.app--plan-open .plan-detail__title { line-height:1.4; padding:2px 0; }
+.app--plan-open .plan-detail__back { white-space:nowrap; }
+.topic-reader__body { min-height:var(--topic-body-height,100%); }
+.topic-reader__composer { justify-content:center; padding:10px 0 max(8px,env(safe-area-inset-bottom)); background:var(--paper); }
+.topic-reader__composer:empty { display:none; }
+.topic-compose { margin:0 auto; }
+.topic-compose textarea { resize:none; }
+@media(max-width:700px) {
+  .app--plan-open .content--plan-detail { height:auto; padding:12px 16px 0; }
+  .app--plan-open .plan-detail__head { flex-wrap:wrap; gap:8px 12px; }
+  .app--plan-open .plan-detail__title { flex:1; min-width:130px; }
+}
+/* Material ixcham, yuqori chapda; uch nuqta har doim kartaga bog‘langan. */
+.topic-reader__body { align-items:flex-start; }
+.topic-material { width:min(360px,100%); align-self:flex-start; }
+.topic-material__media { width:100%; }
+.topic-material__media > img { width:auto; max-width:100%; height:auto; max-height:240px; margin:0; object-fit:contain; }
+.topic-material__more { top:8px; right:8px; bottom:auto; transform:none; display:grid; place-items:center; padding:0; line-height:1; }
+.topic-media-placeholder { min-height:120px; }
+.topic-video-cover { width:100%; aspect-ratio:16/9; position:relative; overflow:hidden; background:#151515; border-radius:12px 12px 0 0; }
+.topic-video-cover > img,.topic-video-cover > video { display:block; width:100%; height:100%; object-fit:contain; }
+.topic-video-cover__placeholder { width:100%; height:100%; background:linear-gradient(145deg,#272727,#111); }
+.topic-video-cover__play { position:absolute; inset:0; margin:auto; width:54px; height:38px; border:0; border-radius:11px; background:#e32121; color:#fff; font-size:21px; display:grid; place-items:center; cursor:pointer; }
+.topic-video-cover__play:disabled { opacity:.6; }
+.topic-compose { flex-wrap:wrap; }
+.topic-compose__editing { flex:0 0 100%; display:flex; align-items:center; justify-content:space-between; padding:5px 8px; border-left:3px solid var(--ink); color:var(--muted); font-size:12px; }
+.topic-compose__editing button { border:0; background:none; color:var(--ink); cursor:pointer; padding:4px 8px; }
+.topic-link-preview img,.topic-link-preview video,.topic-link-preview iframe { width:min(100%,360px); max-height:240px; }
+
+.topic-material { width:var(--material-width,360px); max-width:100%; }
+.topic-material__media > img { display:block; width:100%; max-height:240px; }
+.topic-video-cover { aspect-ratio:var(--material-ratio,16/9); max-height:240px; }
+.topic-material__caption { box-sizing:border-box; width:100%; }
+.topic-youtube-cover { position:relative; display:block; width:min(360px,100%); aspect-ratio:16/9; background:#111; border-radius:10px; overflow:hidden; }
+.topic-youtube-cover img { width:100%; height:100%; object-fit:cover; }
+.topic-youtube-cover__play { position:absolute; inset:0; margin:auto; width:54px; height:38px; display:grid; place-items:center; border-radius:10px; background:#e32121; color:#fff; font-size:21px; }
+.topic-youtube-cover small { position:absolute; bottom:7px; left:8px; padding:4px 7px; border-radius:5px; background:#000b; color:#fff; }
+
+.topic-material__media { min-height:0; }
+
+/* Barcha media uchun qat’iy ixcham chegara. */
+.topic-material { width:min(var(--material-width,260px),260px); max-width:100%; }
+.topic-material__media { width:100%; max-width:260px; }
+.topic-material__media > img { width:auto; max-width:100%; max-height:180px; height:auto; }
+.topic-video-cover { max-width:260px; max-height:180px; }
+.topic-video-cover > img,.topic-video-cover > video { max-width:100%; max-height:180px; }
+.topic-link-preview img,.topic-link-preview video,.topic-link-preview iframe,.topic-youtube-cover { width:min(260px,100%); max-height:180px; }
+/* Rasmning tabiiy eni kichik bo‘lsa, uni sun’iy kattalashtirmaymiz. */
+.topic-material__caption { overflow-wrap:anywhere; }
+
+.topic-text-card { flex-shrink:0; width:fit-content; max-width:min(560px,100%); padding:12px 16px; border:1px solid var(--line); border-radius:13px; background:var(--surface); color:var(--ink); white-space:pre-wrap; overflow-wrap:anywhere; font:400 15px/1.65 'IBM Plex Sans',sans-serif; }
+.topic-material__media > img[role='button'] { cursor:zoom-in; }
+.topic-image-lightbox { position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center; padding:55px 24px 24px; background:rgba(0,0,0,.86); cursor:zoom-out; }
+.topic-image-lightbox > img { display:block; width:auto; height:auto; max-width:100%; max-height:calc(100dvh - 85px); object-fit:contain; cursor:default; }
+.topic-image-lightbox__close { position:absolute; top:max(14px,env(safe-area-inset-top)); right:20px; width:40px; height:40px; display:grid; place-items:center; border:1px solid #ffffff60; border-radius:50%; background:#171717; color:#fff; font-size:30px; line-height:1; cursor:pointer; }
+.topic-material.topic-text-card { position:relative; width:fit-content; max-width:min(560px,100%); padding-right:48px; }
+.topic-audio { padding:13px 12px 10px; }
+.topic-audio__name { font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin:0 34px 10px 0; }
+.topic-audio__row { display:flex; align-items:center; gap:10px; }
+.topic-audio__toggle { flex-shrink:0; display:grid; place-items:center; width:36px; height:36px; border:1px solid var(--line); border-radius:50%; color:var(--ink); background:var(--surface-2); cursor:pointer; font-size:16px; }
+.topic-audio__wave { position:relative; flex:1; min-width:0; height:32px; }
+.topic-audio__bars { display:flex; align-items:center; justify-content:space-between; gap:2px; height:32px; }
+.topic-audio__bars span { display:block; flex:1; min-width:2px; border-radius:3px; background:var(--muted); opacity:.4; }
+.topic-audio__bars span[data-played='true'] { background:var(--ink); opacity:1; }
+.topic-audio__wave input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+.topic-audio__wave:focus-within { outline:1px solid var(--ink); outline-offset:3px; border-radius:4px; }
+.topic-audio__time { display:block; margin:4px 0 0 46px; color:var(--muted); font-size:10px; }
+.topic-audio audio { display:none; }
+
+/* Portal menyu skrol maydonida kesilmaydi: o‘ngda, joy bo‘lmasa chapda. */
+.topic-material__menu--floating { position:fixed; bottom:auto; right:auto; left:auto; top:auto; z-index:12000; min-width:0; max-height:calc(100dvh - 16px); overflow-y:auto; white-space:normal; }
+.topic-material.topic-text-card--link { width:310px; max-width:100%; padding:12px 42px 12px 12px; }
+.topic-material.topic-text-card--link .topic-link-preview { margin-top:0; }
+.topic-material__more { z-index:4; visibility:visible; opacity:1; }
+
+.topic-compose__recording { flex:1; min-width:0; height:44px; display:flex; align-items:center; gap:9px; padding:8px 10px; border:1px solid var(--line); border-radius:13px; color:var(--ink); background:var(--surface); }
+.topic-compose__voice-cancel { border:0; background:none; color:var(--muted); font-size:22px; cursor:pointer; }
+.topic-compose__record-dot { width:7px; height:7px; flex-shrink:0; border-radius:50%; background:#e64b4b; }
+.topic-compose__voice-time { font-size:12px; font-variant-numeric:tabular-nums; }
+.topic-compose__live-wave { display:flex; align-items:center; gap:2px; flex:1; min-width:0; height:28px; overflow:hidden; }
+.topic-compose__live-wave i { display:block; flex:1; min-width:2px; border-radius:2px; background:var(--ink); transition:height 65ms linear; }
+
+.topic-compose__plus { font-size:inherit; padding:0; background:var(--surface); border:1px solid var(--line); box-shadow:none; }
+.topic-compose__plus svg { display:block; }
+.topic-compose__plus:disabled { opacity:.4; }
+.topic-material.topic-text-card > .topic-material__more { top:6px; right:6px; width:26px; height:28px; border:0; background:transparent; border-radius:0; box-shadow:none; font-size:23px; }
+.topic-reader__toolbar { flex-shrink:0; display:flex; justify-content:flex-end; padding:0 2px 8px; }
+.topic-reader__books { width:38px; height:38px; border:1px solid var(--line); border-radius:10px; display:grid; place-items:center; color:var(--ink); background:var(--surface); cursor:pointer; }
+.topic-reader__books svg { width:21px; height:21px; }
+.topic-book-page { width:100%; display:flex; align-items:center; gap:12px; padding:20px 44px 20px 15px; border:0; color:var(--ink); background:none; cursor:pointer; text-align:left; }
+.topic-book-page > svg { flex-shrink:0; width:26px; height:26px; }
+.topic-book-page > span { min-width:0; font-size:13px; overflow-wrap:anywhere; }
+.topic-book-page small { display:block; margin-top:6px; font-size:11px; color:var(--muted); }
+.book-flow__pin { position:absolute; right:52px; bottom:16px; min-width:44px; height:44px; display:flex; justify-content:center; align-items:center; gap:4px; border:1px solid var(--line); border-radius:12px; color:var(--ink); background:var(--paper); box-shadow:0 3px 14px #0003; z-index:8; cursor:pointer; touch-action:none; -webkit-user-select:none; user-select:none; }
+.book-flow__pin small { font-size:11px; }
+.book-flow__pin-error { position:absolute; left:12px; bottom:4px; max-width:70%; color:#dc655a; background:var(--paper); padding:6px 10px; z-index:10; }
+.books-overlay { z-index:15000; }
+.plan-detail__head > .plan-detail__title { flex:1; }
+.plan-detail__book-slot { flex-shrink:0; display:flex; align-items:center; margin-left:auto; }
+.book-pins { position:absolute; right:48px; bottom:16px; z-index:9; display:flex; align-items:center; gap:9px; }
+.book-pins__main-wrap { position:relative; }
+.book-pins__main,.book-pins__send { position:relative; display:grid; place-items:center; width:44px; height:44px; border:1px solid var(--line); border-radius:12px; color:var(--ink); background:var(--paper); box-shadow:0 3px 14px #0003; cursor:pointer; }
+.book-pins__main { touch-action:none; -webkit-user-select:none; user-select:none; }
+.book-pins__count { position:absolute; top:-9px; left:50%; transform:translateX(-50%); min-width:18px; height:18px; padding:0 3px; display:grid; place-items:center; border-radius:10px; background:var(--ink); color:var(--paper); font-size:10px; border:1px solid var(--paper); }
+.book-pins__send { font-size:20px; }
+.book-pins__ears { position:absolute; left:-16px; right:-16px; bottom:calc(100% + 10px); display:flex; justify-content:space-between; opacity:0; transform:translateY(25px) scale(.7); pointer-events:none; transition:opacity .16s ease,transform .16s ease; }
+.book-pins__main-wrap[data-ears='true'] .book-pins__ears { opacity:1; transform:translateY(0) scale(1); pointer-events:auto; }
+.book-pins__ears button { width:31px; height:31px; display:grid; place-items:center; border:1px solid var(--line); border-radius:50%; background:var(--paper); color:var(--ink); box-shadow:0 2px 9px #0003; cursor:pointer; font-size:23px; }
+.book-pins button:disabled { opacity:.4; cursor:default; }
+.book-pins__error { position:absolute; bottom:100%; right:0; width:220px; font-size:12px; color:#d85c51; background:var(--paper); padding:8px; }
+@media(max-width:700px) { .plan-detail__head { flex-wrap:nowrap !important; } .plan-detail__head > .plan-detail__title { min-width:0; } }
+
+.book-pins__total { position:relative; display:grid; place-items:center; width:44px; height:44px; color:var(--ink); background:var(--paper); border:1px solid var(--line); border-radius:12px; }
+.book-pins__inside { position:absolute; top:46%; left:50%; transform:translate(-50%,-50%); font:600 10px/1 'IBM Plex Sans',sans-serif; font-variant-numeric:tabular-nums; white-space:nowrap; pointer-events:none; }
+.book-pins__total .book-pins__inside { font-size:13px; }
+.book-pins__main--reading { width:48px; }
+
+.book-pins__ears { left:50%; right:auto; width:76px; bottom:calc(100% + 13px); padding:4px; gap:5px; justify-content:center; border:1px solid var(--line); border-radius:24px; background:var(--paper); box-shadow:0 3px 12px #0003; transform:translate(-50%,22px) scale(.75); }
+.book-pins__main-wrap[data-ears='true'] .book-pins__ears { transform:translate(-50%,0) scale(1); }
+.book-pins__ears button { width:29px; height:29px; flex-shrink:0; border:0; box-shadow:none; border-radius:50%; background:var(--surface-2); }
+
+button.topic-youtube-cover { padding:0; border:0; cursor:pointer; }
+.topic-video-dialog { position:fixed; inset:0; z-index:20000; display:flex; align-items:center; justify-content:center; padding:20px; background:#000c; }
+.topic-video-dialog__panel { width:min(900px,100%); max-height:calc(100dvh - 40px); overflow-y:auto; background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:15px; box-shadow:0 15px 60px #0006; }
+.topic-video-dialog__panel header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:10px 16px; border-bottom:1px solid var(--line); }
+.topic-video-dialog__panel header strong { font:600 14px/1.5 'IBM Plex Sans',sans-serif; }
+.topic-video-dialog__screen { position:relative; width:100%; aspect-ratio:16/9; min-height:200px; background:#000; }
+.topic-video-dialog__host,.topic-video-dialog__host > div,.topic-video-dialog__host iframe { width:100%; height:100%; border:0; }
+.topic-video-dialog__host { position:absolute; inset:0; }
+.topic-video-dialog__loading { position:absolute; inset:0; margin:0; display:grid; place-items:center; color:#ddd; pointer-events:none; }
+.topic-video-dialog__controls { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px; padding:12px; }
+.topic-video-dialog__controls button,.topic-video-dialog__controls select { border:1px solid var(--line); border-radius:8px; padding:8px 10px; background:var(--surface); color:var(--ink); font-size:12px; cursor:pointer; }
+.topic-video-dialog__controls button:disabled { opacity:.4; cursor:default; }
+.topic-video-dialog__controls label { display:flex; align-items:center; gap:7px; font-size:12px; }
+.topic-video-dialog__notice { margin:0; padding:10px 16px; font-size:12px; line-height:1.6; color:var(--muted); }
+@media(orientation:landscape) and (max-height:600px) { .topic-video-dialog { padding:8px; } .topic-video-dialog__panel { width:min(720px,100%); max-height:calc(100dvh - 16px); } .topic-video-dialog__screen { height:calc(100dvh - 135px); min-height:200px; aspect-ratio:auto; } }

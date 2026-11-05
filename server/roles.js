@@ -6,7 +6,7 @@ const roles = createCollection('roles');
 // One toggle per section: a role either has full access (view + edit +
 // delete) to that part of the app, or none. 'overview' isn't here since
 // every staff role can see it.
-export const SECTIONS = ['students', 'admissions', 'groups', 'lessons', 'topics', 'homework', 'ratings', 'team', 'messages', 'events'];
+export const SECTIONS = ['students', 'admissions', 'groups', 'lessons', 'topics', 'lessonplans', 'homework', 'ratings', 'team', 'messages', 'events'];
 
 function emptyPermissions() {
   return Object.fromEntries(SECTIONS.map((s) => [s, false]));

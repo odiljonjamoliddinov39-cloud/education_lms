@@ -1,3 +1,5 @@
+import { registerPlanBookRoutes } from './planBooks.js';
+import { registerPlanRoutes } from './planCollections.js';
 import 'dotenv/config';
 import cors from 'cors';
 import express from 'express';
@@ -426,6 +428,11 @@ app.get('/api/teachers', requireAuth, requirePermission('groups'), (req, res) =>
     .map((u) => ({ id: u.id, name: u.name, role: u.role }));
   res.json({ items });
 });
+
+// Minimal account roster for plan-sharing. Include every staff account,
+// regardless of role or active state; never return login or SIP secrets.
+registerPlanRoutes(app);
+registerPlanBookRoutes(app);
 
 // Deliberately narrower than the picker above: the dashboard's "Teachers"
 // stat means literally the Teacher role headcount, not every account that

@@ -9,7 +9,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 // the browser's own PDF plugin (an <iframe> to the raw file) — that plugin
 // doesn't exist at all inside most in-app WebViews (notably Telegram's
 // Mini App browser on mobile), so it silently showed nothing there before.
-export default function PdfViewer({ src }) {
+export default function PdfViewer({ src, data }) {
   const { tr } = useLanguage();
   const fl = tr.files;
   const canvasRef = useRef(null);
@@ -23,7 +23,7 @@ export default function PdfViewer({ src }) {
     let cancelled = false;
     setLoading(true);
     setError('');
-    const loadingTask = pdfjsLib.getDocument({ url: src });
+    const loadingTask = pdfjsLib.getDocument(data ? { data: new Uint8Array(data.slice(0)) } : { url: src });
     loadingTask.promise
       .then((pdf) => {
         if (cancelled) return;
@@ -38,7 +38,7 @@ export default function PdfViewer({ src }) {
       loadingTask.destroy?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [src]);
+  }, [src, data]);
 
   useEffect(() => {
     if (!pdfRef.current || !canvasRef.current || loading) return undefined;

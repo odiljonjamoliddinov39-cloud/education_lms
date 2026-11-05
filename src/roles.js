@@ -7,6 +7,7 @@ const PAGE_PERMISSION = {
   groups: 'groups',
   lessons: 'lessons',
   topics: 'topics',
+  lessonplans: 'lessonplans',
   homework: 'homework',
   // Ratings has no page of its own — it's marked per lesson, inline in the
   // Lessons roster, gated there directly by role.permissions.ratings.
@@ -22,7 +23,7 @@ const PAGE_PERMISSION = {
   logs: 'team',
 };
 
-const PAGE_ORDER = ['overview', 'students', 'groups', 'lessons', 'topics', 'homework', 'events', 'messages', 'team', 'logs'];
+const PAGE_ORDER = ['overview', 'students', 'groups', 'lessons', 'topics', 'lessonplans', 'homework', 'events', 'messages', 'team', 'logs'];
 
 export function canAccess(role, pageKey) {
   const permission = PAGE_PERMISSION[pageKey];

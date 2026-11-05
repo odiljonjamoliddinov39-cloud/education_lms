@@ -1,3 +1,4 @@
+import { useApiList } from './hooks/useApiList.js';
 import { useEffect, useState } from 'react';
 import Sidebar from './components/Sidebar.jsx';
 import Topbar from './components/Topbar.jsx';
@@ -6,6 +7,7 @@ import Students from './pages/Students.jsx';
 import Groups from './pages/Groups.jsx';
 import Lessons from './pages/Lessons.jsx';
 import Topics from './pages/Topics.jsx';
+import LessonPlans from './pages/LessonPlans.jsx';
 import Homework from './pages/Homework.jsx';
 import Events from './pages/Events.jsx';
 import Messages from './pages/Messages.jsx';
@@ -24,6 +26,7 @@ const PAGES = {
   groups: { navKey: 'groups', Component: Groups },
   lessons: { navKey: 'lessons', Component: Lessons },
   topics: { navKey: 'topics', Component: Topics },
+  lessonplans: { navKey: 'lessonplans', Component: LessonPlans },
   homework: { navKey: 'homework', Component: Homework },
   events: { navKey: 'events', Component: Events },
   messages: { navKey: 'messages', Component: Messages },
@@ -34,7 +37,10 @@ const PAGES = {
 function Dashboard() {
   const { role } = useAuth();
   const { t } = useLanguage();
+  const { items: sharedPlans, refresh: refreshSharedPlans } = useApiList('/plan-collections');
   const allowedPages = pagesFor(role);
+  if (sharedPlans.length && !allowedPages.includes('lessonplans')) allowedPages.push('lessonplans');
+  useEffect(() => { const timer = setInterval(refreshSharedPlans, 30000); window.addEventListener('focus', refreshSharedPlans); return () => { clearInterval(timer); window.removeEventListener('focus', refreshSharedPlans); }; }, [refreshSharedPlans]);
   const [active, setActive] = useState(() => defaultPageFor(role));
   const [navOpen, setNavOpen] = useState(false);
   const [messagesTarget, setMessagesTarget] = useState(null);
@@ -42,9 +48,9 @@ function Dashboard() {
   const [searchTarget, setSearchTarget] = useState(null);
 
   useEffect(() => {
-    if (!canAccess(role, active)) setActive(defaultPageFor(role));
+    if (!canAccess(role, active) && !(active === 'lessonplans' && sharedPlans.length)) setActive(defaultPageFor(role));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [role]);
+  }, [role, sharedPlans]);
 
   const { navKey, Component } = PAGES[active] ?? PAGES[defaultPageFor(role)];
 
