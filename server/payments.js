@@ -172,11 +172,6 @@ function isHttpUrl(url) {
   }
 }
 
-export function balanceFor(student) {
-  const { months, ...rest } = computeBalance(student, context());
-  return rest;
-}
-
 const slim = (b) => {
   const { months, ...rest } = b;
   return rest;

@@ -8,10 +8,9 @@ import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
 import Modal from '../components/Modal.jsx';
 import CashModal from '../components/CashModal.jsx';
-import ArchiveModal from '../components/ArchiveModal.jsx';
 import { usePaymentInfo } from '../hooks/usePayments.js';
 import { fmtMoney, STATUS_SCHEME } from '../lib/money.js';
-import { IconArchive, IconWallet, IconPlus, IconEdit, IconTrash, IconLink, IconSheet, IconPhone, IconMessage, IconSend, IconCheckCircle, IconX } from '../components/icons.jsx';
+import { IconWallet, IconPlus, IconEdit, IconTrash, IconLink, IconSheet, IconPhone, IconMessage, IconSend, IconCheckCircle, IconX } from '../components/icons.jsx';
 
 function initialsFor(name) {
   return name.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
@@ -26,7 +25,7 @@ const CURRENCIES = ['UZS', 'USD', 'RUB'];
 
 const emptyForm = {
   name: '', groupId: '', paymentStatus: 'pending', amountDue: '', discount: '', currency: 'UZS', dueDate: '', receiptUrl: '',
-  parentPhone: '', lastContact: '', isTrial: false,
+  parentPhone: '', lastContact: '',
 };
 
 // Creates or resets the email/password this student uses to sign in to
@@ -102,8 +101,6 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
   const pay = usePaymentInfo(canPay);
   const newMode = canPay && pay.settings?.mode === 'new';
   const [payForId, setPayForId] = useState(null);
-  const [archiveFor, setArchiveFor] = useState(null);
-  const ar = tr.archive;
   const pp = tr.payments;
   const statusTag = { paid: ['good', st.statusPaid], pending: ['warn', st.statusPending], overdue: ['bad', st.statusOverdue] };
   const FILTERS = [
@@ -345,10 +342,6 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
               <span>{fl.lastContact}</span>
               <input value={form.lastContact} onChange={(e) => setForm({ ...form, lastContact: e.target.value })} placeholder={fl.lastContactPlaceholder} />
             </label>
-            <label className="checkbox-chip" style={{ justifyContent: 'flex-start', gridColumn: 'span 2' }}>
-              <input type="checkbox" checked={Boolean(form.isTrial)} onChange={(e) => setForm({ ...form, isTrial: e.target.checked })} />
-              <span>{ar.trialField}</span>
-            </label>
           </div>
           {formError && <div className="login__error">{formError}</div>}
           <div className="panel-form__actions">
@@ -408,7 +401,6 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                             <div className="who__name" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                               {s.name}
                               {s.admissionStatus === 'pending' && <Tag scheme="warn">{st.pendingAdmission}</Tag>}
-                              {s.isTrial && <Tag scheme="accent">{ar.trialTag}</Tag>}
                             </div>
                           </div>
                         </td>
@@ -476,7 +468,6 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                               <IconPhone />
                             </button>
                             <button className="iconbtn" title={st.login.openPanel} onClick={() => setLoginPanelId(s.id)}><IconSend /></button>
-                            <button className="iconbtn" title={ar.archive} onClick={() => setArchiveFor(s)}><IconArchive /></button>
                             <button className="iconbtn" title={t('common.edit')} onClick={() => startEdit(s)}><IconEdit /></button>
                             <button className="iconbtn" title={t('common.remove')} onClick={() => onDelete(s)}><IconTrash /></button>
                           </div>
@@ -490,7 +481,6 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
           </div>
         ))
       )}
-      {archiveFor && <ArchiveModal student={archiveFor} onClose={() => setArchiveFor(null)} onDone={async () => { await refresh(); await pay.refresh(); }} />}
       {payForId && students.find((x) => x.id === payForId) && (
         <CashModal
           student={students.find((x) => x.id === payForId)}

@@ -1,4 +1,4 @@
-import { students, isArchived } from './entities.js';
+import { students } from './entities.js';
 import { createNotification } from './notifications.js';
 
 // dueDate used to be free text ("Nov 5", "Paid Nov 1") specifically
@@ -20,7 +20,7 @@ function todayIso() {
 export function applyOverduePayments() {
   const today = todayIso();
   for (const s of students.list()) {
-    if (isArchived(s) || s.paymentStatus !== 'pending') continue;
+    if (s.paymentStatus !== 'pending') continue;
     if (!s.dueDate || !ISO_DATE.test(s.dueDate) || s.dueDate >= today) continue;
     students.update(s.id, { paymentStatus: 'overdue' });
     createNotification({ type: 'payment_overdue', meta: { studentId: s.id, studentName: s.name, amountDue: s.amountDue } });

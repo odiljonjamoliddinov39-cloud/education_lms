@@ -4,7 +4,6 @@ import Sidebar from './components/Sidebar.jsx';
 import Topbar from './components/Topbar.jsx';
 import Overview from './pages/Overview.jsx';
 import Students from './pages/Students.jsx';
-import Archive from './pages/Archive.jsx';
 import Payments from './pages/Payments.jsx';
 import Groups from './pages/Groups.jsx';
 import Lessons from './pages/Lessons.jsx';
@@ -26,7 +25,6 @@ const PAGES = {
   overview: { navKey: 'overview', Component: Overview },
   students: { navKey: 'students', Component: Students },
   payments: { navKey: 'payments', Component: Payments },
-  archive: { navKey: 'archive', Component: Archive },
   groups: { navKey: 'groups', Component: Groups },
   lessons: { navKey: 'lessons', Component: Lessons },
   topics: { navKey: 'topics', Component: Topics },
