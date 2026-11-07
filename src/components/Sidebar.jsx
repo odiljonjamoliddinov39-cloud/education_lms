@@ -1,10 +1,11 @@
-import { IconGrid, IconUsers, IconCalendar, IconBook, IconTag, IconSheet, IconClipboard, IconMegaphone, IconMessage, IconShield, IconTerminal, IconLogout, IconX } from './icons.jsx';
+import { IconGrid, IconUsers, IconCalendar, IconBook, IconTag, IconSheet, IconWallet, IconClipboard, IconMegaphone, IconMessage, IconShield, IconTerminal, IconLogout, IconX } from './icons.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 
 const ALL_NAV_ITEMS = [
   { key: 'overview', navKey: 'overview', Icon: IconGrid },
   { key: 'students', navKey: 'students', Icon: IconUsers },
+  { key: 'payments', navKey: 'payments', Icon: IconWallet },
   { key: 'groups', navKey: 'groups', Icon: IconCalendar },
   { key: 'lessons', navKey: 'lessons', Icon: IconBook },
   { key: 'topics', navKey: 'topics', Icon: IconTag },

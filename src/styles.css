@@ -411,7 +411,7 @@ tbody tr:hover { background: var(--surface-2); }
 /* ---------- Form fields ---------- */
 .field { display: flex; flex-direction: column; gap: 6px; font: 600 12.5px 'IBM Plex Sans'; color: var(--ink); }
 .field span { color: var(--muted); font-weight: 600; }
-.field input, .field select, .field textarea, select {
+.field input, .field select, .field textarea, select, .filters input, .panel-form > input {
   font: 400 14px 'IBM Plex Sans'; color: var(--ink); background: var(--surface);
   border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; outline: none;
 }

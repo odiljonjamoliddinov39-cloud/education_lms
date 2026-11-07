@@ -1,3 +1,5 @@
+import { paymentStrings } from './paymentStrings.js';
+
 export const LANGUAGES = [
   { code: 'en', label: 'EN' },
   { code: 'ru', label: 'RU' },
@@ -13,6 +15,7 @@ export const translations = {
       lessons: 'Lessons & Materials',
       topics: 'Topics',
       lessonplans: 'Lesson Plans',
+      payments: 'Payments & Cash',
       homework: 'Homework',
       ratings: 'Ratings',
       admissions: 'Admissions',
@@ -226,6 +229,7 @@ export const translations = {
       noStudentsInGroup: 'No students in this group yet.',
       selectTopic: 'Select a topic', useExistingTopic: 'Choose from the topic bank', useCustomTopic: 'Type a custom topic',
     },
+    payments: paymentStrings.en,
     topics: {
       title: 'Topics', addTopic: 'Add Topic', editTopic: 'Edit Topic',
       name: 'Topic name', level: 'Level', levelPlaceholder: 'e.g. B2 — leave blank for any level',
@@ -299,6 +303,7 @@ export const translations = {
       lessons: 'Уроки и материалы',
       topics: 'Темы',
       lessonplans: 'Планы уроков',
+      payments: 'Платежи и касса',
       homework: 'Домашние задания',
       ratings: 'Оценки',
       admissions: 'Приём',
@@ -512,6 +517,7 @@ export const translations = {
       noStudentsInGroup: 'В этой группе пока нет студентов.',
       selectTopic: 'Выбрать тему', useExistingTopic: 'Выбрать из банка тем', useCustomTopic: 'Ввести тему вручную',
     },
+    payments: paymentStrings.ru,
     topics: {
       title: 'Темы', addTopic: 'Добавить тему', editTopic: 'Редактировать тему',
       name: 'Название темы', level: 'Уровень', levelPlaceholder: 'напр. B2 — оставьте пустым для любого уровня',
@@ -582,6 +588,7 @@ export const translations = {
       lessons: 'Darslar va materiallar',
       topics: 'Mavzular',
       lessonplans: 'Dars planlari',
+      payments: "To'lovlar va kassa",
       homework: 'Uy vazifalari',
       ratings: 'Baholar',
       admissions: 'Qabul',
@@ -795,6 +802,7 @@ export const translations = {
       noStudentsInGroup: "Bu guruhda hali o'quvchilar yo'q.",
       selectTopic: 'Mavzuni tanlang', useExistingTopic: 'Mavzular banki dan tanlash', useCustomTopic: "Mavzuni qo'lda kiritish",
     },
+    payments: paymentStrings.uz,
     topics: {
       title: 'Mavzular', addTopic: "Mavzu qo'shish", editTopic: 'Mavzuni tahrirlash',
       name: 'Mavzu nomi', level: 'Daraja', levelPlaceholder: "masalan B2 — har qanday daraja uchun bo'sh qoldiring",

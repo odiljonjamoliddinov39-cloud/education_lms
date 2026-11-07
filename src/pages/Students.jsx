@@ -7,7 +7,10 @@ import { useWebphone } from '../telephony/WebphoneContext.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
 import Modal from '../components/Modal.jsx';
-import { IconPlus, IconEdit, IconTrash, IconLink, IconSheet, IconPhone, IconMessage, IconSend, IconCheckCircle, IconX } from '../components/icons.jsx';
+import CashModal from '../components/CashModal.jsx';
+import { usePaymentInfo } from '../hooks/usePayments.js';
+import { fmtMoney, STATUS_SCHEME } from '../lib/money.js';
+import { IconWallet, IconPlus, IconEdit, IconTrash, IconLink, IconSheet, IconPhone, IconMessage, IconSend, IconCheckCircle, IconX } from '../components/icons.jsx';
 
 function initialsFor(name) {
   return name.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
@@ -91,6 +94,14 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
   const fl = tr.fields;
   const gr = tr.groups;
   const { startCall } = useWebphone();
+  // New accounting (tariffs + cash book) shows next to the original columns
+  // only when an admin switched the payment mode to it; the original student
+  // fields are never changed by either mode.
+  const canPay = Boolean(role?.permissions?.payments);
+  const pay = usePaymentInfo(canPay);
+  const newMode = canPay && pay.settings?.mode === 'new';
+  const [payForId, setPayForId] = useState(null);
+  const pp = tr.payments;
   const statusTag = { paid: ['good', st.statusPaid], pending: ['warn', st.statusPending], overdue: ['bad', st.statusOverdue] };
   const FILTERS = [
     { key: 'all', label: st.filterAll },
@@ -395,7 +406,9 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                         </td>
                         <td>
                           <div className="row-actions" style={{ alignItems: 'center' }}>
-                            <Tag scheme={scheme} dot>{label}</Tag>
+                            {newMode && pay.balances[s.id]
+                              ? <Tag scheme={STATUS_SCHEME[pay.balances[s.id].status]} dot>{pp.status[pay.balances[s.id].status]}</Tag>
+                              : <Tag scheme={scheme} dot>{label}</Tag>}
                             {s.receiptUrl && (
                               <a className="iconbtn" title={st.viewReceipt} href={s.receiptUrl} target="_blank" rel="noreferrer">
                                 <IconLink />
@@ -404,7 +417,15 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                           </div>
                         </td>
                         <td className="amt">
-                          {s.amountDue ? `${s.amountDue.toLocaleString()} ${s.currency || 'UZS'}` : '—'}
+                          {newMode && pay.balances[s.id] ? (() => {
+                            const b = pay.balances[s.id];
+                            if (b.status === 'undetermined') return <span className="section__note">{pp.reasons[b.reason]}</span>;
+                            return (
+                              <span title={pp.breakdown(fmtMoney(b.previousDebt, b.currency), fmtMoney(b.currentDue, b.currency))}>
+                                {b.owed > 0 ? fmtMoney(b.owed, b.currency) : b.advance > 0 ? `+${fmtMoney(b.advance, b.currency)}` : '0'}
+                              </span>
+                            );
+                          })() : s.amountDue ? `${s.amountDue.toLocaleString()} ${s.currency || 'UZS'}` : '—'}
                           {Boolean(s.discount) && (
                             <div className="section__note">-{s.discount.toLocaleString()} {s.currency || 'UZS'}</div>
                           )}
@@ -435,6 +456,9 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                                 </button>
                               </>
                             )}
+                            {canPay && (
+                              <button className="iconbtn" title={pp.record} onClick={() => setPayForId(s.id)}><IconWallet /></button>
+                            )}
                             {canMessage && (
                               <button className="iconbtn" title={st.message} disabled={messagingId === s.id} onClick={() => onMessage(s)}>
                                 <IconMessage />
@@ -456,6 +480,15 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
             </div>
           </div>
         ))
+      )}
+      {payForId && students.find((x) => x.id === payForId) && (
+        <CashModal
+          student={students.find((x) => x.id === payForId)}
+          balance={pay.balances[payForId]}
+          settings={pay.settings}
+          onClose={() => setPayForId(null)}
+          onSaved={pay.refresh}
+        />
       )}
     </div>
   );

@@ -6,7 +6,7 @@ const roles = createCollection('roles');
 // One toggle per section: a role either has full access (view + edit +
 // delete) to that part of the app, or none. 'overview' isn't here since
 // every staff role can see it.
-export const SECTIONS = ['students', 'admissions', 'groups', 'lessons', 'topics', 'lessonplans', 'homework', 'ratings', 'team', 'messages', 'events'];
+export const SECTIONS = ['students', 'payments', 'admissions', 'groups', 'lessons', 'topics', 'lessonplans', 'homework', 'ratings', 'team', 'messages', 'events'];
 
 function emptyPermissions() {
   return Object.fromEntries(SECTIONS.map((s) => [s, false]));
@@ -31,7 +31,7 @@ export function seedDefaultRoles() {
     });
     roles.create({
       id: 'sales_manager', name: 'Sales Manager', locked: false, unscoped: true,
-      permissions: normalizePermissions({ students: true }),
+      permissions: normalizePermissions({ students: true, payments: true }),
     });
     roles.create({
       id: 'teacher', name: 'Teacher', locked: false,
@@ -76,6 +76,16 @@ export function seedDefaultRoles() {
       roles.update('teacher', { permissions: { ...teacher.permissions, messages: true } });
     }
     setSetting('migrationTeacherMessages', true);
+  }
+
+  // The payments/cash section is new: Sales Manager already handles
+  // enrollment money, so it gets it once; an admin can turn it off later.
+  if (!getSetting('migrationSalesPayments')) {
+    const sm = roles.get('sales_manager');
+    if (sm && !sm.permissions?.payments) {
+      roles.update('sales_manager', { permissions: { ...sm.permissions, payments: true } });
+    }
+    setSetting('migrationSalesPayments', true);
   }
 }
 
