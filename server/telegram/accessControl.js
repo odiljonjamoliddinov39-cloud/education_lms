@@ -1,4 +1,4 @@
-import { groups, students, tgAccessLog } from '../entities.js';
+import { groups, students, tgAccessLog, isArchived } from '../entities.js';
 import { createNotification } from '../notifications.js';
 import { getSetting, setSetting } from '../settings.js';
 import {
@@ -280,6 +280,7 @@ export async function runDailyAccessSweep() {
 
   // Step 1: active -> overdue, one warning, still in the group.
   for (const student of students.list()) {
+    if (isArchived(student)) continue; // someone who left isn't nagged about payment
     if (student.telegramAccessStatus !== 'active') continue;
     if (!ISO_DATE.test(student.dueDate || '') || student.dueDate >= today) continue;
     students.update(student.id, { telegramAccessStatus: 'overdue' });

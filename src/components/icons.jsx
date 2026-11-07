@@ -341,3 +341,20 @@ export function IconStar(props) {
     </svg>
   );
 }
+
+export function IconArchive(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <rect x="2.5" y="3" width="15" height="4" rx="1" />
+      <path d="M4 7v9.5h12V7M8 10h4" />
+    </svg>
+  );
+}
+export function IconAward(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <circle cx="10" cy="8" r="4.6" />
+      <path d="M7.4 12.2 6.4 17.5 10 15.7l3.6 1.8-1-5.3" />
+    </svg>
+  );
+}

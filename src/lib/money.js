@@ -5,3 +5,4 @@ export const STATUS_SCHEME = { debt: 'bad', due: 'warn', paid: 'good', advance: 
 export function newKey() {
   return globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `k-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
+export const thisDate = () => new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10);
