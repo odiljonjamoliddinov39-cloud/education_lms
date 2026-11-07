@@ -4,7 +4,6 @@
 const PAGE_PERMISSION = {
   overview: null,
   students: 'students',
-  payments: 'payments',
   groups: 'groups',
   lessons: 'lessons',
   topics: 'topics',
@@ -24,7 +23,7 @@ const PAGE_PERMISSION = {
   logs: 'team',
 };
 
-const PAGE_ORDER = ['overview', 'students', 'payments', 'groups', 'lessons', 'topics', 'lessonplans', 'homework', 'events', 'messages', 'team', 'logs'];
+const PAGE_ORDER = ['overview', 'students', 'groups', 'lessons', 'topics', 'lessonplans', 'homework', 'events', 'messages', 'team', 'logs'];
 
 export function canAccess(role, pageKey) {
   const permission = PAGE_PERMISSION[pageKey];

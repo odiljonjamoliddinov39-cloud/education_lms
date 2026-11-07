@@ -1,6 +1,5 @@
 import { registerPlanBookRoutes } from './planBooks.js';
 import { registerPlanRoutes } from './planCollections.js';
-import { registerPaymentRoutes } from './payments.js';
 import 'dotenv/config';
 import cors from 'cors';
 import express from 'express';
@@ -434,7 +433,6 @@ app.get('/api/teachers', requireAuth, requirePermission('groups'), (req, res) =>
 // regardless of role or active state; never return login or SIP secrets.
 registerPlanRoutes(app);
 registerPlanBookRoutes(app);
-registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupIds, canManageGroup });
 
 // Deliberately narrower than the picker above: the dashboard's "Teachers"
 // stat means literally the Teacher role headcount, not every account that
@@ -599,7 +597,7 @@ app.delete('/api/groups/:id', requireAuth, requirePermission('groups'), (req, re
 // (name/group) to run their own pages, but not billing or contact details.
 // studentPasswordHash never goes out at all, regardless of permission —
 // stripped in publicStudentRecord below, not in this list.
-const SENSITIVE_STUDENT_FIELDS = ['paymentStatus', 'amountDue', 'discount', 'currency', 'dueDate', 'receiptUrl', 'parentPhone', 'lastContact', 'studentEmail', 'tariffId', 'startedOn', 'endedOn', 'discountUntil'];
+const SENSITIVE_STUDENT_FIELDS = ['paymentStatus', 'amountDue', 'discount', 'currency', 'dueDate', 'receiptUrl', 'parentPhone', 'lastContact', 'studentEmail'];
 const CURRENCIES = ['UZS', 'USD', 'RUB'];
 
 function isValidHttpUrl(url) {
