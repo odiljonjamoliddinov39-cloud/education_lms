@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { api, ApiError } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Modal from './Modal.jsx';
@@ -40,6 +41,41 @@ function Avatars({ lessons }) {
   );
 }
 
+// A popup next to a cell. It lives on <body> and is placed from the cell's
+// on-screen rectangle, so it stays inside the screen (left/right columns,
+// small phones) and is never clipped by the grid's own scrolling.
+function FloatingPop({ anchor, width = 260, className = '', onDismiss, testid, children }) {
+  // The popup follows its cell while the page scrolls or resizes.
+  const [rect, setRect] = useState(() => anchor.getBoundingClientRect());
+  useEffect(() => {
+    const update = () => setRect(anchor.getBoundingClientRect());
+    update();
+    window.addEventListener('scroll', update, true);
+    window.addEventListener('resize', update);
+    return () => { window.removeEventListener('scroll', update, true); window.removeEventListener('resize', update); };
+  }, [anchor]);
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onDismiss(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onDismiss]);
+  const style = useMemo(() => {
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const w = Math.min(width, W - 16);
+    const left = Math.max(8, Math.min(rect.left, W - w - 8));
+    const spaceBelow = H - rect.bottom;
+    const above = spaceBelow < 230 && rect.top > spaceBelow;
+    return above
+      ? { left, width: w, bottom: H - rect.top + 8, maxHeight: Math.max(120, rect.top - 16) }
+      : { left, width: w, top: rect.bottom + 8, maxHeight: Math.max(120, spaceBelow - 16) };
+  }, [rect, width]);
+  return createPortal(
+    <div data-floating-pop className={`sched__pop ${className}`} style={{ position: 'fixed', overflowY: 'auto', ...style }} role="dialog" data-testid={testid}>{children}</div>,
+    document.body,
+  );
+}
+
 export default function ScheduleBoard({ canEdit }) {
   const { tr } = useLanguage();
   const k = tr.schedule;
@@ -47,8 +83,9 @@ export default function ScheduleBoard({ canEdit }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [free, setFree] = useState(false);
-  const [selected, setSelected] = useState(null); // { rowId, day }
-  const [hint, setHint] = useState(null); // `${rowId}:${day}`
+  const [selected, setSelected] = useState(null); // { rowId, day, el }
+  const [hint, setHint] = useState(null); // { key, el }
+  const dismiss = useCallback(() => { setSelected(null); setHint(null); }, []);
   const [placing, setPlacing] = useState(null);
   const [editing, setEditing] = useState(false);
 
@@ -115,11 +152,11 @@ export default function ScheduleBoard({ canEdit }) {
         <span style={{ flex: 1 }} />
         <button
           type="button" className="sched-toggle" data-testid="sched-free-toggle" aria-pressed={free} data-active={free}
-          title={free ? k.freeViewOn : k.freeViewOff} onClick={() => { setFree(!free); setSelected(null); setHint(null); }}
+          title={free ? k.freeViewOn : k.freeViewOff} onClick={() => { setFree(!free); dismiss(); }}
         >
           <span>{k.freeView}</span><span className="sched-toggle__tick">{free ? '✓' : ''}</span>
         </button>
-        {canEdit && <button type="button" className="btn btn--sm sched-edit" data-testid="sched-edit" onClick={() => setEditing(true)}>{k.edit} »</button>}
+        {canEdit && <button type="button" className="btn btn--sm sched-edit" data-testid="sched-edit" onClick={() => { dismiss(); setEditing(true); }}>{k.edit} »</button>}
       </div>
 
       {error && <div className="login__error" style={{ margin: 12 }}>{error}</div>}
@@ -141,8 +178,8 @@ export default function ScheduleBoard({ canEdit }) {
                   <div key={key} className={cls} data-selected={open} data-testid={`cell-${row.start}-${day}`} style={{ position: 'relative' }}>
                     <div
                       className="sched__cellbody" role="button" tabIndex={0}
-                      onClick={() => { setSelected(open ? null : { rowId: row.id, day }); setHint(null); }}
-                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(open ? null : { rowId: row.id, day }); } }}
+                      onClick={(e) => { const el = e.currentTarget.closest('.sched__cell'); setSelected(open ? null : { rowId: row.id, day, el }); setHint(null); }}
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const el = e.currentTarget.closest('.sched__cell'); setSelected(open ? null : { rowId: row.id, day, el }); setHint(null); } }}
                     >
                       <span className="sched__time"><b>{row.start}</b><b>{row.end}</b></span>
                       {free ? (
@@ -157,21 +194,21 @@ export default function ScheduleBoard({ canEdit }) {
                           {dot.state === 'overdue' && <span className="sched__dot sched__dot--bad" title={k.dot.overdue(dot.missing)}>{dot.missing}</span>}
                           <button
                             type="button" className="sched__counts" data-testid="counts"
-                            onClick={(e) => { e.stopPropagation(); setHint(hint === key ? null : key); setSelected(null); }}
+                            onClick={(e) => { e.stopPropagation(); const el = e.currentTarget.closest('.sched__cell'); setHint(hint?.key === key ? null : { key, el }); setSelected(null); }}
                           >
                             {cell.freeRooms !== null && <span>[{cell.freeRooms}]</span>} <span>{`{${cell.freeTeachers}}`}</span>
                           </button>
                         </>
                       )}
                     </div>
-                    {hint === key && (
-                      <div className="sched__pop sched__pop--small" role="dialog" data-testid="counts-hint">
+                    {hint?.key === key && (
+                      <FloatingPop anchor={hint.el} width={230} className="sched__pop--small" testid="counts-hint" onDismiss={dismiss}>
                         {cell.freeRooms !== null && <div>{k.freeRoomsHint(cell.freeRooms)}</div>}
                         <div>{k.freeTeachersHint(cell.freeTeachers)}</div>
-                      </div>
+                      </FloatingPop>
                     )}
                     {open && (
-                      <div className={`sched__pop${ri >= config.rows.length / 2 ? ' sched__pop--up' : ''}`} role="dialog" data-testid="cell-pop">
+                      <FloatingPop anchor={selected.el} width={290} testid="cell-pop" onDismiss={dismiss}>
                         {cell.lessons.length === 0 && <div className="section__note">—</div>}
                         {cell.lessons.map((l) => (
                           <div key={l.groupId} className="sched__lesson">
@@ -188,7 +225,7 @@ export default function ScheduleBoard({ canEdit }) {
                             <IconPlus /> {k.place.replace(/^\+\s*/, '')}
                           </button>
                         )}
-                      </div>
+                      </FloatingPop>
                     )}
                   </div>
                 );
@@ -225,7 +262,7 @@ export default function ScheduleBoard({ canEdit }) {
       )}
 
       {placing && <PlaceModal mode={mode} target={placing} rooms={data?.rooms || []} onClose={() => setPlacing(null)} onDone={async () => { setPlacing(null); setSelected(null); await load(); }} />}
-      {editing && data && <ScheduleEditor mode={mode} data={data} onClose={() => { setEditing(false); load(); }} onSaved={setData} />}
+      {editing && data && createPortal(<ScheduleEditor mode={mode} data={data} onClose={() => { setEditing(false); load(); }} onSaved={setData} />, document.body)}
     </div>
   );
 }

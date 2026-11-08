@@ -333,7 +333,7 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
                   )}
                 </div>
               </div>
-              <div className="group-card__meta">{g.studentCount} {g.studentCount === 1 ? gr.student : gr.students}</div>
+              <div className="group-card__meta">{g.studentCount} {g.studentCount === 1 ? gr.student : gr.students}{g.trialCount > 0 && <> · <span data-testid="trial-count">{g.trialCount} {tr.archive.trialTag}</span></>}</div>
               <ul className="timetable">
                 {g.sessions.map((s, i) => (
                   <li key={i}>

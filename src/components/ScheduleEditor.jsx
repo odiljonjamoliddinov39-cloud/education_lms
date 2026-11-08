@@ -56,11 +56,6 @@ export default function ScheduleEditor({ mode, data, onClose, onSaved }) {
   const change = (fn) => { fn(); setDirty(true); setSaved(false); };
   const editing = rows.find((r) => r.key === editKey);
 
-  useEffect(() => {
-    const onKey = (ev) => { if (ev.key === 'Escape' && !editKey && !daysPop && !newPop && !panel) onClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose, editKey, daysPop, newPop, panel]);
 
   function toggleDay(day, on) {
     change(() => {
@@ -103,10 +98,18 @@ export default function ScheduleEditor({ mode, data, onClose, onSaved }) {
       if (err instanceof ApiError && err.body?.blockers) setBlockers(err.body.blockers);
     } finally { setSaving(false); }
   }
+
   function close() {
     if (dirty && !confirm(e.unsaved)) return;
     onClose();
   }
+  // Escape closes the editor too, but never silently drops unsaved changes.
+  useEffect(() => {
+    const onKey = (ev) => { if (ev.key === 'Escape' && !editKey && !daysPop && !newPop && !panel) close(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dirty, editKey, daysPop, newPop, panel]);
 
   const shiftAfter = (i) => rows[i - 1] && rows[i - 1].start < '13:00' && rows[i].start >= '13:00';
   const gridCols = `36px repeat(${Math.max(columns.length, 1)}, minmax(110px, 1fr))`;

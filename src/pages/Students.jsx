@@ -445,7 +445,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
               )}
             </div>
             <div className="group-section__body">
-              <table>
+              <table className="table-cards">
                 <thead>
                   <tr>
                     {filter === 'archive' ? (
@@ -464,7 +464,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                     const tone = { overdue: 'bad', pending: 'warn', advance: 'accent', paid: 'good', undetermined: 'neutral' };
                     return (
                       <tr key={s.id} data-row-id={s.id} className={highlightId === s.id ? 'search-highlight' : undefined} style={s.status === 'archived' ? { opacity: 0.8 } : undefined}>
-                        <td>
+                        <td className="cell--full">
                           <div className="who">
                             <Avatar tint={tintFor(s.id)} initials={initialsFor(s.name)} />
                             <div className="who__name" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -476,16 +476,16 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                         </td>
                         {filter === 'archive' ? (
                           <>
-                            <td>{ar.reasons[s.archiveReason] || s.archiveReason || '—'}{s.archiveNote && <div className="section__note">{s.archiveNote}</div>}</td>
-                            <td className="date">{s.archivedAt || '—'}{s.archivedByName && <div className="section__note">{s.archivedByName}</div>}</td>
+                            <td data-label={ar.reason}>{ar.reasons[s.archiveReason] || s.archiveReason || '—'}{s.archiveNote && <div className="section__note">{s.archiveNote}</div>}</td>
+                            <td className="date" data-label={ar.date}>{s.archivedAt || '—'}{s.archivedByName && <div className="section__note">{s.archivedByName}</div>}</td>
                           </>
                         ) : acc ? (
                           <>
-                            <td className="amt" data-testid="tuition">
+                            <td className="amt" data-testid="tuition" data-label={pp.cols.payment}>
                               {Boolean(acc.discount) && <div className="section__note" style={{ color: 'var(--good)' }}>↘ {fmtMoney(acc.discount, acc.currency)}</div>}
                               {acc.tuition !== undefined ? fmtMoney(acc.tuition, acc.currency) : '—'}
                             </td>
-                            <td className="amt" data-testid="debt-cell">
+                            <td className="amt" data-testid="debt-cell" data-label={pp.cols.debt}>
                               {acc.status === 'undetermined' ? (
                                 <div>—</div>
                               ) : (
@@ -515,7 +515,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                           </>
                         ) : (
                           <>
-                            <td>
+                            <td data-label={st.colPayment}>
                               <div className="row-actions" style={{ alignItems: 'center' }}>
                                 <Tag scheme={scheme} dot>{label}</Tag>
                                 {s.receiptUrl && (
@@ -525,7 +525,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                                 )}
                               </div>
                             </td>
-                            <td className="amt">
+                            <td className="amt" data-label={st.colAmountDue}>
                               {s.amountDue ? `${s.amountDue.toLocaleString()} ${s.currency || 'UZS'}` : '—'}
                               {Boolean(s.discount) && (
                                 <div className="section__note">-{s.discount.toLocaleString()} {s.currency || 'UZS'}</div>
@@ -533,9 +533,9 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                             </td>
                           </>
                         )}
-                        {filter !== 'archive' && <td className="date">{s.dueDate}</td>}
-                        <td className="mono">{s.telegramHandle || '—'}</td>
-                        <td>
+                        {filter !== 'archive' && <td className="date" data-label={newMode ? pp.cols.deadline : st.colDueDate}>{s.dueDate}</td>}
+                        <td className="mono" data-label={st.colTelegram}>{s.telegramHandle || '—'}</td>
+                        <td className="cell--full">
                           <div className="row-actions">
                             {canAdmit && s.admissionStatus === 'pending' && (
                               <>

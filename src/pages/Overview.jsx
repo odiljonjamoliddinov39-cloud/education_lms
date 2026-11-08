@@ -68,7 +68,11 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
   const { t, tr } = useLanguage();
   const ov = tr.overview;
   const renewalCardRef = useRef(null);
-  const { items: students, loading: loadingStudents, refresh: refreshStudents } = useApiList('/students');
+  const { items: allStudents, loading: loadingStudents, refresh: refreshStudents } = useApiList('/students');
+  // Probniy (testing) students are counted on their own: they never feed the
+  // main student totals or sums, and get their own tiles and payment lines.
+  const students = useMemo(() => allStudents.filter((s) => !s.isTrial), [allStudents]);
+  const probniy = useMemo(() => allStudents.filter((s) => s.isTrial), [allStudents]);
   const { items: groups, loading: loadingGroups, refresh: refreshGroups } = useApiList('/groups');
   const { items: homework, loading: loadingHomework } = useApiList('/homework');
   const loading = loadingStudents || loadingGroups || loadingHomework;
@@ -98,14 +102,29 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
 
     let doneTotal = 0, rosterTotal = 0;
     for (const hw of homework) {
-      const p = computeProgress(hw, students);
+      const p = computeProgress(hw, allStudents);
       doneTotal += p.done;
       rosterTotal += p.total;
     }
     const homeworkPct = rosterTotal ? Math.round((doneTotal / rosterTotal) * 100) : 0;
 
     return { totalStudents: students.length, paidCount: paid.length, paidSum, outstanding, overdueCount: overdue.length, overdueSum, homeworkPct };
-  }, [students, homework]);
+  }, [students, allStudents, homework]);
+
+  // Same figures as the main ones, for probniy students only.
+  const probniyStats = useMemo(() => {
+    const paid = probniy.filter((s) => s.paymentStatus === 'paid');
+    const overdue = probniy.filter((s) => s.paymentStatus === 'overdue');
+    const sum = (list) => list.reduce((total, s) => total + (s.amountDue || 0), 0);
+    return {
+      count: probniy.length,
+      groupCount: new Set(probniy.map((s) => s.groupId)).size,
+      paidCount: paid.length,
+      paidSum: sum(paid),
+      outstanding: sum(probniy.filter((s) => s.paymentStatus !== 'paid')),
+      overdueCount: overdue.length,
+    };
+  }, [probniy]);
 
   // Which students are already renewed into next month's cycle, and which
   // still need it — computed fresh each render so "next month" is always
@@ -163,6 +182,10 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
   const onlineByCurrency = useMemo(
     () => (canSeeBilling ? byCurrency(students.filter((s) => isOnlineStudent(s))) : {}),
     [students, canSeeBilling, groupModeById]
+  );
+  const probniyByCurrency = useMemo(
+    () => (canSeeBilling ? byCurrency(probniy) : {}),
+    [probniy, canSeeBilling]
   );
   const groupName = (id) => groups.find((g) => g.id === id)?.name || 'Unassigned';
 
@@ -258,6 +281,11 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
       { Icon: IconWallet, tone: 'accent', value: stats.outstanding.toLocaleString(), label: ov.outstandingBalance, meta: ov.outstandingMeta, onClick: () => goStudents('outstanding') },
       { Icon: IconAlertTriangle, tone: 'bad', value: stats.overdueSum.toLocaleString(), label: ov.overdueLabel(stats.overdueCount), meta: stats.overdueCount ? ov.overdueNeedsFollowup : ov.overdueAllClear, onClick: () => goStudents('overdue') },
       { Icon: IconCalendar, tone: renewal.needsRenewal.length ? 'accent' : 'good', value: String(renewal.renewedCount), label: ov.renewedLabel, meta: ov.renewedMeta(stats.totalStudents), onClick: goRenewal },
+    ] : []),
+    { Icon: IconUsers, tone: 'accent', value: String(probniyStats.count), label: ov.probniyStudents, meta: ov.probniyMeta(probniyStats.groupCount), onClick: goStudents && (() => goStudents('trial')) },
+    ...(canSeeBilling ? [
+      { Icon: IconWallet, tone: 'good', value: probniyStats.paidSum.toLocaleString(), label: ov.probniyPaidLabel(probniyStats.paidCount), meta: ov.probniyPaidMeta, onClick: () => goStudents('trial') },
+      { Icon: IconWallet, tone: probniyStats.overdueCount ? 'bad' : 'accent', value: probniyStats.outstanding.toLocaleString(), label: ov.probniyOutstanding, meta: probniyStats.overdueCount ? ov.probniyOverdueMeta(probniyStats.overdueCount) : ov.probniyOutstandingMeta, onClick: () => goStudents('trial') },
     ] : []),
     { Icon: IconGrid, tone: 'accent', value: String(offlineGroupsCount + onlineGroupsCount), label: ov.totalGroups, meta: ov.totalGroupsMeta(offlineGroupsCount, onlineGroupsCount), onClick: goGroups },
     { Icon: IconGrid, tone: 'accent', value: String(offlineGroupsCount), label: ov.activeGroups, meta: ov.activeGroupsMeta(offlineStudentsCount), onClick: goGroups },
@@ -417,6 +445,21 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
                     <div className="section__note">{ov.noPaidOverdue}</div>
                   ) : (
                     Object.entries(offlineByCurrency).map(([currency, sums]) => (
+                      <div key={currency} className="list__sub" style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                        <span>{currency}</span>
+                        <span className="mono">{ov.paidUnpaid(sums.paid.toLocaleString(), sums.unpaid.toLocaleString())}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+              {canSeeBilling && (
+                <div data-testid="probniy-payments">
+                  <div className="section__note" style={{ marginBottom: 6, fontWeight: 700 }}>{ov.probniyPayments}</div>
+                  {Object.keys(probniyByCurrency).length === 0 ? (
+                    <div className="section__note">{ov.noPaidOverdue}</div>
+                  ) : (
+                    Object.entries(probniyByCurrency).map(([currency, sums]) => (
                       <div key={currency} className="list__sub" style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
                         <span>{currency}</span>
                         <span className="mono">{ov.paidUnpaid(sums.paid.toLocaleString(), sums.unpaid.toLocaleString())}</span>

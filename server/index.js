@@ -382,7 +382,9 @@ function requireManageableGroup(req, groupId, res) {
 function withStudentCount(group) {
   const teacherIds = group.teacherIds || [];
   const teacherNames = teacherIds.map((id) => findById(id)?.name).filter(Boolean);
-  return { ...group, studentCount: students.list().filter((s) => s.groupId === group.id && !isArchived(s)).length, teacherNames };
+  // Probniy (testing) students are counted on their own, not in studentCount.
+  const here = students.list().filter((s) => s.groupId === group.id && !isArchived(s));
+  return { ...group, studentCount: here.filter((s) => !s.isTrial).length, trialCount: here.filter((s) => s.isTrial).length, teacherNames };
 }
 
 // ---------- Groups (read: any signed-in role · write: groups permission) ----------
@@ -407,6 +409,7 @@ app.get('/api/groups/export', requireAuth, requirePermission('groups'), (req, re
     mode: g.mode === 'online' ? 'Online' : 'Offline',
     teachers: (g.teacherNames || []).join(', '),
     studentCount: g.studentCount,
+    trialCount: g.trialCount,
     sessions: (g.sessions || [])
       .map((s) => `${(Array.isArray(s.days) ? s.days : s.day ? [s.day] : []).join(',')} ${s.time || ''} @ ${s.room || ''}`.trim())
       .join('; '),
@@ -419,6 +422,7 @@ app.get('/api/groups/export', requireAuth, requirePermission('groups'), (req, re
       { header: 'Format', key: 'mode', width: 12 },
       { header: 'Teacher(s)', key: 'teachers', width: 28 },
       { header: 'Students', key: 'studentCount', width: 10 },
+      { header: 'Probniy', key: 'trialCount', width: 10 },
       { header: 'Weekly sessions', key: 'sessions', width: 40 },
     ],
     rows,

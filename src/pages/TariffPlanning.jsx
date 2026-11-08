@@ -85,16 +85,16 @@ export default function TariffPlanning() {
       </div>
       <div className="section__note" style={{ marginBottom: 8 }}>{pl.tariffHint}</div>
       <div className="table-wrap" style={{ marginBottom: 24 }}>
-        <table>
+        <table className="table-cards">
           <thead><tr><th>{pl.name}</th><th>{pl.price}</th><th>{pl.trialPrice}</th><th>{pl.history}</th><th></th></tr></thead>
           <tbody>
             {tariffs.length === 0 ? <tr><td colSpan={5} style={{ color: 'var(--muted)' }}>{pl.none}</td></tr> : tariffs.map((t) => (
               <tr key={t.id}>
-                <td className="who__name">{t.name} <Tag scheme="neutral">{pl.usedBy(t.usedBy)}</Tag></td>
-                <td className="amt">{fmtMoney(t.price, t.currency)}</td>
-                <td className="amt">{Number.isSafeInteger(t.trialPrice) ? fmtMoney(t.trialPrice, t.currency) : pl.trialNone}</td>
-                <td className="section__note">{(t.priceHistory || []).filter((h) => h.from !== '0000-01').map((h) => `${h.from}: ${h.price.toLocaleString()}`).join(' · ') || '—'}</td>
-                <td><div className="row-actions">
+                <td className="who__name cell--full">{t.name} <Tag scheme="neutral">{pl.usedBy(t.usedBy)}</Tag></td>
+                <td className="amt" data-label={pl.price}>{fmtMoney(t.price, t.currency)}</td>
+                <td className="amt" data-label={pl.trialPrice}>{Number.isSafeInteger(t.trialPrice) ? fmtMoney(t.trialPrice, t.currency) : pl.trialNone}</td>
+                <td className="section__note cell--full" data-label={pl.history}>{(t.priceHistory || []).filter((h) => h.from !== '0000-01').map((h) => `${h.from}: ${h.price.toLocaleString()}`).join(' · ') || '—'}</td>
+                <td className="cell--full"><div className="row-actions">
                   <button className="iconbtn" title={tr.common.edit} onClick={() => open(t)}><IconEdit /></button>
                   <button className="iconbtn" title={tr.common.delete} onClick={() => remove(t)}><IconTrash /></button>
                 </div></td>
@@ -115,24 +115,30 @@ export default function TariffPlanning() {
         </div>
       </div>
       {msg && <div className="section__note" style={{ marginBottom: 8 }}>{msg}</div>}
+      <label className="checkbox-chip" style={{ justifyContent: 'flex-start', marginBottom: 8 }}>
+        <input type="checkbox" data-testid="select-all-groups" checked={picked.size === groups.length && groups.length > 0} onChange={(e) => setPicked(e.target.checked ? new Set(groups.map((g) => g.id)) : new Set())} />
+        <span>{pl.selectAll}</span>
+      </label>
       <div className="table-wrap" style={{ marginBottom: 24 }}>
-        <table>
-          <thead><tr>
-            <th><input type="checkbox" aria-label={pl.selectAll} checked={picked.size === groups.length && groups.length > 0} onChange={(e) => setPicked(e.target.checked ? new Set(groups.map((g) => g.id)) : new Set())} /></th>
-            <th>{pl.group}</th><th>{pl.lessons}</th><th>{pl.groupTariff}</th></tr></thead>
+        <table className="table-cards">
+          <thead><tr><th>{pl.group}</th><th>{pl.lessons}</th><th>{pl.groupTariff}</th></tr></thead>
           <tbody>
             {groups.map((g) => {
               const cal = calendars[g.id];
               return (
                 <tr key={g.id}>
-                  <td><input type="checkbox" checked={picked.has(g.id)} onChange={() => toggle(g.id)} /></td>
-                  <td className="who__name">{g.name}</td>
-                  <td>
+                  <td className="who__name cell--full">
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <input type="checkbox" checked={picked.has(g.id)} onChange={() => toggle(g.id)} aria-label={g.name} />
+                      <span>{g.name}</span>
+                    </label>
+                  </td>
+                  <td data-label={pl.lessons}>
                     <button className="btn btn--ghost btn--sm" onClick={() => setCalGroup(g)}>
                       <IconCalendar /> {cal?.days?.length ? p.calendar.count(cal.days.length) : <span className="section__note">{p.calendar.none}</span>}
                     </button>
                   </td>
-                  <td>
+                  <td data-label={pl.groupTariff}>
                     <select value={g.tariffId || ''} onChange={(e) => setGroupTariff(g, e.target.value)}>
                       <option value="">—</option>
                       {tariffs.map((t) => <option key={t.id} value={t.id}>{t.name} — {fmtMoney(t.price, t.currency)}</option>)}
