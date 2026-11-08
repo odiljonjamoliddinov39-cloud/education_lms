@@ -1,0 +1,187 @@
+import { useMemo, useState } from 'react';
+import { api, ApiError } from '../api.js';
+import { useApiList } from '../hooks/useApiList.js';
+import { useLanguage } from '../i18n/LanguageContext.jsx';
+import Tag from '../components/Tag.jsx';
+import Modal from '../components/Modal.jsx';
+import CalendarModal from '../components/CalendarModal.jsx';
+import { IconPlus, IconEdit, IconTrash, IconCalendar } from '../components/icons.jsx';
+import { fmtMoney, thisMonth } from '../lib/money.js';
+
+const CURRENCIES = ['UZS', 'USD', 'RUB'];
+
+export default function TariffPlanning() {
+  const { tr } = useLanguage();
+  const p = tr.payments;
+  const pl = p.plan;
+  const tariffsList = useApiList('/payments/tariffs');
+  const groupsList = useApiList('/groups');
+  const tariffs = tariffsList.items;
+  const groups = groupsList.items;
+  const [settings, setSettings] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState({ name: '', price: '', trialPrice: '', currency: 'UZS', effectiveFrom: thisMonth() });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState(new Set());
+  const [bulkTariff, setBulkTariff] = useState('');
+  const [msg, setMsg] = useState('');
+  const [calGroup, setCalGroup] = useState(null);
+  const month = thisMonth();
+  const [calendars, setCalendars] = useState({});
+
+  useMemo(() => {
+    api('/payments/settings').then(setSettings).catch(() => {});
+    api('/payments/overview').then((o) => setCalendars(o.calendars || {})).catch(() => {});
+  }, []);
+  const reload = async () => {
+    await Promise.all([tariffsList.refresh(), groupsList.refresh()]);
+    api('/payments/overview').then((o) => setCalendars(o.calendars || {})).catch(() => {});
+  };
+
+  function open(t) {
+    setEditing(t || {});
+    setForm({ name: t?.name || '', price: t ? String(t.price) : '', trialPrice: Number.isSafeInteger(t?.trialPrice) ? String(t.trialPrice) : '', currency: t?.currency || 'UZS', effectiveFrom: thisMonth() });
+    setError('');
+  }
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true); setError('');
+    try {
+      const body = { name: form.name, price: Number(form.price), trialPrice: form.trialPrice === '' ? null : Number(form.trialPrice), currency: form.currency, effectiveFrom: form.effectiveFrom };
+      if (editing.id) await api(`/payments/tariffs/${editing.id}`, { method: 'PATCH', body });
+      else await api('/payments/tariffs', { method: 'POST', body });
+      setEditing(null); await reload();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : p.errorGeneric);
+    } finally { setBusy(false); }
+  }
+  async function remove(t) {
+    if (!confirm(pl.confirmDelete(t.name))) return;
+    try { await api(`/payments/tariffs/${t.id}`, { method: 'DELETE' }); await reload(); }
+    catch (err) { alert(err instanceof ApiError ? err.message : p.errorGeneric); }
+  }
+  async function setGroupTariff(g, tariffId) {
+    try { await api(`/payments/groups/${g.id}`, { method: 'PATCH', body: { tariffId } }); await reload(); }
+    catch (err) { alert(err instanceof ApiError ? err.message : p.errorGeneric); }
+  }
+  async function applyBulk() {
+    try {
+      const r = await api('/payments/groups/bulk-tariff', { method: 'POST', body: { tariffId: bulkTariff, groupIds: [...picked] } });
+      setMsg(pl.applied(r.updated)); setPicked(new Set()); await reload();
+    } catch (err) { setMsg(err instanceof ApiError ? err.message : p.errorGeneric); }
+  }
+  async function save(patch) {
+    try { setSettings(await api('/payments/settings', { method: 'PUT', body: patch })); } catch (err) { alert(err.message); }
+  }
+  const toggle = (id) => setPicked((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const priceChanged = editing?.id && Number(form.price) !== editing.price;
+
+  return (
+    <div className="content">
+      <div className="section__head">
+        <span className="section__title">{p.planTitle}</span>
+        <button className="btn btn--primary btn--sm" onClick={() => open(null)}><IconPlus /> {pl.add}</button>
+      </div>
+      <div className="section__note" style={{ marginBottom: 8 }}>{pl.tariffHint}</div>
+      <div className="table-wrap" style={{ marginBottom: 24 }}>
+        <table>
+          <thead><tr><th>{pl.name}</th><th>{pl.price}</th><th>{pl.trialPrice}</th><th>{pl.history}</th><th></th></tr></thead>
+          <tbody>
+            {tariffs.length === 0 ? <tr><td colSpan={5} style={{ color: 'var(--muted)' }}>{pl.none}</td></tr> : tariffs.map((t) => (
+              <tr key={t.id}>
+                <td className="who__name">{t.name} <Tag scheme="neutral">{pl.usedBy(t.usedBy)}</Tag></td>
+                <td className="amt">{fmtMoney(t.price, t.currency)}</td>
+                <td className="amt">{Number.isSafeInteger(t.trialPrice) ? fmtMoney(t.trialPrice, t.currency) : pl.trialNone}</td>
+                <td className="section__note">{(t.priceHistory || []).filter((h) => h.from !== '0000-01').map((h) => `${h.from}: ${h.price.toLocaleString()}`).join(' · ') || '—'}</td>
+                <td><div className="row-actions">
+                  <button className="iconbtn" title={tr.common.edit} onClick={() => open(t)}><IconEdit /></button>
+                  <button className="iconbtn" title={tr.common.delete} onClick={() => remove(t)}><IconTrash /></button>
+                </div></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="section__head">
+        <span className="section__title">{pl.groups}</span>
+        <div className="filters" style={{ marginBottom: 0, alignItems: 'center' }}>
+          <select value={bulkTariff} onChange={(e) => setBulkTariff(e.target.value)} aria-label={pl.groupTariff}>
+            <option value="">—</option>
+            {tariffs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+          <button className="btn btn--ghost btn--sm" disabled={!picked.size || !bulkTariff} onClick={applyBulk}>{pl.applyToSelected} ({picked.size})</button>
+        </div>
+      </div>
+      {msg && <div className="section__note" style={{ marginBottom: 8 }}>{msg}</div>}
+      <div className="table-wrap" style={{ marginBottom: 24 }}>
+        <table>
+          <thead><tr>
+            <th><input type="checkbox" aria-label={pl.selectAll} checked={picked.size === groups.length && groups.length > 0} onChange={(e) => setPicked(e.target.checked ? new Set(groups.map((g) => g.id)) : new Set())} /></th>
+            <th>{pl.group}</th><th>{pl.lessons}</th><th>{pl.groupTariff}</th></tr></thead>
+          <tbody>
+            {groups.map((g) => {
+              const cal = calendars[g.id];
+              return (
+                <tr key={g.id}>
+                  <td><input type="checkbox" checked={picked.has(g.id)} onChange={() => toggle(g.id)} /></td>
+                  <td className="who__name">{g.name}</td>
+                  <td>
+                    <button className="btn btn--ghost btn--sm" onClick={() => setCalGroup(g)}>
+                      <IconCalendar /> {cal?.days?.length ? p.calendar.count(cal.days.length) : <span className="section__note">{p.calendar.none}</span>}
+                    </button>
+                  </td>
+                  <td>
+                    <select value={g.tariffId || ''} onChange={(e) => setGroupTariff(g, e.target.value)}>
+                      <option value="">—</option>
+                      {tariffs.map((t) => <option key={t.id} value={t.id}>{t.name} — {fmtMoney(t.price, t.currency)}</option>)}
+                    </select>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {settings && (
+        <div className="panel-form" style={{ maxWidth: 640 }}>
+          <div className="section__note" style={{ fontWeight: 700 }}>{pl.settings}</div>
+          <div className="section__note" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span>{p.mode.label}:</span>
+            {['legacy', 'new'].map((m) => <button key={m} className="filter" data-active={settings.mode === m} onClick={() => save({ mode: m })}>{p.mode[m]}</button>)}
+          </div>
+          <div className="section__note">{p.mode.help}</div>
+          <label className="checkbox-chip" style={{ justifyContent: 'flex-start' }}>
+            <input type="checkbox" checked={settings.requireReceipt} onChange={(e) => save({ requireReceipt: e.target.checked })} /><span>{pl.requireReceipt}</span>
+          </label>
+        </div>
+      )}
+
+      {editing && (
+        <Modal title={editing.id ? pl.edit : pl.add} onClose={() => setEditing(null)}>
+          <form className="panel-form" onSubmit={submit}>
+            <div className="panel-form__grid">
+              <label className="field" style={{ gridColumn: 'span 2' }}><span>{pl.name}</span><input value={form.name} maxLength={80} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></label>
+              <label className="field"><span>{pl.price}</span><input type="number" min="0" step="1" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required /></label>
+              <label className="field"><span>{pl.currency}</span>
+                <select value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select>
+              </label>
+              <label className="field" style={{ gridColumn: 'span 2' }}><span>{pl.trialPrice}</span><input type="number" min="0" step="1" value={form.trialPrice} onChange={(e) => setForm({ ...form, trialPrice: e.target.value })} /><span className="section__note">{pl.trialHint}</span></label>
+              {priceChanged && (
+                <label className="field" style={{ gridColumn: 'span 2' }}><span>{pl.effectiveFrom}</span><input type="month" value={form.effectiveFrom} onChange={(e) => setForm({ ...form, effectiveFrom: e.target.value })} /></label>
+              )}
+            </div>
+            {error && <div className="login__error">{error}</div>}
+            <div className="panel-form__actions">
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEditing(null)}>{tr.common.cancel}</button>
+              <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>{busy ? p.saving : p.save}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+      {calGroup && <CalendarModal group={calGroup} month={month} canEdit onClose={() => setCalGroup(null)} onSaved={reload} />}
+    </div>
+  );
+}

@@ -1,0 +1,40 @@
+// Strings for the Archive / Probniy filters and the student type field.
+
+export const archiveStrings = {
+  en: {
+    filterTrial: 'Probniy', filterArchive: 'Archive',
+    reasons: { left: 'Left the academy', completed: 'Completed the course', trial_not_joined: 'Did not join after trial', other: 'Other' },
+    archive: 'Archive', archiveTitle: (n) => `Archive — ${n}`, date: 'Date', reason: 'Reason', note: 'Note (optional)',
+    archiveHint: 'The student moves to the Archive filter. Their records and payments are kept. They are not removed from Telegram automatically.',
+    confirm: 'Move to archive', working: 'Working…',
+    restore: 'Restore', confirmRestore: (n) => `Restore ${n} to the active students?`,
+    typeField: 'Student type', typeMain: 'Main student (asosiy tarkibda)', typeTrial: 'Testing student (probniy)',
+    trialTag: 'Probniy', trialHint: 'Probniy students are listed under the Probniy filter and pay the tariff\'s probniy price.',
+    archivedOn: (d) => `Archived ${d}`, noArchive: 'No archived students.', noTrial: 'No probniy students.',
+    errorGeneric: 'Something went wrong. Please try again.',
+  },
+  ru: {
+    filterTrial: 'Пробные', filterArchive: 'Архив',
+    reasons: { left: 'Ушёл из академии', completed: 'Окончил курс', trial_not_joined: 'Не остался после пробного', other: 'Другое' },
+    archive: 'В архив', archiveTitle: (n) => `В архив — ${n}`, date: 'Дата', reason: 'Причина', note: 'Примечание (необязательно)',
+    archiveHint: 'Студент переходит в фильтр «Архив». Его данные и платежи сохраняются. Из Telegram он автоматически не удаляется.',
+    confirm: 'Перенести в архив', working: 'Выполняется…',
+    restore: 'Вернуть', confirmRestore: (n) => `Вернуть ${n} в активные студенты?`,
+    typeField: 'Тип студента', typeMain: 'Основной состав (asosiy tarkibda)', typeTrial: 'Пробный студент (probniy)',
+    trialTag: 'Пробный', trialHint: 'Пробные студенты показываются в фильтре «Пробные» и платят пробную цену тарифа.',
+    archivedOn: (d) => `В архиве с ${d}`, noArchive: 'Архив пуст.', noTrial: 'Пробных студентов нет.',
+    errorGeneric: 'Что-то пошло не так. Попробуйте ещё раз.',
+  },
+  uz: {
+    filterTrial: 'Probniy', filterArchive: 'Arxiv',
+    reasons: { left: 'Akademiyadan ketdi', completed: 'Kursni tugatdi', trial_not_joined: 'Probnikdan keyin qolmadi', other: 'Boshqa' },
+    archive: 'Arxivga', archiveTitle: (n) => `Arxivga — ${n}`, date: 'Sana', reason: 'Sabab', note: 'Izoh (ixtiyoriy)',
+    archiveHint: "O'quvchi «Arxiv» filtriga o'tadi. Uning yozuvlari va to'lovlari saqlanadi. Telegramdan avtomatik chiqarilmaydi.",
+    confirm: "Arxivga ko'chirish", working: 'Bajarilmoqda…',
+    restore: 'Qaytarish', confirmRestore: (n) => `${n} ni faol o'quvchilarga qaytarasizmi?`,
+    typeField: "O'quvchi turi", typeMain: "Asosiy tarkibda", typeTrial: 'Probniy',
+    trialTag: 'Probniy', trialHint: "Probniy o'quvchilar «Probniy» filtrida ko'rinadi va tarifning probniy narxini to'laydi.",
+    archivedOn: (d) => `Arxivga: ${d}`, noArchive: "Arxivda o'quvchi yo'q.", noTrial: "Probniy o'quvchi yo'q.",
+    errorGeneric: "Xatolik yuz berdi. Qayta urinib ko'ring.",
+  },
+};

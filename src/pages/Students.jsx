@@ -7,7 +7,12 @@ import { useWebphone } from '../telephony/WebphoneContext.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
 import Modal from '../components/Modal.jsx';
-import { IconPlus, IconEdit, IconTrash, IconLink, IconSheet, IconPhone, IconMessage, IconSend, IconCheckCircle, IconX } from '../components/icons.jsx';
+import CashModal from '../components/CashModal.jsx';
+import ArchiveModal from '../components/ArchiveModal.jsx';
+import { usePaymentInfo } from '../hooks/usePayments.js';
+import CalendarModal from '../components/CalendarModal.jsx';
+import { fmtMoney, monthName, weekdayLabels, thisMonth } from '../lib/money.js';
+import { IconArchive, IconWallet, IconCalendar, IconPlus, IconEdit, IconTrash, IconLink, IconSheet, IconPhone, IconMessage, IconSend, IconCheckCircle, IconX } from '../components/icons.jsx';
 
 function initialsFor(name) {
   return name.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
@@ -22,7 +27,7 @@ const CURRENCIES = ['UZS', 'USD', 'RUB'];
 
 const emptyForm = {
   name: '', groupId: '', paymentStatus: 'pending', amountDue: '', discount: '', currency: 'UZS', dueDate: '', receiptUrl: '',
-  parentPhone: '', lastContact: '',
+  parentPhone: '', lastContact: '', isTrial: false,
 };
 
 // Creates or resets the email/password this student uses to sign in to
@@ -91,6 +96,23 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
   const fl = tr.fields;
   const gr = tr.groups;
   const { startCall } = useWebphone();
+  // New accounting (tariffs + cash book) shows next to the original columns
+  // only when an admin switched the payment mode to it; the original student
+  // fields are never changed by either mode.
+  const canPay = Boolean(role?.permissions?.payments);
+  const pay = usePaymentInfo(canPay);
+  const newMode = canPay && pay.settings?.mode === 'new';
+  const [payForId, setPayForId] = useState(null);
+  const [archiveFor, setArchiveFor] = useState(null);
+  const [calGroup, setCalGroup] = useState(null);
+  const ar = tr.archive;
+  const pp = tr.payments;
+  const { lang } = useLanguage();
+  const account = (s) => (newMode ? pay.accounts[s.id] : undefined);
+  async function switchMode(mode) {
+    try { await api('/payments/settings', { method: 'PUT', body: { mode } }); await pay.refresh(); }
+    catch (err) { alert(err instanceof ApiError ? err.message : pp.errorGeneric); }
+  }
   const statusTag = { paid: ['good', st.statusPaid], pending: ['warn', st.statusPending], overdue: ['bad', st.statusOverdue] };
   const FILTERS = [
     { key: 'all', label: st.filterAll },
@@ -98,9 +120,11 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
     { key: 'pending', label: st.filterPending },
     { key: 'overdue', label: st.filterOverdue },
     { key: 'outstanding', label: st.filterOutstanding },
+    { key: 'trial', label: ar.filterTrial },
+    { key: 'archive', label: ar.filterArchive },
   ];
 
-  const { items: students, loading, error, refresh } = useApiList('/students');
+  const { items: students, loading, error, refresh } = useApiList('/students?includeArchived=1');
   const { items: groups } = useApiList('/groups');
   const [filter, setFilter] = useState('all');
 
@@ -144,16 +168,32 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
     }
   }
 
+  // The main list holds only main-roster students. Probniy (testing) and
+  // archived students stay out of it until their own filter is clicked.
+  const isArchivedS = (s) => s.status === 'archived';
+  const mainList = useMemo(() => students.filter((s) => !isArchivedS(s) && !s.isTrial), [students]);
+  const trialList = useMemo(() => students.filter((s) => !isArchivedS(s) && s.isTrial), [students]);
+  const archiveList = useMemo(() => students.filter(isArchivedS), [students]);
+  // In the new view a student counts by the status worked out from their
+  // payment date; in the old view by the original status field.
+  const payStatus = (s) => {
+    const a = account(s);
+    if (!a) return s.paymentStatus;
+    return a.status === 'advance' ? 'paid' : a.status === 'undetermined' ? 'unknown' : a.status;
+  };
   const counts = useMemo(() => {
-    const c = { all: students.length, paid: 0, pending: 0, overdue: 0 };
-    students.forEach((s) => { c[s.paymentStatus] = (c[s.paymentStatus] || 0) + 1; });
+    const c = { all: mainList.length, paid: 0, pending: 0, overdue: 0, trial: trialList.length, archive: archiveList.length };
+    mainList.forEach((s) => { const k = payStatus(s); c[k] = (c[k] || 0) + 1; });
     c.outstanding = c.pending + c.overdue;
     return c;
-  }, [students]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mainList, trialList, archiveList, pay.accounts, newMode]);
   const rows =
-    filter === 'all' ? students :
-    filter === 'outstanding' ? students.filter((s) => s.paymentStatus !== 'paid') :
-    students.filter((s) => s.paymentStatus === filter);
+    filter === 'all' ? mainList :
+    filter === 'trial' ? trialList :
+    filter === 'archive' ? archiveList :
+    filter === 'outstanding' ? mainList.filter((s) => ['pending', 'overdue'].includes(payStatus(s))) :
+    mainList.filter((s) => payStatus(s) === filter);
 
   // Split the current rows into one section per group (sorted by name),
   // each carrying that group's assigned teacher(s), with any student
@@ -234,6 +274,12 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
     }
   }
 
+  async function onRestore(s) {
+    if (!confirm(ar.confirmRestore(s.name))) return;
+    try { await api(`/students/${s.id}/restore`, { method: 'POST' }); await refresh(); await pay.refresh(); }
+    catch (err) { alert(err instanceof ApiError ? err.message : ar.errorGeneric); }
+  }
+
   const [admissionBusyId, setAdmissionBusyId] = useState(null);
   async function onAdmit(s) {
     setAdmissionBusyId(s.id);
@@ -268,6 +314,14 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
             </button>
           ))}
         </div>
+        {canPay && pay.settings && (
+          <div className="filters" style={{ marginBottom: 0, alignItems: 'center' }} title={pp.mode.help}>
+            <span className="section__note">{pp.mode.label}:</span>
+            {['legacy', 'new'].map((m) => (
+              <button key={m} className="filter" data-testid={`mode-${m}`} data-active={pay.settings.mode === m} onClick={() => switchMode(m)}>{pp.mode[m]}</button>
+            ))}
+          </div>
+        )}
         {canExport && (
           <button className="btn btn--ghost btn--sm" onClick={onExport} disabled={exporting}>
             <IconSheet /> {exporting ? t('common.exporting') : t('common.exportXlsx')}
@@ -331,6 +385,14 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
               <span>{fl.lastContact}</span>
               <input value={form.lastContact} onChange={(e) => setForm({ ...form, lastContact: e.target.value })} placeholder={fl.lastContactPlaceholder} />
             </label>
+            <label className="field" style={{ gridColumn: 'span 2' }}>
+              <span>{ar.typeField}</span>
+              <select value={form.isTrial ? 'trial' : 'main'} onChange={(e) => setForm({ ...form, isTrial: e.target.value === 'trial' })}>
+                <option value="main">{ar.typeMain}</option>
+                <option value="trial">{ar.typeTrial}</option>
+              </select>
+              <span className="section__note">{ar.trialHint}</span>
+            </label>
           </div>
           {formError && <div className="login__error">{formError}</div>}
           <div className="panel-form__actions">
@@ -357,7 +419,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
       {loading ? (
         <div className="table-wrap" style={{ padding: 16, color: 'var(--muted)' }}>{st.loading}</div>
       ) : rows.length === 0 ? (
-        <div className="table-wrap" style={{ padding: 16, color: 'var(--muted)' }}>{filter === 'all' ? st.noStudents : st.noMatches}</div>
+        <div className="table-wrap" style={{ padding: 16, color: 'var(--muted)' }}>{filter === 'all' ? st.noStudents : filter === 'archive' ? ar.noArchive : filter === 'trial' ? ar.noTrial : st.noMatches}</div>
       ) : (
         groupedRows.map((section) => (
           <div className="group-section" key={section.id}>
@@ -366,8 +428,18 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                 {section.name}
                 {section.level && <Tag scheme="accent">{section.level}</Tag>}
               </div>
+              {newMode && section.id !== '__unassigned' && (() => {
+                const cal = pay.calendars[section.id];
+                const g = groups.find((x) => x.id === section.id);
+                const names = cal ? weekdayLabels(cal.days, lang) : [];
+                return (
+                  <button className="btn btn--ghost btn--sm" data-testid="open-calendar" title={pp.calendar.open} onClick={() => g && setCalGroup(g)} style={{ marginLeft: 'auto' }}>
+                    {monthName(pay.month || thisMonth(), lang)}{names.length ? ` ${names.join('/')}` : ''} <IconCalendar />
+                  </button>
+                );
+              })()}
               {section.teacherNames !== null && (
-                <span className="group-section__teacher">
+                <span className="group-section__teacher" style={newMode ? { marginLeft: 0 } : undefined}>
                   {section.teacherNames.length ? section.teacherNames.join(', ') : gr.noTeachers}
                 </span>
               )}
@@ -376,40 +448,92 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
               <table>
                 <thead>
                   <tr>
-                    <th>{st.colStudent}</th><th>{st.colPayment}</th><th>{st.colAmountDue}</th><th>{st.colDueDate}</th><th>{st.colTelegram}</th><th></th>
+                    {filter === 'archive' ? (
+                      <><th>{st.colStudent}</th><th>{ar.reason}</th><th>{ar.date}</th><th>{st.colTelegram}</th><th></th></>
+                    ) : newMode ? (
+                      <><th>{st.colStudent}</th><th>{pp.cols.payment}</th><th>{pp.cols.debt}</th><th>{pp.cols.deadline}</th><th>{st.colTelegram}</th><th></th></>
+                    ) : (
+                      <><th>{st.colStudent}</th><th>{st.colPayment}</th><th>{st.colAmountDue}</th><th>{st.colDueDate}</th><th>{st.colTelegram}</th><th></th></>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
                   {section.rows.map((s) => {
                     const [scheme, label] = statusTag[s.paymentStatus] || statusTag.pending;
+                    const acc = account(s);
+                    const tone = { overdue: 'bad', pending: 'warn', advance: 'accent', paid: 'good', undetermined: 'neutral' };
                     return (
-                      <tr key={s.id} data-row-id={s.id} className={highlightId === s.id ? 'search-highlight' : undefined}>
+                      <tr key={s.id} data-row-id={s.id} className={highlightId === s.id ? 'search-highlight' : undefined} style={s.status === 'archived' ? { opacity: 0.8 } : undefined}>
                         <td>
                           <div className="who">
                             <Avatar tint={tintFor(s.id)} initials={initialsFor(s.name)} />
                             <div className="who__name" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                               {s.name}
                               {s.admissionStatus === 'pending' && <Tag scheme="warn">{st.pendingAdmission}</Tag>}
+                              {s.isTrial && s.status !== 'archived' && filter !== 'trial' && <Tag scheme="accent">{ar.trialTag}</Tag>}
                             </div>
                           </div>
                         </td>
-                        <td>
-                          <div className="row-actions" style={{ alignItems: 'center' }}>
-                            <Tag scheme={scheme} dot>{label}</Tag>
-                            {s.receiptUrl && (
-                              <a className="iconbtn" title={st.viewReceipt} href={s.receiptUrl} target="_blank" rel="noreferrer">
-                                <IconLink />
-                              </a>
-                            )}
-                          </div>
-                        </td>
-                        <td className="amt">
-                          {s.amountDue ? `${s.amountDue.toLocaleString()} ${s.currency || 'UZS'}` : '—'}
-                          {Boolean(s.discount) && (
-                            <div className="section__note">-{s.discount.toLocaleString()} {s.currency || 'UZS'}</div>
-                          )}
-                        </td>
-                        <td className="date">{s.dueDate}</td>
+                        {filter === 'archive' ? (
+                          <>
+                            <td>{ar.reasons[s.archiveReason] || s.archiveReason || '—'}{s.archiveNote && <div className="section__note">{s.archiveNote}</div>}</td>
+                            <td className="date">{s.archivedAt || '—'}{s.archivedByName && <div className="section__note">{s.archivedByName}</div>}</td>
+                          </>
+                        ) : acc ? (
+                          <>
+                            <td className="amt" data-testid="tuition">
+                              {Boolean(acc.discount) && <div className="section__note" style={{ color: 'var(--good)' }}>↘ {fmtMoney(acc.discount, acc.currency)}</div>}
+                              {acc.tuition !== undefined ? fmtMoney(acc.tuition, acc.currency) : '—'}
+                            </td>
+                            <td className="amt" data-testid="debt-cell">
+                              {acc.status === 'undetermined' ? (
+                                <div>—</div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="linklike"
+                                  data-testid="amount-button"
+                                  title={acc.previousDebt > 0 ? pp.breakdown(fmtMoney(acc.previousDebt, acc.currency), fmtMoney(acc.currentRemaining, acc.currency)) : pp.openCash}
+                                  onClick={() => setPayForId(s.id)}
+                                  style={{ color: acc.status === 'overdue' ? 'var(--bad)' : acc.status === 'advance' ? 'var(--accent)' : undefined, font: 'inherit', fontWeight: 700, background: 'none', border: 0, padding: 0, cursor: 'pointer' }}
+                                >
+                                  {acc.status === 'advance' ? `+${fmtMoney(acc.advance, acc.currency)}` : acc.status === 'overdue' ? `−${fmtMoney(acc.owed, acc.currency)}` : fmtMoney(acc.owed, acc.currency)}
+                                </button>
+                              )}
+                              <div className="row-actions" style={{ alignItems: 'center', marginTop: 4 }}>
+                                <span title={acc.status === 'undetermined' ? pp.reasons[acc.reason] : undefined}>
+                                  <Tag scheme={tone[acc.status]} dot>{pp.status[acc.status]}</Tag>
+                                </span>
+                                {acc.lastReceiptUrl && (
+                                  <a className="iconbtn" title={st.viewReceipt} href={acc.lastReceiptUrl} target="_blank" rel="noreferrer"><IconLink /></a>
+                                )}
+                                {acc.status !== 'undetermined' && (
+                                  <button type="button" className="iconbtn" title={pp.openCash} onClick={() => setPayForId(s.id)}><IconEdit /></button>
+                                )}
+                              </div>
+                            </td>
+                          </>
+                        ) : (
+                          <>
+                            <td>
+                              <div className="row-actions" style={{ alignItems: 'center' }}>
+                                <Tag scheme={scheme} dot>{label}</Tag>
+                                {s.receiptUrl && (
+                                  <a className="iconbtn" title={st.viewReceipt} href={s.receiptUrl} target="_blank" rel="noreferrer">
+                                    <IconLink />
+                                  </a>
+                                )}
+                              </div>
+                            </td>
+                            <td className="amt">
+                              {s.amountDue ? `${s.amountDue.toLocaleString()} ${s.currency || 'UZS'}` : '—'}
+                              {Boolean(s.discount) && (
+                                <div className="section__note">-{s.discount.toLocaleString()} {s.currency || 'UZS'}</div>
+                              )}
+                            </td>
+                          </>
+                        )}
+                        {filter !== 'archive' && <td className="date">{s.dueDate}</td>}
                         <td className="mono">{s.telegramHandle || '—'}</td>
                         <td>
                           <div className="row-actions">
@@ -435,6 +559,9 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                                 </button>
                               </>
                             )}
+                            {canPay && newMode && s.status !== 'archived' && (
+                              <button className="iconbtn" title={pp.openCash} onClick={() => setPayForId(s.id)}><IconWallet /></button>
+                            )}
                             {canMessage && (
                               <button className="iconbtn" title={st.message} disabled={messagingId === s.id} onClick={() => onMessage(s)}>
                                 <IconMessage />
@@ -444,6 +571,9 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                               <IconPhone />
                             </button>
                             <button className="iconbtn" title={st.login.openPanel} onClick={() => setLoginPanelId(s.id)}><IconSend /></button>
+                            {s.status === 'archived'
+                              ? <button className="btn btn--ghost btn--sm" onClick={() => onRestore(s)}>{ar.restore}</button>
+                              : <button className="iconbtn" title={ar.archive} onClick={() => setArchiveFor(s)}><IconArchive /></button>}
                             <button className="iconbtn" title={t('common.edit')} onClick={() => startEdit(s)}><IconEdit /></button>
                             <button className="iconbtn" title={t('common.remove')} onClick={() => onDelete(s)}><IconTrash /></button>
                           </div>
@@ -457,6 +587,17 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
           </div>
         ))
       )}
+      {archiveFor && <ArchiveModal student={archiveFor} onClose={() => setArchiveFor(null)} onDone={async () => { await refresh(); await pay.refresh(); }} />}
+      {payForId && students.find((x) => x.id === payForId) && (
+        <CashModal
+          student={students.find((x) => x.id === payForId)}
+          account={pay.accounts[payForId]}
+          settings={pay.settings}
+          onClose={() => setPayForId(null)}
+          onSaved={async () => { await pay.refresh(); await refresh(); }}
+        />
+      )}
+      {calGroup && <CalendarModal group={calGroup} month={pay.month || thisMonth()} canEdit={canPay} onClose={() => setCalGroup(null)} onSaved={pay.refresh} />}
     </div>
   );
 }

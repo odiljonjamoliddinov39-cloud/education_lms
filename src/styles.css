@@ -411,7 +411,7 @@ tbody tr:hover { background: var(--surface-2); }
 /* ---------- Form fields ---------- */
 .field { display: flex; flex-direction: column; gap: 6px; font: 600 12.5px 'IBM Plex Sans'; color: var(--ink); }
 .field span { color: var(--muted); font-weight: 600; }
-.field input, .field select, .field textarea, select {
+.field input, .field select, .field textarea, select, .filters input, .panel-form > input {
   font: 400 14px 'IBM Plex Sans'; color: var(--ink); background: var(--surface);
   border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; outline: none;
 }
@@ -1102,3 +1102,8 @@ button.topic-youtube-cover { padding:0; border:0; cursor:pointer; }
 .topic-video-dialog__controls label { display:flex; align-items:center; gap:7px; font-size:12px; }
 .topic-video-dialog__notice { margin:0; padding:10px 16px; font-size:12px; line-height:1.6; color:var(--muted); }
 @media(orientation:landscape) and (max-height:600px) { .topic-video-dialog { padding:8px; } .topic-video-dialog__panel { width:min(720px,100%); max-height:calc(100dvh - 16px); } .topic-video-dialog__screen { height:calc(100dvh - 135px); min-height:200px; aspect-ratio:auto; } }
+
+/* Payments: keep amounts, dates and filter chips on one line */
+.group-section td.amt, .group-section td.date { white-space: nowrap; }
+.filter, .btn { white-space: nowrap; }
+.section__head { flex-wrap: wrap; row-gap: 10px; }

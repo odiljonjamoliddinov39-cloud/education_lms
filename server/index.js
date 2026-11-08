@@ -1,12 +1,14 @@
 import { registerPlanBookRoutes } from './planBooks.js';
 import { registerPlanRoutes } from './planCollections.js';
+import { registerPaymentRoutes } from './payments.js';
+import { registerArchiveRoutes } from './archive.js';
 import 'dotenv/config';
 import cors from 'cors';
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import { requireAuth, requirePermission, signToken } from './auth.js';
 import { countUnscopedActive, createUser, deleteUser, findByEmail, findById, listUsers, updateUser } from './store.js';
-import { groups, students, lessons, homework, topics } from './entities.js';
+import { groups, students, lessons, homework, topics, isArchived } from './entities.js';
 import { seedDefaultRoles, listRoles, getRole, createRole, updateRole, deleteRole, normalizePermissions, hasPermission, isUnscopedRole, countUnscopedRoles } from './roles.js';
 import { registerFileRoutes, UPLOAD_DIR, upload, handleUploadError, buildFileMeta } from './uploads.js';
 import {
@@ -373,7 +375,7 @@ function requireManageableGroup(req, groupId, res) {
 function withStudentCount(group) {
   const teacherIds = group.teacherIds || [];
   const teacherNames = teacherIds.map((id) => findById(id)?.name).filter(Boolean);
-  return { ...group, studentCount: students.list().filter((s) => s.groupId === group.id).length, teacherNames };
+  return { ...group, studentCount: students.list().filter((s) => s.groupId === group.id && !isArchived(s)).length, teacherNames };
 }
 
 // ---------- Groups (read: any signed-in role · write: groups permission) ----------
@@ -433,6 +435,12 @@ app.get('/api/teachers', requireAuth, requirePermission('groups'), (req, res) =>
 // regardless of role or active state; never return login or SIP secrets.
 registerPlanRoutes(app);
 registerPlanBookRoutes(app);
+registerPaymentRoutes(app, {
+  isScopedToOwnGroups, assignedGroupIds, canManageGroup,
+  // A payment moves the student's date, which can bring back Telegram access.
+  onDueDateChanged: (student, previousAccessStatus) => reactivateIfPaid(student, previousAccessStatus),
+});
+registerArchiveRoutes(app, { canManageGroup });
 
 // Deliberately narrower than the picker above: the dashboard's "Teachers"
 // stat means literally the Teacher role headcount, not every account that
@@ -597,7 +605,7 @@ app.delete('/api/groups/:id', requireAuth, requirePermission('groups'), (req, re
 // (name/group) to run their own pages, but not billing or contact details.
 // studentPasswordHash never goes out at all, regardless of permission —
 // stripped in publicStudentRecord below, not in this list.
-const SENSITIVE_STUDENT_FIELDS = ['paymentStatus', 'amountDue', 'discount', 'currency', 'dueDate', 'receiptUrl', 'parentPhone', 'lastContact', 'studentEmail'];
+const SENSITIVE_STUDENT_FIELDS = ['paymentStatus', 'amountDue', 'discount', 'currency', 'dueDate', 'receiptUrl', 'parentPhone', 'lastContact', 'studentEmail', 'credit', 'archiveReason', 'archiveNote'];
 const CURRENCIES = ['UZS', 'USD', 'RUB'];
 
 function isValidHttpUrl(url) {
@@ -636,7 +644,10 @@ function publicStudentRecord(s) {
 // permission. Writes stay fully gated by that permission.
 app.get('/api/students', requireAuth, (req, res) => {
   const canSeeBilling = hasPermission(req.auth.role, 'students');
-  let roster = students.list();
+  // Archived students are left out everywhere (rosters, counts) except the
+  // Students page's Archive filter, which asks for them explicitly.
+  const withArchived = req.query.includeArchived === '1' && canSeeBilling;
+  let roster = students.list().filter((s) => withArchived || !isArchived(s));
   if (isScopedToOwnGroups(req.auth)) {
     const allowed = new Set(assignedGroupIds(req.auth.sub));
     roster = roster.filter((s) => allowed.has(s.groupId));
@@ -649,7 +660,7 @@ app.get('/api/students', requireAuth, (req, res) => {
 // already require rather than the redacted-view permission the plain
 // GET allows any signed-in role to use.
 app.get('/api/students/export', requireAuth, requirePermission('students'), (req, res) => {
-  let roster = students.list();
+  let roster = students.list().filter((s) => !isArchived(s));
   if (isScopedToOwnGroups(req.auth)) {
     const allowed = new Set(assignedGroupIds(req.auth.sub));
     roster = roster.filter((s) => allowed.has(s.groupId));
@@ -689,7 +700,7 @@ app.get('/api/students/export', requireAuth, requirePermission('students'), (req
 
 
 app.post('/api/students', requireAuth, requirePermission('students'), (req, res) => {
-  const { name, groupId, paymentStatus, amountDue, discount, currency, dueDate, receiptUrl, parentPhone, lastContact } = req.body || {};
+  const { name, groupId, paymentStatus, amountDue, discount, currency, dueDate, receiptUrl, parentPhone, lastContact, isTrial } = req.body || {};
   if (!name || !groupId) return res.status(400).json({ error: 'Name and group are required' });
   if (!requireManageableGroup(req, groupId, res)) return;
   if (paymentStatus && !PAYMENT_STATUSES.includes(paymentStatus)) {
@@ -712,6 +723,7 @@ app.post('/api/students', requireAuth, requirePermission('students'), (req, res)
     receiptUrl: receiptUrl || '',
     parentPhone: parentPhone || '',
     lastContact: lastContact || '',
+    isTrial: Boolean(isTrial),
   });
   if (row.paymentStatus === 'overdue') {
     createNotification({ type: 'payment_overdue', meta: { studentId: row.id, studentName: row.name, amountDue: row.amountDue }, actorId: req.auth.sub });
@@ -723,7 +735,7 @@ app.patch('/api/students/:id', requireAuth, requirePermission('students'), async
   const existing = students.get(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Student not found' });
   if (!canManageGroup(req, existing.groupId)) return res.status(403).json({ error: 'You are not assigned to this group' });
-  const fields = ['name', 'groupId', 'paymentStatus', 'amountDue', 'discount', 'currency', 'dueDate', 'receiptUrl', 'parentPhone', 'lastContact'];
+  const fields = ['name', 'groupId', 'paymentStatus', 'amountDue', 'discount', 'currency', 'dueDate', 'receiptUrl', 'parentPhone', 'lastContact', 'isTrial'];
   const patch = {};
   for (const f of fields) if (req.body?.[f] !== undefined) patch[f] = req.body[f];
   if (patch.groupId && !requireManageableGroup(req, patch.groupId, res)) return;
@@ -738,6 +750,7 @@ app.patch('/api/students/:id', requireAuth, requirePermission('students'), async
   }
   if (patch.amountDue !== undefined) patch.amountDue = Number(patch.amountDue) || 0;
   if (patch.discount !== undefined) patch.discount = Number(patch.discount) || 0;
+  if (patch.isTrial !== undefined) patch.isTrial = Boolean(patch.isTrial);
   const updated = students.update(req.params.id, patch);
   if (patch.paymentStatus === 'overdue' && existing.paymentStatus !== 'overdue') {
     createNotification({ type: 'payment_overdue', meta: { studentId: updated.id, studentName: updated.name, amountDue: updated.amountDue }, actorId: req.auth.sub });
@@ -1066,7 +1079,7 @@ app.get('/api/lessons/export', requireAuth, requirePermission('lessons'), (req, 
     items = items.filter((l) => allowed.has(l.groupId));
   }
   const summaryRows = items.map((l) => {
-    const roster = students.list().filter((s) => s.groupId === l.groupId);
+    const roster = students.list().filter((s) => s.groupId === l.groupId && !isArchived(s));
     const records = roster.map((s) => l.attendance?.[s.id]);
     const present = records.filter((r) => r?.present === true).length;
     const absent = records.filter((r) => r?.present === false).length;
@@ -1084,7 +1097,7 @@ app.get('/api/lessons/export', requireAuth, requirePermission('lessons'), (req, 
   const attendanceRows = [];
   for (const l of items) {
     const groupName = groups.get(l.groupId)?.name || '';
-    const roster = students.list().filter((s) => s.groupId === l.groupId);
+    const roster = students.list().filter((s) => s.groupId === l.groupId && !isArchived(s));
     for (const s of roster) {
       const record = l.attendance?.[s.id];
       const rating = l.ratings?.[s.id];
@@ -1243,7 +1256,7 @@ app.get('/api/homework/export', requireAuth, requirePermission('homework'), (req
     items = items.filter((h) => allowed.has(h.groupId));
   }
   const summaryRows = items.map((h) => {
-    const roster = students.list().filter((s) => s.groupId === h.groupId);
+    const roster = students.list().filter((s) => s.groupId === h.groupId && !isArchived(s));
     const submittedCount = roster.filter((s) => h.submissions?.[s.id]?.submitted).length;
     return {
       title: h.title,
@@ -1258,7 +1271,7 @@ app.get('/api/homework/export', requireAuth, requirePermission('homework'), (req
   const submissionRows = [];
   for (const h of items) {
     const groupName = groups.get(h.groupId)?.name || '';
-    const roster = students.list().filter((s) => s.groupId === h.groupId);
+    const roster = students.list().filter((s) => s.groupId === h.groupId && !isArchived(s));
     for (const s of roster) {
       const sub = h.submissions?.[s.id];
       submissionRows.push({
