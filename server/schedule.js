@@ -195,6 +195,8 @@ export function buildSchedule(mode) {
   const modeGroups = allGroups.filter((g) => modeOf(g) === mode);
   return {
     mode, config, today: now.date, weekStart: now.monday,
+    // How many teachers count for this timetable at all (online/offline status set).
+    poolSize: pool.length,
     cells,
     rooms: roomList,
     unplaced,

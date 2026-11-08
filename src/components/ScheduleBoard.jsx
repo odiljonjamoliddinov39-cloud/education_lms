@@ -76,6 +76,19 @@ function FloatingPop({ anchor, width = 260, className = '', onDismiss, testid, c
   );
 }
 
+// True on phone-sized screens (the stylesheet's 700px breakpoint).
+function useIsPhone() {
+  const query = '(max-width: 700px)';
+  const [phone, setPhone] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const on = () => setPhone(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return phone;
+}
+
 export default function ScheduleBoard({ canEdit }) {
   const { tr } = useLanguage();
   const k = tr.schedule;
@@ -111,6 +124,16 @@ export default function ScheduleBoard({ canEdit }) {
 
   const config = data?.config;
   const days = config?.days || [];
+  // On a phone the grid shows one day at a time, picked from tabs, instead of
+  // six squeezed columns that need sideways scrolling.
+  const phone = useIsPhone();
+  const [pickedDay, setPickedDay] = useState(null);
+  const todayCode = data ? DAY_CODES[(new Date(`${data.today}T00:00:00Z`).getUTCDay() + 6) % 7] : null;
+  const phoneDay = days.includes(pickedDay) ? pickedDay : days.includes(todayCode) ? todayCode : days[0];
+  const shownDays = phone ? (phoneDay ? [phoneDay] : []) : days;
+  // Zero is meaningless until rooms are added / teachers have a status.
+  const showRooms = (cell) => cell.freeRooms !== null && (data?.rooms?.length || 0) > 0;
+  const showTeachers = (data?.poolSize || 0) > 0;
   const idx = (d) => DAY_CODES.indexOf(d);
 
   async function unplace(lesson, rowId, day) {
@@ -165,9 +188,16 @@ export default function ScheduleBoard({ canEdit }) {
       ) : (
         <>
           <div className="sched__scroll">
-            <div className="sched__grid" style={{ gridTemplateColumns: `repeat(${Math.max(days.length, 1)}, minmax(150px, 1fr))` }}>
-              {days.map((d) => <div key={d} className="sched__day">{k.daysFull[idx(d)]}</div>)}
-              {config.rows.map((row, ri) => [shiftAfter(ri) ? <div key={`${row.id}-line`} className="sched__shiftline" data-testid="shift-line" /> : null, ...days.map((day) => {
+            {phone && (
+              <div className="sched__tabs" role="tablist" data-testid="day-tabs">
+                {days.map((d) => (
+                  <button key={d} type="button" role="tab" aria-selected={phoneDay === d} className="filter" data-active={phoneDay === d} data-testid={`day-tab-${d}`} onClick={() => { setPickedDay(d); dismiss(); }}>{k.daysShort[idx(d)]}</button>
+                ))}
+              </div>
+            )}
+            <div className={`sched__grid${phone ? ' sched__grid--phone' : ''}`} style={{ gridTemplateColumns: phone ? 'minmax(0, 1fr)' : `repeat(${Math.max(days.length, 1)}, minmax(150px, 1fr))` }}>
+              {shownDays.map((d) => <div key={d} className="sched__day">{k.daysFull[idx(d)]}</div>)}
+              {config.rows.map((row, ri) => [shiftAfter(ri) ? <div key={`${row.id}-line`} className="sched__shiftline" data-testid="shift-line" /> : null, ...shownDays.map((day) => {
                 const cell = data.cells[row.id]?.[day];
                 const key = `${row.id}:${day}`;
                 const cls = 'sched__cell';
@@ -184,27 +214,30 @@ export default function ScheduleBoard({ canEdit }) {
                       <span className="sched__time"><b>{row.start}</b><b>{row.end}</b></span>
                       {free ? (
                         <span className="sched__free" data-testid="free-lines">
-                          <span>{k.freeTeachersLine(cell.freeTeachers)}</span>
-                          {cell.freeRooms !== null && <span>{k.freeRoomsLine(cell.freeRooms)}</span>}
+                          {showTeachers && <span>{k.freeTeachersLine(cell.freeTeachers)}</span>}
+                          {showRooms(cell) && <span>{k.freeRoomsLine(cell.freeRooms)}</span>}
+                          {!showTeachers && !showRooms(cell) && <span className="section__note">—</span>}
                         </span>
                       ) : (
                         <>
                           <Avatars lessons={cell.lessons} />
                           {dot.state === 'live' && <span className="sched__dot sched__dot--live" title={k.dot.live} />}
                           {dot.state === 'overdue' && <span className="sched__dot sched__dot--bad" title={k.dot.overdue(dot.missing)}>{dot.missing}</span>}
-                          <button
-                            type="button" className="sched__counts" data-testid="counts"
-                            onClick={(e) => { e.stopPropagation(); const el = e.currentTarget.closest('.sched__cell'); setHint(hint?.key === key ? null : { key, el }); setSelected(null); }}
-                          >
-                            {cell.freeRooms !== null && <span>[{cell.freeRooms}]</span>} <span>{`{${cell.freeTeachers}}`}</span>
-                          </button>
+                          {(showTeachers || showRooms(cell)) && (
+                            <button
+                              type="button" className="sched__counts" data-testid="counts"
+                              onClick={(e) => { e.stopPropagation(); const el = e.currentTarget.closest('.sched__cell'); setHint(hint?.key === key ? null : { key, el }); setSelected(null); }}
+                            >
+                              {showRooms(cell) && <span>[{cell.freeRooms}]</span>} {showTeachers && <span>{`{${cell.freeTeachers}}`}</span>}
+                            </button>
+                          )}
                         </>
                       )}
                     </div>
                     {hint?.key === key && (
                       <FloatingPop anchor={hint.el} width={230} className="sched__pop--small" testid="counts-hint" onDismiss={dismiss}>
-                        {cell.freeRooms !== null && <div>{k.freeRoomsHint(cell.freeRooms)}</div>}
-                        <div>{k.freeTeachersHint(cell.freeTeachers)}</div>
+                        {showRooms(cell) && <div>{k.freeRoomsHint(cell.freeRooms)}</div>}
+                        {showTeachers && <div>{k.freeTeachersHint(cell.freeTeachers)}</div>}
                       </FloatingPop>
                     )}
                     {open && (

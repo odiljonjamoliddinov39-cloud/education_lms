@@ -1212,3 +1212,20 @@ button.topic-youtube-cover { padding:0; border:0; cursor:pointer; }
 
 /* A badge next to icon buttons may drop to a second line on the narrowest phones. */
 .row-actions { flex-wrap: wrap; }
+
+/* ---------- Timetable board and top bar on phones ---------- */
+.sched__tabs { display: flex; gap: 6px; padding: 0 0 10px; overflow-x: auto; }
+.sched__tabs .filter { flex: 1 0 auto; text-align: center; min-width: 44px; }
+.sched__cellbody:has(.sched__counts) { padding-bottom: 24px; }
+@media (max-width: 700px) {
+  .sched__scroll { padding: 10px 12px 12px; }
+  .sched__grid--phone { min-width: 0; }
+  .sched__grid--phone .sched__cellbody { min-height: 72px; }
+  .sched__grid--phone .sched-av { width: 32px; height: 32px; }
+  .sched__title { font-size: 20px; }
+}
+@media (max-width: 480px) {
+  /* The date above the title does not fit beside the language switch here. */
+  .topbar__eyebrow { display: none; }
+  .topbar__heading { overflow: hidden; }
+}
