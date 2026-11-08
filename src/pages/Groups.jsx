@@ -8,8 +8,9 @@ import Modal from '../components/Modal.jsx';
 import { IconPlus, IconEdit, IconTrash, IconSheet } from '../components/icons.jsx';
 
 const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const MIN_SESSION_DAYS = 3;
-const MAX_SESSION_DAYS = 5;
+// A lesson can sit on one day (placed from the timetable board) up to every day.
+const MIN_SESSION_DAYS = 1;
+const MAX_SESSION_DAYS = 7;
 const emptySession = () => ({ days: [], time: '', room: '' });
 const emptyForm = () => ({ name: '', level: '', mode: 'offline', tgChatId: '', teacherIds: [], sessions: [emptySession()] });
 

@@ -6,7 +6,7 @@ const roles = createCollection('roles');
 // One toggle per section: a role either has full access (view + edit +
 // delete) to that part of the app, or none. 'overview' isn't here since
 // every staff role can see it.
-export const SECTIONS = ['students', 'payments', 'admissions', 'groups', 'lessons', 'topics', 'lessonplans', 'homework', 'ratings', 'team', 'messages', 'events'];
+export const SECTIONS = ['students', 'payments', 'schedule', 'admissions', 'groups', 'lessons', 'topics', 'lessonplans', 'homework', 'ratings', 'team', 'messages', 'events'];
 
 function emptyPermissions() {
   return Object.fromEntries(SECTIONS.map((s) => [s, false]));
@@ -31,7 +31,7 @@ export function seedDefaultRoles() {
     });
     roles.create({
       id: 'sales_manager', name: 'Sales Manager', locked: false, unscoped: true,
-      permissions: normalizePermissions({ students: true, payments: true }),
+      permissions: normalizePermissions({ students: true, payments: true, schedule: true }),
     });
     roles.create({
       id: 'teacher', name: 'Teacher', locked: false,
@@ -86,6 +86,16 @@ export function seedDefaultRoles() {
       roles.update('sales_manager', { permissions: { ...sm.permissions, payments: true } });
     }
     setSetting('migrationSalesPayments', true);
+  }
+
+  // The lesson timetable board is for admin and manager: Sales Manager gets
+  // it once (an admin can turn it off later), the way Payments was handled.
+  if (!getSetting('migrationSalesSchedule')) {
+    const sm = roles.get('sales_manager');
+    if (sm && !sm.permissions?.schedule) {
+      roles.update('sales_manager', { permissions: { ...sm.permissions, schedule: true } });
+    }
+    setSetting('migrationSalesSchedule', true);
   }
 }
 

@@ -15,9 +15,11 @@ export function setToken(token) {
 }
 
 export class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, body) {
     super(message);
     this.status = status;
+    // The server's full error payload (e.g. a list of conflicts), if any.
+    this.body = body;
   }
 }
 
@@ -36,7 +38,7 @@ export async function api(path, { method = 'GET', body } = {}) {
   const data = await res.json().catch(() => ({}));
 
   if (!res.ok) {
-    throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
+    throw new ApiError(data.error || `Request failed (${res.status})`, res.status, data);
   }
   return data;
 }

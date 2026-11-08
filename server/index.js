@@ -1,7 +1,8 @@
 import { registerPlanBookRoutes } from './planBooks.js';
 import { registerPlanRoutes } from './planCollections.js';
-import { registerPaymentRoutes } from './payments.js';
+import { registerPaymentRoutes, todayIso } from './payments.js';
 import { registerArchiveRoutes } from './archive.js';
+import { registerScheduleRoutes } from './schedule.js';
 import 'dotenv/config';
 import cors from 'cors';
 import express from 'express';
@@ -163,7 +164,8 @@ app.get('/api/users', requireAuth, requirePermission('team'), (req, res) => {
 });
 
 app.post('/api/users', requireAuth, requirePermission('team'), (req, res) => {
-  const { name, email, password, role } = req.body || {};
+  const { name, email, password, role, teachingMode } = req.body || {};
+  if (teachingMode && !['online', 'offline', 'both'].includes(teachingMode)) return res.status(400).json({ error: 'teachingMode must be online, offline or both' });
   if (!name || !email || !password || !role) {
     return res.status(400).json({ error: 'Name, email, password, and role are all required' });
   }
@@ -173,6 +175,7 @@ app.post('/api/users', requireAuth, requirePermission('team'), (req, res) => {
 
   const passwordHash = bcrypt.hashSync(password, 10);
   const user = createUser({ name, email, passwordHash, role });
+  if (teachingMode) updateUser(user.id, { teachingMode });
   res.status(201).json({ user: publicUser(user) });
 });
 
@@ -180,8 +183,12 @@ app.patch('/api/users/:id', requireAuth, requirePermission('team'), (req, res) =
   const target = findById(req.params.id);
   if (!target) return res.status(404).json({ error: 'Account not found' });
 
-  const { name, email, role, active, password, sipExtension, sipPassword } = req.body || {};
+  const { name, email, role, active, password, sipExtension, sipPassword, teachingMode } = req.body || {};
   const patch = {};
+  if (teachingMode !== undefined) {
+    if (teachingMode && !['online', 'offline', 'both'].includes(teachingMode)) return res.status(400).json({ error: 'teachingMode must be online, offline or both' });
+    patch.teachingMode = teachingMode || '';
+  }
   if (name !== undefined) patch.name = name;
   if (email !== undefined) {
     if (!email || !email.includes('@')) return res.status(400).json({ error: 'A valid email is required' });
@@ -441,6 +448,7 @@ registerPaymentRoutes(app, {
   onDueDateChanged: (student, previousAccessStatus) => reactivateIfPaid(student, previousAccessStatus),
 });
 registerArchiveRoutes(app, { canManageGroup });
+registerScheduleRoutes(app, { isScopedToOwnGroups, assignedGroupIds, canManageGroup });
 
 // Deliberately narrower than the picker above: the dashboard's "Teachers"
 // stat means literally the Teacher role headcount, not every account that
@@ -1143,10 +1151,12 @@ app.get('/api/lessons/export', requireAuth, requirePermission('lessons'), (req, 
 
 
 app.post('/api/lessons', requireAuth, requirePermission('lessons'), (req, res) => {
-  const { period, topic, groupId, status } = req.body || {};
+  const { period, topic, groupId, status, date } = req.body || {};
   if (!period || !topic || !groupId) return res.status(400).json({ error: 'Period, topic, and group are required' });
+  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'Enter a valid date' });
   if (!requireManageableGroup(req, groupId, res)) return;
-  const row = lessons.create({ period, topic, groupId, materials: [], attendance: {}, ratings: {}, status: status === 'published' ? 'published' : 'draft' });
+  // The date is what ties attendance to a day on the timetable board.
+  const row = lessons.create({ period, topic, groupId, date: date || todayIso(), materials: [], attendance: {}, ratings: {}, status: status === 'published' ? 'published' : 'draft' });
   notifyGroup(row.groupId, `📚 New lesson: "${row.topic}"${row.period ? ` — ${row.period}` : ''}`);
   res.status(201).json({ item: row });
 });
@@ -1155,8 +1165,12 @@ app.patch('/api/lessons/:id', requireAuth, requirePermission('lessons'), (req, r
   const existing = lessons.get(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Lesson not found' });
   if (!canManageGroup(req, existing.groupId)) return res.status(403).json({ error: 'You are not assigned to this group' });
-  const { period, topic, groupId, status } = req.body || {};
+  const { period, topic, groupId, status, date } = req.body || {};
   const patch = {};
+  if (date !== undefined) {
+    if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'Enter a valid date' });
+    patch.date = date;
+  }
   if (period !== undefined) patch.period = period;
   if (topic !== undefined) patch.topic = topic;
   if (groupId !== undefined) {

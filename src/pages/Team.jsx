@@ -27,7 +27,7 @@ function tintFor(id) {
   return hash + 1;
 }
 
-const emptyAccountForm = { name: '', email: '', password: '', role: '' };
+const emptyAccountForm = { name: '', email: '', password: '', role: '', teachingMode: '' };
 const emptyRoleForm = () => ({ name: '', unscoped: false, permissions: Object.fromEntries(SECTIONS.map((s) => [s, false])) });
 
 function RoleForm({ initial, onCancel, onSaved, tm, t }) {
@@ -417,7 +417,7 @@ export default function Team() {
 
   function startEdit(u) {
     setEditingUser(u);
-    setEditForm({ name: u.name, email: u.email, role: u.role, password: '', sipExtension: u.sipExtension || '', sipPassword: '' });
+    setEditForm({ name: u.name, email: u.email, role: u.role, teachingMode: u.teachingMode || '', password: '', sipExtension: u.sipExtension || '', sipPassword: '' });
     setEditError('');
     setShowForm(false);
   }
@@ -427,7 +427,7 @@ export default function Team() {
     setEditError('');
     setEditBusy(true);
     try {
-      const body = { name: editForm.name, email: editForm.email, role: editForm.role, sipExtension: editForm.sipExtension };
+      const body = { name: editForm.name, email: editForm.email, role: editForm.role, teachingMode: editForm.teachingMode, sipExtension: editForm.sipExtension };
       if (editForm.password) body.password = editForm.password;
       if (editForm.sipPassword) body.sipPassword = editForm.sipPassword;
       await api(`/users/${editingUser.id}`, { method: 'PATCH', body });
@@ -532,6 +532,15 @@ export default function Team() {
               </select>
             </label>
             <label className="field">
+              <span>{tr.schedule.teachersPanel.title}: {tr.schedule.modes.online} / {tr.schedule.modes.offline}</span>
+              <select value={editForm.teachingMode || ''} onChange={(e) => setEditForm({ ...editForm, teachingMode: e.target.value })}>
+                <option value="">{tr.schedule.teachersPanel.none}</option>
+                <option value="online">{tr.schedule.teachersPanel.online}</option>
+                <option value="offline">{tr.schedule.teachersPanel.offline}</option>
+                <option value="both">{tr.schedule.teachersPanel.both}</option>
+              </select>
+            </label>
+            <label className="field">
               <span>{tm.sipExtension}</span>
               <input
                 value={editForm.sipExtension}
@@ -600,6 +609,15 @@ export default function Team() {
                 {roles.map((r) => (
                   <option key={r.id} value={r.id}>{r.name}</option>
                 ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>{tr.schedule.teachersPanel.title}: {tr.schedule.modes.online} / {tr.schedule.modes.offline}</span>
+              <select value={form.teachingMode || ''} onChange={(e) => setForm({ ...form, teachingMode: e.target.value })}>
+                <option value="">{tr.schedule.teachersPanel.none}</option>
+                <option value="online">{tr.schedule.teachersPanel.online}</option>
+                <option value="offline">{tr.schedule.teachersPanel.offline}</option>
+                <option value="both">{tr.schedule.teachersPanel.both}</option>
               </select>
             </label>
           </div>

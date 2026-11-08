@@ -10,7 +10,7 @@ import StarRating from '../components/StarRating.jsx';
 import Modal from '../components/Modal.jsx';
 import { IconPlus, IconEdit, IconTrash, IconSheet } from '../components/icons.jsx';
 
-const emptyForm = { period: '', topic: '', groupId: '', status: 'draft' };
+const emptyForm = { period: '', topic: '', groupId: '', status: 'draft', date: '' };
 
 function initialsFor(name) {
   return name.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
@@ -79,7 +79,7 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
   }
   function startEdit(l) {
     setEditingId(l.id);
-    setForm({ period: l.period, topic: l.topic, groupId: l.groupId, status: l.status });
+    setForm({ period: l.period, topic: l.topic, groupId: l.groupId, status: l.status, date: l.date || '' });
     setCustomTopic(!topics.some((top) => top.name === l.topic));
     setFormError('');
     setShowForm(true);
@@ -163,6 +163,10 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
             <label className="field">
               <span>{le.period}</span>
               <input value={form.period} onChange={(e) => setForm({ ...form, period: e.target.value })} placeholder={le.periodPlaceholder} required />
+            </label>
+            <label className="field">
+              <span>{tr.schedule.lessonDate}</span>
+              <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
             </label>
             <label className="field" style={{ gridColumn: 'span 2' }}>
               <span>{le.topic}</span>

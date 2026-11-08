@@ -1,5 +1,6 @@
 import { paymentStrings } from './paymentStrings.js';
 import { archiveStrings } from './archiveStrings.js';
+import { scheduleStrings } from './scheduleStrings.js';
 
 export const LANGUAGES = [
   { code: 'en', label: 'EN' },
@@ -18,6 +19,7 @@ export const translations = {
       lessonplans: 'Lesson Plans',
       tariffs: 'Tariff Planning',
       payments: 'Payments & Tariffs',
+      schedule: 'Lesson timetable',
       homework: 'Homework',
       ratings: 'Ratings',
       admissions: 'Admissions',
@@ -200,7 +202,7 @@ export const translations = {
       groupsCount: (n) => `${n} group${n === 1 ? '' : 's'}`,
       confirmDelete: (name) => `Delete ${name}? This can't be undone.`,
       errorGeneric: 'Could not save the group',
-      daysRangeHint: 'Pick 3 to 5 days', errorDaysRange: 'Each session needs 3 to 5 days selected',
+      daysRangeHint: 'Pick the days of the week', errorDaysRange: 'Each session needs at least one day selected',
       days: { Mon: 'Mon', Tue: 'Tue', Wed: 'Wed', Thu: 'Thu', Fri: 'Fri', Sat: 'Sat', Sun: 'Sun' },
       tgChatId: 'Telegram chat ID',
       tgChatIdHint: "The group's supergroup id (starts with -100) — the bot must already be an admin there.",
@@ -233,6 +235,7 @@ export const translations = {
     },
     payments: paymentStrings.en,
     archive: archiveStrings.en,
+    schedule: scheduleStrings.en,
     topics: {
       title: 'Topics', addTopic: 'Add Topic', editTopic: 'Edit Topic',
       name: 'Topic name', level: 'Level', levelPlaceholder: 'e.g. B2 — leave blank for any level',
@@ -308,6 +311,7 @@ export const translations = {
       lessonplans: 'Планы уроков',
       tariffs: 'Планирование тарифов',
       payments: 'Платежи и тарифы',
+      schedule: 'Расписание занятий',
       homework: 'Домашние задания',
       ratings: 'Оценки',
       admissions: 'Приём',
@@ -490,7 +494,7 @@ export const translations = {
       groupsCount: (n) => `Групп: ${n}`,
       confirmDelete: (name) => `Удалить ${name}? Это действие необратимо.`,
       errorGeneric: 'Не удалось сохранить группу',
-      daysRangeHint: 'Выберите от 3 до 5 дней', errorDaysRange: 'Для каждого занятия выберите от 3 до 5 дней',
+      daysRangeHint: 'Выберите дни недели', errorDaysRange: 'Для каждого занятия выберите хотя бы один день',
       days: { Mon: 'Пн', Tue: 'Вт', Wed: 'Ср', Thu: 'Чт', Fri: 'Пт', Sat: 'Сб', Sun: 'Вс' },
       tgChatId: 'Telegram chat ID',
       tgChatIdHint: 'ID супергруппы (начинается с -100) — бот уже должен быть администратором там.',
@@ -523,6 +527,7 @@ export const translations = {
     },
     payments: paymentStrings.ru,
     archive: archiveStrings.ru,
+    schedule: scheduleStrings.ru,
     topics: {
       title: 'Темы', addTopic: 'Добавить тему', editTopic: 'Редактировать тему',
       name: 'Название темы', level: 'Уровень', levelPlaceholder: 'напр. B2 — оставьте пустым для любого уровня',
@@ -595,6 +600,7 @@ export const translations = {
       lessonplans: 'Dars planlari',
       tariffs: 'Tarif rejalashtirish',
       payments: "To'lovlar va tariflar",
+      schedule: 'Dars jadvali',
       homework: 'Uy vazifalari',
       ratings: 'Baholar',
       admissions: 'Qabul',
@@ -777,7 +783,7 @@ export const translations = {
       groupsCount: (n) => `${n} ta guruh`,
       confirmDelete: (name) => `${name} o'chirilsinmi? Buni ortga qaytarib bo'lmaydi.`,
       errorGeneric: "Guruhni saqlab bo'lmadi",
-      daysRangeHint: "3 dan 5 tagacha kun tanlang", errorDaysRange: "Har bir dars uchun 3 dan 5 tagacha kun tanlang",
+      daysRangeHint: "Hafta kunlarini tanlang", errorDaysRange: "Har bir dars uchun kamida bitta kun tanlang",
       days: { Mon: 'Dush', Tue: 'Sesh', Wed: 'Chor', Thu: 'Pay', Fri: 'Jum', Sat: 'Shan', Sun: 'Yak' },
       tgChatId: 'Telegram chat ID',
       tgChatIdHint: "Superguruh id'si (-100 bilan boshlanadi) — bot u yerda allaqachon admin bo'lishi kerak.",
@@ -810,6 +816,7 @@ export const translations = {
     },
     payments: paymentStrings.uz,
     archive: archiveStrings.uz,
+    schedule: scheduleStrings.uz,
     topics: {
       title: 'Mavzular', addTopic: "Mavzu qo'shish", editTopic: 'Mavzuni tahrirlash',
       name: 'Mavzu nomi', level: 'Daraja', levelPlaceholder: "masalan B2 — har qanday daraja uchun bo'sh qoldiring",

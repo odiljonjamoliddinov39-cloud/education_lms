@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApiList } from '../hooks/useApiList.js';
 import { useAuth } from '../auth/AuthContext.jsx';
+import ScheduleBoard from '../components/ScheduleBoard.jsx';
 import { computeProgress } from '../lib/progress.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import { api, ApiError } from '../api.js';
@@ -57,6 +58,9 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
   const canSeeBilling = Boolean(role?.permissions?.students);
   const canSeeTeachers = Boolean(role?.permissions?.groups);
   const canAdmit = Boolean(role?.permissions?.admissions);
+  // Admin and manager get the full timetable board; everyone else keeps the
+  // plain weekly list of their own groups.
+  const canSchedule = Boolean(role?.permissions?.schedule);
   const canManageGroups = Boolean(role?.permissions?.groups);
   const canSeeGroupsPage = canAccess(role, 'groups');
   const canSeeTeamPage = canAccess(role, 'team');
@@ -366,6 +370,9 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
         })}
       </div>
 
+      {canSchedule ? (
+        <ScheduleBoard canEdit />
+      ) : (
       <div className="card" style={{ marginBottom: 20 }}>
         <div className="card__head">
           <span className="card__title">{ov.weeklyTimetable}</span>
@@ -394,6 +401,7 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
           ))}
         </div>
       </div>
+      )}
 
       <section className={canSeeBilling || showPaymentsOverview ? 'split' : undefined}>
         {showPaymentsOverview && (
