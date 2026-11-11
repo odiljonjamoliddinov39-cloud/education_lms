@@ -1229,3 +1229,16 @@ button.topic-youtube-cover { padding:0; border:0; cursor:pointer; }
   .topbar__eyebrow { display: none; }
   .topbar__heading { overflow: hidden; }
 }
+
+/* ---- Lesson bases (Topics page), pinning on Groups, not-started lessons ---- */
+.base-teacher { font: 700 12px 'IBM Plex Mono'; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); margin: 6px 0 8px; }
+.base-plan { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; max-height: 50vh; overflow-y: auto; }
+.base-plan li { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; }
+.base-lesson { border-bottom: 1px solid var(--line); padding: 8px 0; }
+.base-lesson:last-child { border-bottom: none; }
+.base-lesson__row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.base-lesson__no { width: 26px; flex: 0 0 26px; }
+.base-lesson__topic { flex: 1 1 200px; min-width: 0; text-align: left; font-weight: 600; overflow-wrap: anywhere; }
+.base-lesson__files { padding: 8px 0 4px 36px; }
+.group-card__base { border-top: 1px solid var(--line); padding-top: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 700px) { .base-lesson__files { padding-left: 0; } }

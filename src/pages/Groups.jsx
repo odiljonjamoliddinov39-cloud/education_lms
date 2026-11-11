@@ -12,7 +12,10 @@ const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MIN_SESSION_DAYS = 1;
 const MAX_SESSION_DAYS = 7;
 const emptySession = () => ({ days: [], time: '', room: '' });
-const emptyForm = () => ({ name: '', level: '', mode: 'offline', tgChatId: '', teacherIds: [], sessions: [emptySession()] });
+const emptyForm = () => ({ name: '', level: '', mode: 'offline', tgChatId: '', teacherIds: [], sessions: [emptySession()], baseId: null });
+const norm = (s) => String(s || '').trim().toLowerCase();
+// The level is part of an auto-built base's name already; add it only when it is not.
+const baseLabel = (b) => (norm(b.name).includes(norm(b.level)) ? b.name : `${b.name} · ${b.level}`);
 
 // Older records may still carry a single `day` string from before
 // multi-day sessions — normalize those into the `days` array shape.
@@ -27,10 +30,14 @@ function sessionDays(s) {
 export default function Groups({ initialHighlightId, onConsumeInitialHighlight }) {
   const { role } = useAuth();
   const { t, tr } = useLanguage();
-  const gr = tr.groups;
+  const gr = { ...tr.groups, baseUi: tr.bases };
   const canEdit = Boolean(role?.permissions?.groups);
   const { items: groups, loading, error, refresh } = useApiList('/groups');
   const { items: teachers } = useApiList('/teachers');
+  const { items: bases, refresh: refreshBases } = useApiList('/lesson-bases');
+  const [pinFor, setPinFor] = useState(null); // group being given a base
+  const [pinBaseId, setPinBaseId] = useState('');
+  const [baseBusyId, setBaseBusyId] = useState(null);
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -70,6 +77,59 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
     setShowForm(true);
   }
 
+  // Bases that fit this level and teacher come first; when exactly one fits
+  // it is offered by default (the person can still pick none).
+  function rankedBases(level, teacherIds) {
+    const score = (b) => (norm(b.level) === norm(level) && level ? 2 : 0) + ((teacherIds || []).includes(b.teacherId) && b.teacherId ? 1 : 0);
+    return [...bases].sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name)).map((b) => ({ ...b, score: score(b) }));
+  }
+  const formBases = rankedBases(form.level, form.teacherIds);
+  const perfect = formBases.filter((b) => b.score === 3);
+  const suggestedId = perfect.length === 1 ? perfect[0].id : '';
+  const chosenBaseId = form.baseId === null ? suggestedId : form.baseId;
+
+  async function onPinBase(e) {
+    e.preventDefault();
+    if (!pinBaseId) return;
+    setBaseBusyId(pinFor.id);
+    try {
+      const res = await api(`/groups/${pinFor.id}/base`, { method: 'POST', body: { baseId: pinBaseId } });
+      setPinFor(null);
+      alert(gr.baseUi.synced(res.added));
+      await refresh();
+      await refreshBases();
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : gr.errorGeneric);
+    } finally {
+      setBaseBusyId(null);
+    }
+  }
+  async function onSyncBase(g) {
+    setBaseBusyId(g.id);
+    try {
+      const res = await api(`/groups/${g.id}/base`, { method: 'POST', body: {} });
+      alert(gr.baseUi.synced(res.added));
+      await refreshBases();
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : gr.errorGeneric);
+    } finally {
+      setBaseBusyId(null);
+    }
+  }
+  async function onUnpinBase(g) {
+    if (!confirm(gr.baseUi.confirmUnpin)) return;
+    setBaseBusyId(g.id);
+    try {
+      await api(`/groups/${g.id}/base`, { method: 'DELETE' });
+      await refresh();
+      await refreshBases();
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : gr.errorGeneric);
+    } finally {
+      setBaseBusyId(null);
+    }
+  }
+
   function startEdit(g) {
     setEditingId(g.id);
     setForm({
@@ -79,6 +139,7 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
       tgChatId: g.tgChatId || '',
       teacherIds: g.teacherIds || [],
       sessions: (g.sessions.length ? g.sessions : [emptySession()]).map(normalizeSession),
+      baseId: null,
     });
     setFormError('');
     setShowForm(true);
@@ -122,11 +183,13 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
     }
     setBusy(true);
     try {
-      const body = { ...form, sessions: filled };
+      const { baseId: _ignored, ...rest } = form;
+      const body = { ...rest, sessions: filled };
       if (editingId) await api(`/groups/${editingId}`, { method: 'PATCH', body });
-      else await api('/groups', { method: 'POST', body });
+      else await api('/groups', { method: 'POST', body: { ...body, baseId: chosenBaseId || undefined } });
       setShowForm(false);
       await refresh();
+      await refreshBases();
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : gr.errorGeneric);
     } finally {
@@ -262,6 +325,21 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
             </div>
           </div>
 
+          {!editingId && (
+            <label className="field">
+              <span>{gr.baseUi.baseField}</span>
+              <select data-testid="group-base" value={chosenBaseId} onChange={(e) => setForm({ ...form, baseId: e.target.value })}>
+                <option value="">{gr.baseUi.baseNone}</option>
+                {formBases.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {baseLabel(b)} · {gr.baseUi.lessonsCount(b.lessonCount)}{b.id === suggestedId ? ` · ${gr.baseUi.baseSuggested}` : ''}
+                  </option>
+                ))}
+              </select>
+              <span className="section__note">{gr.baseUi.baseHint}</span>
+            </label>
+          )}
+
           <div className="field">
             <span>{gr.weeklySessions}</span>
             {form.sessions.map((s, i) => (
@@ -308,6 +386,31 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
         </Modal>
       )}
 
+      {pinFor && (
+        <Modal title={gr.baseUi.pinTitle(pinFor.name)} onClose={() => setPinFor(null)}>
+          <form className="panel-form" onSubmit={onPinBase}>
+            {bases.length === 0 ? (
+              <p className="section__note">{gr.baseUi.noBasesToPin}</p>
+            ) : (
+              <label className="field">
+                <span>{gr.baseUi.baseField}</span>
+                <select data-testid="pin-base" value={pinBaseId} onChange={(e) => setPinBaseId(e.target.value)} required>
+                  <option value="" disabled>—</option>
+                  {rankedBases(pinFor.level, pinFor.teacherIds).map((b) => (
+                    <option key={b.id} value={b.id}>{baseLabel(b)} · {gr.baseUi.lessonsCount(b.lessonCount)}</option>
+                  ))}
+                </select>
+                <span className="section__note">{gr.baseUi.baseHint}</span>
+              </label>
+            )}
+            <div className="panel-form__actions">
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setPinFor(null)}>{t('common.cancel')}</button>
+              <button type="submit" className="btn btn--primary btn--sm" data-testid="pin-base-confirm" disabled={!pinBaseId || baseBusyId === pinFor.id}>{gr.baseUi.pin}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
       {error && <div className="login__error" style={{ marginBottom: 14 }}>{error}</div>}
       {loading ? (
         <p className="section__note">{gr.loading}</p>
@@ -344,6 +447,22 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
                 ))}
                 {g.sessions.length === 0 && <li className="section__note">{gr.noSessions}</li>}
               </ul>
+
+              {canEdit && (
+                <div className="group-card__base" data-testid="group-base-row">
+                  {g.baseId && bases.some((b) => b.id === g.baseId) ? (
+                    <>
+                      <Tag scheme="good">{gr.baseUi.baseTag(bases.find((b) => b.id === g.baseId).name)}</Tag>
+                      <div className="row-actions" style={{ flexWrap: 'wrap' }}>
+                        <button type="button" className="btn btn--ghost btn--sm" disabled={baseBusyId === g.id} onClick={() => onSyncBase(g)}>{gr.baseUi.syncBase}</button>
+                        <button type="button" className="btn btn--ghost btn--sm" disabled={baseBusyId === g.id} onClick={() => onUnpinBase(g)}>{gr.baseUi.unpin}</button>
+                      </div>
+                    </>
+                  ) : (
+                    <button type="button" className="btn btn--ghost btn--sm" data-testid="group-pin-base" onClick={() => { setPinBaseId(''); setPinFor(g); }}>{gr.baseUi.pinBase}</button>
+                  )}
+                </div>
+              )}
 
               {canEdit && g.mode === 'online' && g.tgChatId && (
                 <div className="group-card__tg">

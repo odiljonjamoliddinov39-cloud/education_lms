@@ -57,7 +57,7 @@ function publicFile(f) {
 function lessonsForStudent(student) {
   return lessons
     .list()
-    .filter((l) => l.groupId === student.groupId)
+    .filter((l) => l.groupId === student.groupId && !l.baseOnly)
     .map((l) => ({
       id: l.id,
       period: l.period,

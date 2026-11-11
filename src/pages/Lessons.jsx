@@ -46,6 +46,10 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
   const [expanded, setExpanded] = useState(() => new Set());
   const [busyRatingId, setBusyRatingId] = useState(null);
   const [exporting, setExporting] = useState(false);
+  // Lessons seeded from a base but not started yet stay out of the way.
+  const [showBase, setShowBase] = useState(false);
+  const baseCount = lessons.filter((l) => l.baseOnly).length;
+  const shown = lessons.filter((l) => showBase || !l.baseOnly);
 
   async function onExport() {
     setExporting(true);
@@ -101,6 +105,17 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
     }
   }
 
+  // Tashkent date: starting a lesson gives it today's date, which also
+  // makes it visible to the group's students.
+  async function startToday(l) {
+    try {
+      await api(`/lessons/${l.id}`, { method: 'PATCH', body: { date: new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10) } });
+      await refresh();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
   async function onDelete(l) {
     if (!confirm(le.confirmDelete(l.topic))) return;
     try {
@@ -144,6 +159,11 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
     <div className="content">
       <div className="section__head">
         <span className="section__title">{le.title}</span>
+        {baseCount > 0 && (
+          <button className="btn btn--ghost btn--sm" data-testid="lessons-toggle-base" onClick={() => setShowBase((v) => !v)}>
+            {showBase ? tr.bases.hideBase : tr.bases.showBase(baseCount)}
+          </button>
+        )}
         {canEdit && (
           <button className="btn btn--ghost btn--sm" onClick={onExport} disabled={exporting}>
             <IconSheet /> {exporting ? t('common.exporting') : t('common.exportXlsx')}
@@ -230,10 +250,10 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
           <tbody>
             {loading ? (
               <tr><td colSpan={6} style={{ color: 'var(--muted)' }}>{le.loading}</td></tr>
-            ) : lessons.length === 0 ? (
+            ) : shown.length === 0 ? (
               <tr><td colSpan={6} style={{ color: 'var(--muted)' }}>{le.noLessons}</td></tr>
             ) : (
-              lessons.map((l) => {
+              shown.map((l) => {
                 const fileCount = l.materials?.length || 0;
                 return (
                   <tr key={l.id} data-lesson-row-id={l.id} className={highlightId === l.id ? 'search-highlight' : undefined}>
@@ -247,10 +267,17 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
                         {tr.files.count(fileCount)}
                       </button>
                     </td>
-                    <td><Tag scheme={l.status === 'published' ? 'good' : 'neutral'}>{l.status === 'published' ? le.statusPublished : le.statusDraft}</Tag></td>
+                    <td>
+                      {l.baseOnly ? (
+                        <span title={tr.bases.notStartedHint}><Tag scheme="warn">{tr.bases.notStarted}</Tag></span>
+                      ) : (
+                        <Tag scheme={l.status === 'published' ? 'good' : 'neutral'}>{l.status === 'published' ? le.statusPublished : le.statusDraft}</Tag>
+                      )}
+                    </td>
                     <td>
                       {canEdit && (
                         <div className="row-actions">
+                          {l.baseOnly && <button className="btn btn--ghost btn--sm" data-testid="lesson-start" onClick={() => startToday(l)}>{tr.bases.startToday}</button>}
                           <button className="iconbtn" title={t('common.edit')} onClick={() => startEdit(l)}><IconEdit /></button>
                           <button className="iconbtn" title={t('common.delete')} onClick={() => onDelete(l)}><IconTrash /></button>
                         </div>
@@ -264,7 +291,7 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
         </table>
       </div>
 
-      {lessons.filter((l) => expanded.has(l.id)).map((l) => (
+      {shown.filter((l) => expanded.has(l.id)).map((l) => (
         <div className="row-detail" key={l.id}>
           <div className="row-detail__head">{l.topic} — {groupName(l.groupId)}</div>
           <FileManager

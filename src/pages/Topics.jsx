@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Tag from '../components/Tag.jsx';
 import Modal from '../components/Modal.jsx';
+import LessonBases from '../components/LessonBases.jsx';
 import { IconPlus, IconEdit, IconTrash } from '../components/icons.jsx';
 
 const emptyForm = { name: '', level: '' };
@@ -14,6 +15,7 @@ export default function Topics() {
   const canEdit = Boolean(role?.permissions?.topics);
   const { t, tr } = useLanguage();
   const tp = tr.topics;
+  const [tab, setTab] = useState('bases');
 
   const { items: topics, loading, error, refresh } = useApiList('/topics');
 
@@ -64,8 +66,19 @@ export default function Topics() {
 
   return (
     <div className="content">
-      <div className="section__head">
+      <div className="section__head" style={{ marginBottom: 8 }}>
         <span className="section__title">{tp.title}</span>
+      </div>
+      <div className="filters" role="tablist">
+        {[['bases', tr.bases.tabBases], ['topics', tr.bases.tabTopics]].map(([key, label]) => (
+          <button key={key} role="tab" className="filter" data-testid={`topics-tab-${key}`} data-active={tab === key} aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>
+        ))}
+      </div>
+
+      {tab === 'bases' && <LessonBases canEdit={canEdit} canBuild={canEdit && Boolean(role?.unscoped)} />}
+
+      {tab === 'topics' && <>
+      <div className="section__head">
         {canEdit && (
           <button className="btn btn--primary btn--sm" onClick={startCreate}>
             <IconPlus /> {tp.addTopic}
@@ -129,6 +142,7 @@ export default function Topics() {
           </tbody>
         </table>
       </div>
+      </>}
     </div>
   );
 }

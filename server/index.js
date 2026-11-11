@@ -3,6 +3,7 @@ import { registerPlanRoutes } from './planCollections.js';
 import { registerPaymentRoutes, todayIso } from './payments.js';
 import { registerArchiveRoutes } from './archive.js';
 import { registerScheduleRoutes } from './schedule.js';
+import { registerLessonBaseRoutes, applyBaseToGroup, removeUnusedBaseLessons, lessonBases } from './lessonBases.js';
 import 'dotenv/config';
 import cors from 'cors';
 import express from 'express';
@@ -435,7 +436,8 @@ app.get('/api/groups/export', requireAuth, requirePermission('groups'), (req, re
 // picker: id, name, and role. Limited to roles that can actually hold
 // lessons (so e.g. a sales manager never shows up as an assignable
 // "teacher").
-app.get('/api/teachers', requireAuth, requirePermission('groups'), (req, res) => {
+// The Topics page needs the same picker (a lesson base belongs to a teacher).
+app.get('/api/teachers', requireAuth, (req, res, next) => (hasPermission(req.auth.role, 'topics') ? next() : requirePermission('groups')(req, res, next)), (req, res) => {
   const items = listUsers()
     .filter((u) => u.active && hasPermission(u.role, 'lessons'))
     .map((u) => ({ id: u.id, name: u.name, role: u.role }));
@@ -452,6 +454,7 @@ registerPaymentRoutes(app, {
   onDueDateChanged: (student, previousAccessStatus) => reactivateIfPaid(student, previousAccessStatus),
 });
 registerArchiveRoutes(app, { canManageGroup });
+registerLessonBaseRoutes(app, { canManageGroup });
 registerScheduleRoutes(app, { isScopedToOwnGroups, assignedGroupIds, canManageGroup });
 
 // Deliberately narrower than the picker above: the dashboard's "Teachers"
@@ -464,8 +467,9 @@ app.get('/api/teachers/count', requireAuth, requirePermission('groups'), (req, r
 });
 
 app.post('/api/groups', requireAuth, requirePermission('groups'), (req, res) => {
-  const { name, level, teacherIds, sessions, mode, tgChatId } = req.body || {};
+  const { name, level, teacherIds, sessions, mode, tgChatId, baseId } = req.body || {};
   if (!name || !level) return res.status(400).json({ error: 'Name and level are required' });
+  if (baseId && !lessonBases.get(baseId)) return res.status(400).json({ error: 'That lesson base no longer exists' });
   const row = groups.create({
     name,
     level,
@@ -474,7 +478,10 @@ app.post('/api/groups', requireAuth, requirePermission('groups'), (req, res) => 
     mode: mode === 'online' ? 'online' : 'offline',
     tgChatId: String(tgChatId || '').trim(),
     tgInviteLink: '',
+    baseId: baseId || '',
   });
+  // Pinned at creation: the base's lessons arrive as not-yet-taught lessons.
+  if (baseId) applyBaseToGroup(row, baseId);
   res.status(201).json({ item: withStudentCount(row) });
 });
 
@@ -597,7 +604,7 @@ app.delete('/api/groups/:id', requireAuth, requirePermission('groups'), (req, re
 
   const counts = {
     students: students.list().filter((s) => s.groupId === req.params.id).length,
-    lessons: lessons.list().filter((l) => l.groupId === req.params.id).length,
+    lessons: lessons.list().filter((l) => l.groupId === req.params.id && !l.baseOnly).length,
     homework: homework.list().filter((h) => h.groupId === req.params.id).length,
   };
   if (counts.students || counts.lessons || counts.homework) {
@@ -607,6 +614,7 @@ app.delete('/api/groups/:id', requireAuth, requirePermission('groups'), (req, re
     if (counts.homework) parts.push(`${counts.homework} homework assignment${counts.homework === 1 ? '' : 's'}`);
     return res.status(400).json({ error: `Cannot delete: still has ${parts.join(', ')} assigned to it` });
   }
+  removeUnusedBaseLessons(req.params.id);
   dismissChat(groups.get(req.params.id)?.tgChatId);
   groups.remove(req.params.id);
   res.status(204).end();
@@ -1085,7 +1093,7 @@ app.get('/api/lessons', requireAuth, requirePermission('lessons'), (req, res) =>
 });
 
 app.get('/api/lessons/export', requireAuth, requirePermission('lessons'), (req, res) => {
-  let items = lessons.list();
+  let items = lessons.list().filter((l) => !l.baseOnly);
   if (isScopedToOwnGroups(req.auth)) {
     const allowed = new Set(assignedGroupIds(req.auth.sub));
     items = items.filter((l) => allowed.has(l.groupId));
@@ -1182,7 +1190,13 @@ app.patch('/api/lessons/:id', requireAuth, requirePermission('lessons'), (req, r
     patch.groupId = groupId;
   }
   if (status !== undefined) patch.status = status === 'published' ? 'published' : 'draft';
-  res.json({ item: lessons.update(req.params.id, patch) });
+  // A lesson seeded from a base becomes a real lesson the moment it gets a
+  // date or is published: from then on students see it and the group is told.
+  const starting = existing.baseOnly && (patch.date || patch.status === 'published');
+  if (starting) patch.baseOnly = false;
+  const updated = lessons.update(req.params.id, patch);
+  if (starting) notifyGroup(updated.groupId, `📚 New lesson: "${updated.topic}"${updated.period ? ` — ${updated.period}` : ''}`);
+  res.json({ item: updated });
 });
 
 app.delete('/api/lessons/:id', requireAuth, requirePermission('lessons'), (req, res) => {
