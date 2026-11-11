@@ -1242,3 +1242,9 @@ button.topic-youtube-cover { padding:0; border:0; cursor:pointer; }
 .base-lesson__files { padding: 8px 0 4px 36px; }
 .group-card__base { border-top: 1px solid var(--line); padding-top: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 700px) { .base-lesson__files { padding-left: 0; } }
+
+/* Lessons list sectioned by teacher and level */
+tbody tr.lesson-section, tbody tr.lesson-section:hover { background: var(--surface-2); }
+.lesson-section td { padding: 8px 18px; }
+.lesson-section__btn { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; width: 100%; background: none; border: 0; padding: 4px 0; cursor: pointer; font: 600 13px 'IBM Plex Sans'; color: var(--ink); text-align: left; }
+.lesson-section__caret { color: var(--muted); width: 12px; }

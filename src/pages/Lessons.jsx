@@ -51,6 +51,31 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
   const baseCount = lessons.filter((l) => l.baseOnly).length;
   const shown = lessons.filter((l) => showBase || !l.baseOnly);
 
+  // The list is sectioned by the group's teacher, then level, so one teacher's
+  // lessons for one level sit together instead of being mixed with the rest.
+  const [collapsed, setCollapsed] = useState(() => new Set());
+  const sections = [];
+  {
+    const keyOf = (l) => {
+      const g = groups.find((x) => x.id === l.groupId);
+      const teacher = g?.teacherNames?.[0] || '';
+      const level = (g?.level || '').trim();
+      return { teacher, level, key: `${teacher}|${level.toLowerCase()}` };
+    };
+    const map = new Map();
+    for (const l of shown) {
+      const k = keyOf(l);
+      if (!map.has(k.key)) map.set(k.key, { ...k, rows: [] });
+      map.get(k.key).rows.push(l);
+    }
+    for (const sec of map.values()) {
+      sec.rows.sort((a, b) => groupName(a.groupId).localeCompare(groupName(b.groupId)) || String(a.date || a.createdAt || '').localeCompare(String(b.date || b.createdAt || '')));
+      sections.push(sec);
+    }
+    sections.sort((a, b) => (a.teacher || '\uffff').localeCompare(b.teacher || '\uffff') || a.level.localeCompare(b.level));
+  }
+  const toggleSection = (key) => setCollapsed((prev) => { const n = new Set(prev); n.has(key) ? n.delete(key) : n.add(key); return n; });
+
   async function onExport() {
     setExporting(true);
     try {
@@ -253,7 +278,18 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
             ) : shown.length === 0 ? (
               <tr><td colSpan={6} style={{ color: 'var(--muted)' }}>{le.noLessons}</td></tr>
             ) : (
-              shown.map((l) => {
+              sections.map((sec) => [
+                <tr key={`sec-${sec.key}`} className="lesson-section" data-testid="lesson-section">
+                  <td colSpan={6}>
+                    <button type="button" className="lesson-section__btn" aria-expanded={!collapsed.has(sec.key)} onClick={() => toggleSection(sec.key)}>
+                      <span className="lesson-section__caret">{collapsed.has(sec.key) ? '▸' : '▾'}</span>
+                      <strong>{sec.teacher || tr.bases.noTeacher}</strong>
+                      {sec.level && <Tag scheme="accent">{sec.level}</Tag>}
+                      <span className="section__note">{tr.bases.lessonsCount(sec.rows.length)}</span>
+                    </button>
+                  </td>
+                </tr>,
+                ...(collapsed.has(sec.key) ? [] : sec.rows.map((l) => {
                 const fileCount = l.materials?.length || 0;
                 return (
                   <tr key={l.id} data-lesson-row-id={l.id} className={highlightId === l.id ? 'search-highlight' : undefined}>
@@ -285,7 +321,8 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
                     </td>
                   </tr>
                 );
-              })
+              }))
+              ])
             )}
           </tbody>
         </table>

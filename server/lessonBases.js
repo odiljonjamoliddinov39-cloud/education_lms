@@ -7,6 +7,7 @@ import { findById } from './store.js';
 import { groups, lessons } from './entities.js';
 import { hasPermission, isUnscopedRole } from './roles.js';
 import { registerFileRoutes, UPLOAD_DIR, deleteStoredFile } from './uploads.js';
+import { getSetting, setSetting } from './settings.js';
 
 // Lesson bases: a reusable folder of lessons (topic + period + materials) for
 // one teacher at one level. When a teacher opens a new group, the base is
@@ -110,6 +111,49 @@ export function planAutoBases() {
     groupNames: [...b.groupNames],
     topics: [...b.topics.values()].map((t) => ({ topic: t.topic, period: t.period, materials: [...t.materials.values()] })),
   }));
+}
+
+// Creates (or tops up) one base per teacher and level from the lessons already
+// entered. preview: only report. Safe to run again: only missing topics are added.
+export function buildBasesFromLessons({ preview = false } = {}) {
+  const plan = planAutoBases();
+  const report = [];
+  for (const p of plan) {
+    let base = lessonBases.list().find((b) => b.autoKey === p.key);
+    const existing = base ? baseLessonsOf(base.id) : [];
+    const known = new Set(existing.map((l) => norm(l.topic)));
+    const fresh = p.topics.filter((t) => !known.has(norm(t.topic)));
+    report.push({
+      teacherName: p.teacherName, level: p.level, groups: p.groupNames,
+      lessons: p.topics.length, adding: fresh.length, files: fresh.reduce((n, t) => n + t.materials.length, 0), existed: Boolean(base),
+    });
+    if (preview || fresh.length === 0) continue;
+    if (!base) {
+      base = lessonBases.create({
+        name: `${p.teacherName || 'No teacher'} · ${p.level}`, level: p.level, teacherId: p.teacherId,
+        teacherName: p.teacherName, source: 'auto', autoKey: p.key,
+      });
+    }
+    let order = existing.reduce((n, l) => Math.max(n, (l.order ?? 0) + 1), 0);
+    for (const t of fresh) {
+      baseLessons.create({ baseId: base.id, order: order++, period: t.period, topic: t.topic, materials: cloneMaterials(t.materials) });
+    }
+  }
+  return {
+    preview, folders: report.length, created: report.filter((r) => !r.existed && r.adding).length,
+    lessons: report.reduce((n, r) => n + r.adding, 0), report,
+  };
+}
+
+// One-time, at startup: the first time the server runs with lessons in it, the
+// bases are built so the Topics page is not empty. Deleting a base afterwards
+// is respected (it is not rebuilt); the button on the Topics page still works.
+export function buildBasesOnceAtStartup() {
+  if (getSetting('lessonBasesBuilt')) return;
+  if (!lessons.list().some((l) => !l.baseOnly && clean(l.topic))) return;
+  const r = buildBasesFromLessons();
+  setSetting('lessonBasesBuilt', new Date().toISOString());
+  console.log(`[lesson-bases] built ${r.created} base(s) with ${r.lessons} lesson(s) from the existing lessons`);
 }
 
 function baseSummary(b, pinned) {
@@ -236,33 +280,7 @@ export function registerLessonBaseRoutes(app, { canManageGroup }) {
   // it only adds topics a folder does not have yet.
   app.post('/api/lesson-bases/build-from-lessons', requireAuth, manage, unscopedOnly, (req, res) => {
     const preview = req.query.preview === '1' || req.body?.preview === true;
-    const plan = planAutoBases();
-    const report = [];
-    for (const p of plan) {
-      let base = lessonBases.list().find((b) => b.autoKey === p.key);
-      const existing = base ? baseLessonsOf(base.id) : [];
-      const known = new Set(existing.map((l) => norm(l.topic)));
-      const fresh = p.topics.filter((t) => !known.has(norm(t.topic)));
-      report.push({
-        teacherName: p.teacherName, level: p.level, groups: p.groupNames,
-        lessons: p.topics.length, adding: fresh.length, files: fresh.reduce((n, t) => n + t.materials.length, 0), existed: Boolean(base),
-      });
-      if (preview || fresh.length === 0) continue;
-      if (!base) {
-        base = lessonBases.create({
-          name: `${p.teacherName || 'No teacher'} · ${p.level}`, level: p.level, teacherId: p.teacherId,
-          teacherName: p.teacherName, source: 'auto', autoKey: p.key,
-        });
-      }
-      let order = existing.reduce((n, l) => Math.max(n, (l.order ?? 0) + 1), 0);
-      for (const t of fresh) {
-        baseLessons.create({ baseId: base.id, order: order++, period: t.period, topic: t.topic, materials: cloneMaterials(t.materials) });
-      }
-    }
-    res.json({
-      preview, folders: report.length, created: report.filter((r) => !r.existed && r.adding).length,
-      lessons: report.reduce((n, r) => n + r.adding, 0), report,
-    });
+    res.json(buildBasesFromLessons({ preview }));
   });
 
   // ---- pin / sync / unpin on a group

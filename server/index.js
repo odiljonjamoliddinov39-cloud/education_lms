@@ -3,7 +3,7 @@ import { registerPlanRoutes } from './planCollections.js';
 import { registerPaymentRoutes, todayIso } from './payments.js';
 import { registerArchiveRoutes } from './archive.js';
 import { registerScheduleRoutes } from './schedule.js';
-import { registerLessonBaseRoutes, applyBaseToGroup, removeUnusedBaseLessons, lessonBases } from './lessonBases.js';
+import { registerLessonBaseRoutes, applyBaseToGroup, removeUnusedBaseLessons, lessonBases, buildBasesOnceAtStartup } from './lessonBases.js';
 import 'dotenv/config';
 import cors from 'cors';
 import express from 'express';
@@ -455,6 +455,7 @@ registerPaymentRoutes(app, {
 });
 registerArchiveRoutes(app, { canManageGroup });
 registerLessonBaseRoutes(app, { canManageGroup });
+buildBasesOnceAtStartup();
 registerScheduleRoutes(app, { isScopedToOwnGroups, assignedGroupIds, canManageGroup });
 
 // Deliberately narrower than the picker above: the dashboard's "Teachers"
