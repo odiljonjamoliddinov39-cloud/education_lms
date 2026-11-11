@@ -43,7 +43,8 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
   const topicsForGroup = topics
     .filter((top) => !top.level || !selectedGroup?.level || top.level.toLowerCase() === selectedGroup.level.toLowerCase())
     .sort((a, b) => a.name.localeCompare(b.name));
-  const [expanded, setExpanded] = useState(() => new Set());
+  // The lesson whose materials and attendance are open, shown as a popup.
+  const [detailId, setDetailId] = useState(null);
   const [busyRatingId, setBusyRatingId] = useState(null);
   const [exporting, setExporting] = useState(false);
   // Lessons seeded from a base but not started yet stay out of the way.
@@ -151,13 +152,7 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
     }
   }
 
-  function toggleExpand(id) {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-  }
+  const toggleExpand = (id) => setDetailId(id);
 
   async function markAttendance(lesson, studentId, present) {
     try {
@@ -328,9 +323,8 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
         </table>
       </div>
 
-      {shown.filter((l) => expanded.has(l.id)).map((l) => (
-        <div className="row-detail" key={l.id}>
-          <div className="row-detail__head">{l.topic} — {groupName(l.groupId)}</div>
+      {lessons.filter((l) => l.id === detailId).map((l) => (
+        <Modal key={l.id} wide title={`${l.topic} — ${groupName(l.groupId)}`} onClose={() => setDetailId(null)}>
           <FileManager
             basePath="lessons"
             recordId={l.id}
@@ -388,7 +382,7 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
               );
             })}
           </div>
-        </div>
+        </Modal>
       ))}
     </div>
   );

@@ -4,6 +4,7 @@ import { useApiList } from '../hooks/useApiList.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Avatar from '../components/Avatar.jsx';
+import Modal from '../components/Modal.jsx';
 import Tag from '../components/Tag.jsx';
 import { IconPlus, IconCheckCircle, IconX } from '../components/icons.jsx';
 
@@ -168,13 +169,14 @@ export default function Events() {
       <div className="section__head">
         <span className="section__title">{ev.title}</span>
         {canCreate && (
-          <button className="btn btn--primary btn--sm" onClick={() => setShowForm((v) => !v)}>
+          <button className="btn btn--primary btn--sm" onClick={() => setShowForm(true)}>
             <IconPlus /> {ev.newEvent}
           </button>
         )}
       </div>
 
       {showForm && (
+        <Modal title={ev.newEvent} onClose={() => setShowForm(false)}>
         <form className="panel-form" onSubmit={onSubmit}>
           <div className="panel-form__grid">
             <label className="field" style={{ gridColumn: 'span 2' }}>
@@ -196,6 +198,7 @@ export default function Events() {
             <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>{busy ? t('common.saving') : ev.create}</button>
           </div>
         </form>
+        </Modal>
       )}
 
       {error && <div className="login__error" style={{ marginBottom: 14 }}>{error}</div>}

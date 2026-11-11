@@ -113,7 +113,8 @@ export default function Homework() {
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [expanded, setExpanded] = useState(() => new Set());
+  // The assignment whose attachments and submissions are open, shown as a popup.
+  const [detailId, setDetailId] = useState(null);
   const [expandedSubmissions, setExpandedSubmissions] = useState(() => new Set());
   const [exporting, setExporting] = useState(false);
 
@@ -174,13 +175,7 @@ export default function Homework() {
     }
   }
 
-  function toggleExpand(id) {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-  }
+  const toggleExpand = (id) => setDetailId(id);
 
   function toggleSubmissionDetail(hwId, studentId) {
     const key = `${hwId}:${studentId}`;
@@ -297,9 +292,8 @@ export default function Homework() {
         </table>
       </div>
 
-      {homework.filter((hw) => expanded.has(hw.id)).map((hw) => (
-        <div className="row-detail" key={hw.id}>
-          <div className="row-detail__head">{hw.title} — {groupName(hw.groupId)}</div>
+      {homework.filter((hw) => hw.id === detailId).map((hw) => (
+        <Modal key={hw.id} wide title={`${hw.title} — ${groupName(hw.groupId)}`} onClose={() => setDetailId(null)}>
           <FileManager
             basePath="homework"
             recordId={hw.id}
@@ -354,7 +348,7 @@ export default function Homework() {
               );
             })}
           </div>
-        </div>
+        </Modal>
       ))}
     </div>
   );

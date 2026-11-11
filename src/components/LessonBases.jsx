@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
@@ -19,11 +19,6 @@ export default function LessonBases({ canEdit, canBuild }) {
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
   const [build, setBuild] = useState(null); // null | { loading, report, error, done }
-  const detailRef = useRef(null);
-
-  useEffect(() => {
-    if (openId) detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [openId]);
 
   // Folders grouped under their teacher.
   const byTeacher = [];
@@ -204,15 +199,13 @@ export default function LessonBases({ canEdit, canBuild }) {
       )}
 
       {openId && bases.some((x) => x.id === openId) && (
-        <div ref={detailRef}>
-          <BaseDetail baseId={openId} canEdit={canEdit} onChanged={refresh} />
-        </div>
+        <BaseDetail baseId={openId} canEdit={canEdit} onChanged={refresh} onClose={() => setOpenId(null)} />
       )}
     </>
   );
 }
 
-function BaseDetail({ baseId, canEdit, onChanged }) {
+function BaseDetail({ baseId, canEdit, onChanged, onClose }) {
   const { t, tr } = useLanguage();
   const b = tr.bases;
   const [data, setData] = useState(null);
@@ -260,18 +253,23 @@ function BaseDetail({ baseId, canEdit, onChanged }) {
 
   const toggle = (id) => setExpanded((prev) => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
-  if (!data) return <p className="section__note">{b.loading}</p>;
-  if (data.error) return <div className="login__error">{data.error}</div>;
+  if (!data || data.error) {
+    return (
+      <Modal wide title={b.open} onClose={onClose}>
+        {data?.error ? <div className="login__error">{data.error}</div> : <p className="section__note">{b.loading}</p>}
+      </Modal>
+    );
+  }
   return (
-    <div className="row-detail" data-testid="base-detail">
-      <div className="row-detail__head" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <span style={{ flex: 1, minWidth: 160 }}>{data.item.name}</span>
-        {canEdit && (
+    <Modal wide title={data.item.name} onClose={onClose}>
+    <div data-testid="base-detail">
+      {canEdit && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}>
           <button className="btn btn--primary btn--sm" data-testid="base-add-lesson" onClick={() => { setFormError(''); setForm({ period: '', topic: '' }); }}>
             <IconPlus /> {b.addLesson}
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {form && (
         <Modal title={form.id ? b.editLesson : b.addLesson} onClose={() => setForm(null)}>
@@ -296,9 +294,9 @@ function BaseDetail({ baseId, canEdit, onChanged }) {
       )}
 
       {data.lessons.length === 0 ? (
-        <p className="section__note" style={{ padding: 18, margin: 0 }}>{b.emptyBase}</p>
+        <p className="section__note" style={{ margin: 0 }}>{b.emptyBase}</p>
       ) : (
-        <div style={{ padding: '4px 18px 14px' }}>
+        <div>
           {data.lessons.map((l, i) => (
             <div className="base-lesson" key={l.id} data-base-lesson-id={l.id}>
               <div className="base-lesson__row">
@@ -323,5 +321,6 @@ function BaseDetail({ baseId, canEdit, onChanged }) {
         </div>
       )}
     </div>
+    </Modal>
   );
 }

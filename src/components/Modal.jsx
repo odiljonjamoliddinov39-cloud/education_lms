@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import { IconX } from './icons.jsx';
+import { useEscapeClose } from '../lib/escapeStack.js';
 
 // Generic popup dialog for edit/create forms and similar panels that
 // used to render inline at the top of a page — so clicking an action on
@@ -9,16 +9,8 @@ import { IconX } from './icons.jsx';
 export default function Modal({ title, onClose, children, wide }) {
   const { tr } = useLanguage();
 
-  // The key listener is added once and always calls the latest onClose. Re-adding
-  // it on every render could drop an Escape that arrives while another listener
-  // (a popup, say) is re-rendering the page in the same keypress.
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    function onKey(e) { if (e.key === 'Escape') closeRef.current?.(); }
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  // Escape closes only the popup on top (see escapeStack).
+  useEscapeClose(onClose);
 
   // Rendered on <body>: the dashboard's glass cards use backdrop-filter, which
   // would otherwise turn a card into the frame of reference for this fixed overlay.

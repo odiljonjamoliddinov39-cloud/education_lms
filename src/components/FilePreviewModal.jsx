@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEscapeClose } from '../lib/escapeStack.js';
 import { downloadFile, fetchArrayBuffer, fetchBlobUrl } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import { IconDownload, IconFile, IconX } from './icons.jsx';
@@ -68,11 +69,7 @@ export default function FilePreviewModal({ file, downloadPath, youtube, onClose 
     };
   }, [file, downloadPath]);
 
-  useEffect(() => {
-    function onKey(e) { if (e.key === 'Escape') onClose(); }
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useEscapeClose(onClose);
 
   if (!file && !youtube) return null;
 
