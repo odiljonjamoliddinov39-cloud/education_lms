@@ -9,7 +9,7 @@ import PasswordInput from '../components/PasswordInput.jsx';
 import Modal from '../components/Modal.jsx';
 import { IconPlus, IconTrash, IconEdit, IconLock } from '../components/icons.jsx';
 
-const SECTIONS = ['students', 'payments', 'admissions', 'groups', 'lessons', 'topics', 'lessonplans', 'homework', 'ratings', 'team', 'messages', 'events'];
+const SECTIONS = ['students', 'payments', 'schedule', 'admissions', 'groups', 'lessons', 'topics', 'lessonplans', 'homework', 'ratings', 'team', 'messages', 'events'];
 
 function initialsFor(name) {
   return name
@@ -37,7 +37,13 @@ function RoleForm({ initial, onCancel, onSaved, tm, t }) {
   const isEdit = Boolean(initial.id);
 
   function toggleSection(section) {
-    setForm((f) => ({ ...f, permissions: { ...f.permissions, [section]: !f.permissions[section] } }));
+    setForm((f) => {
+      const on = !f.permissions[section];
+      const permissions = { ...f.permissions, [section]: on };
+      // Anyone who works with students gets the timetable too; it can still be unticked.
+      if (section === 'students' && on && SECTIONS.includes('schedule')) permissions.schedule = true;
+      return { ...f, permissions };
+    });
   }
 
   async function onSubmit(e) {

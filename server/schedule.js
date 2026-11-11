@@ -229,6 +229,13 @@ function validateConfig(body) {
 export function registerScheduleRoutes(app, { isScopedToOwnGroups, assignedGroupIds, canManageGroup }) {
   const guard = (req, res, next) => (hasPermission(req.auth.role, 'schedule') ? next() : res.status(403).json({ error: 'You do not have permission to do that' }));
   const gates = [requireAuth, guard];
+  // Days, time rows, rooms and teachers' online/offline status are academy-wide,
+  // so only roles that see every group may change them. A role limited to its
+  // own groups still gets the board and can place lessons of its own groups.
+  const setupGuard = (req, res, next) => (isScopedToOwnGroups(req.auth)
+    ? res.status(403).json({ error: 'Only roles that see every group can change the timetable setup.' })
+    : next());
+  const setupGates = [requireAuth, guard, setupGuard];
   const modeParam = (req) => (MODES.includes(req.query.mode || req.body?.mode) ? (req.query.mode || req.body.mode) : 'offline');
 
   // ----- the board -----
@@ -244,7 +251,7 @@ export function registerScheduleRoutes(app, { isScopedToOwnGroups, assignedGroup
   });
 
   // ----- days and time rows -----
-  app.put('/api/schedule/config', ...gates, (req, res) => {
+  app.put('/api/schedule/config', ...setupGates, (req, res) => {
     const mode = modeParam(req);
     const v = validateConfig(req.body);
     if (v.error) return res.status(400).json({ error: v.error });
@@ -405,7 +412,7 @@ export function registerScheduleRoutes(app, { isScopedToOwnGroups, assignedGroup
   function roomUse(room) {
     return groups.list().filter((g) => (g.sessions || []).some((s) => s.roomId === room.id || norm(s.room) === norm(room.name)));
   }
-  app.get('/api/schedule/rooms', ...gates, (_req, res) => {
+  app.get('/api/schedule/rooms', ...setupGates, (_req, res) => {
     const list = rooms.list();
     const known = new Set(list.map((r) => norm(r.name)));
     const suggestions = new Set();
@@ -415,13 +422,13 @@ export function registerScheduleRoutes(app, { isScopedToOwnGroups, assignedGroup
     }
     res.json({ items: list.map((r) => ({ ...r, usedBy: roomUse(r).length })), suggestions: [...suggestions].sort() });
   });
-  app.post('/api/schedule/rooms', ...gates, (req, res) => {
+  app.post('/api/schedule/rooms', ...setupGates, (req, res) => {
     const name = cleanName(req.body?.name);
     if (!name) return res.status(400).json({ error: 'Room name is required' });
     if (rooms.list().some((r) => norm(r.name) === norm(name))) return res.status(409).json({ error: 'A room with this name already exists' });
     res.status(201).json({ item: rooms.create({ name }) });
   });
-  app.patch('/api/schedule/rooms/:id', ...gates, (req, res) => {
+  app.patch('/api/schedule/rooms/:id', ...setupGates, (req, res) => {
     const room = rooms.get(req.params.id);
     if (!room) return res.status(404).json({ error: 'Room not found' });
     const name = cleanName(req.body?.name);
@@ -433,7 +440,7 @@ export function registerScheduleRoutes(app, { isScopedToOwnGroups, assignedGroup
     }
     res.json({ item: rooms.update(room.id, { name }) });
   });
-  app.delete('/api/schedule/rooms/:id', ...gates, (req, res) => {
+  app.delete('/api/schedule/rooms/:id', ...setupGates, (req, res) => {
     const room = rooms.get(req.params.id);
     if (!room) return res.status(404).json({ error: 'Room not found' });
     const used = roomUse(room);
@@ -443,7 +450,7 @@ export function registerScheduleRoutes(app, { isScopedToOwnGroups, assignedGroup
   });
 
   // ----- teachers' online / offline status -----
-  app.get('/api/schedule/teachers', ...gates, (_req, res) => {
+  app.get('/api/schedule/teachers', ...setupGates, (_req, res) => {
     const all = groups.list();
     const items = listUsers()
       .filter((u) => u.active && (getRole(u.role)?.name === 'Teacher' || u.teachingMode || all.some((g) => (g.teacherIds || []).includes(u.id))))
@@ -451,7 +458,7 @@ export function registerScheduleRoutes(app, { isScopedToOwnGroups, assignedGroup
       .sort((a, b) => a.name.localeCompare(b.name));
     res.json({ items });
   });
-  app.put('/api/schedule/teachers/:id', ...gates, (req, res) => {
+  app.put('/api/schedule/teachers/:id', ...setupGates, (req, res) => {
     const user = findById(req.params.id);
     if (!user) return res.status(404).json({ error: 'Account not found' });
     const mode = req.body?.teachingMode || '';

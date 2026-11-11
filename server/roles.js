@@ -97,6 +97,20 @@ export function seedDefaultRoles() {
     }
     setSetting('migrationSalesSchedule', true);
   }
+
+  // Everyone who works with students should see the timetable: every role that
+  // has the Students permission gets the Lesson timetable permission, once. An
+  // admin can still turn it off for a role afterwards. (A role that only sees
+  // its own groups gets a read-only board of its own groups; changing the
+  // timetable setup stays with roles that see every group.)
+  if (!getSetting('migrationStudentsSchedule')) {
+    for (const role of roles.list()) {
+      if (role.permissions?.students && !role.permissions?.schedule) {
+        roles.update(role.id, { permissions: { ...role.permissions, schedule: true } });
+      }
+    }
+    setSetting('migrationStudentsSchedule', true);
+  }
 }
 
 export function listRoles() {
@@ -106,7 +120,10 @@ export function getRole(id) {
   return roles.get(id);
 }
 export function createRole({ name, permissions, unscoped }) {
-  return roles.create({ name, locked: false, unscoped: Boolean(unscoped), permissions: normalizePermissions(permissions) });
+  // A new role with Students gets the timetable too, unless the caller says otherwise.
+  const given = permissions && typeof permissions === 'object' ? { ...permissions } : permissions;
+  if (given && given.students && given.schedule === undefined) given.schedule = true;
+  return roles.create({ name, locked: false, unscoped: Boolean(unscoped), permissions: normalizePermissions(given) });
 }
 export function updateRole(id, patch) {
   return roles.update(id, patch);

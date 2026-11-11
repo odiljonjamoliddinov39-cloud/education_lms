@@ -399,7 +399,7 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
       </div>
 
       {canSchedule ? (
-        <ScheduleBoard canEdit />
+        <ScheduleBoard canEdit canSetup={Boolean(role?.unscoped)} />
       ) : (
       <div className="card" style={{ marginBottom: 20 }}>
         <div className="card__head">

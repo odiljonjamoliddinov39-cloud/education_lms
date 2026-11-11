@@ -89,7 +89,7 @@ function useIsPhone() {
   return phone;
 }
 
-export default function ScheduleBoard({ canEdit }) {
+export default function ScheduleBoard({ canEdit, canSetup = false }) {
   const { tr } = useLanguage();
   const k = tr.schedule;
   const [mode, setMode] = useState('offline');
@@ -179,7 +179,7 @@ export default function ScheduleBoard({ canEdit }) {
         >
           <span>{k.freeView}</span><span className="sched-toggle__tick">{free ? '✓' : ''}</span>
         </button>
-        {canEdit && <button type="button" className="btn btn--sm sched-edit" data-testid="sched-edit" onClick={() => { dismiss(); setEditing(true); }}>{k.edit} »</button>}
+        {canSetup && <button type="button" className="btn btn--sm sched-edit" data-testid="sched-edit" onClick={() => { dismiss(); setEditing(true); }}>{k.edit} »</button>}
       </div>
 
       {error && <div className="login__error" style={{ margin: 12 }}>{error}</div>}
@@ -284,7 +284,7 @@ export default function ScheduleBoard({ canEdit }) {
                   <span className="mono">{u.time || '—'}</span>
                   <span className="section__note">{k.unplaced.days}: {u.days.map((d) => k.daysShort[idx(d)]).join(', ')}</span>
                   <Tag scheme={u.reason === 'unreadable' ? 'bad' : 'warn'}>{u.reason === 'unreadable' ? k.unplaced.unreadable : k.unplaced.noRow}</Tag>
-                  {canEdit && u.suggestion && (
+                  {canSetup && u.suggestion && (
                     <button type="button" className="btn btn--ghost btn--sm" onClick={() => addSuggestedRow(u)}>{k.unplaced.addRow(`${u.suggestion.start}–${u.suggestion.end}`)}</button>
                   )}
                 </div>
@@ -295,7 +295,7 @@ export default function ScheduleBoard({ canEdit }) {
       )}
 
       {placing && <PlaceModal mode={mode} target={placing} rooms={data?.rooms || []} onClose={() => setPlacing(null)} onDone={async () => { setPlacing(null); setSelected(null); await load(); }} />}
-      {editing && data && createPortal(<ScheduleEditor mode={mode} data={data} onClose={() => { setEditing(false); load(); }} onSaved={setData} />, document.body)}
+      {canSetup && editing && data && createPortal(<ScheduleEditor mode={mode} data={data} onClose={() => { setEditing(false); load(); }} onSaved={setData} />, document.body)}
     </div>
   );
 }
