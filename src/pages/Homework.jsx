@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { api, ApiError, downloadFile } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
 import { computeProgress } from '../lib/progress.js';
@@ -11,7 +11,7 @@ import FilePreviewModal from '../components/FilePreviewModal.jsx';
 import Modal from '../components/Modal.jsx';
 import { IconPlus, IconEdit, IconTrash, IconDownload, IconSheet } from '../components/icons.jsx';
 
-const emptyForm = { title: '', groupId: '', assignedDate: '', dueDate: '' };
+const emptyForm = { title: '', groupId: '', assignedDate: '', dueDate: '', topic: '' };
 
 function SubmissionDetail({ hw, student, submission, onSaved }) {
   const { t, tr } = useLanguage();
@@ -118,6 +118,26 @@ export default function Homework() {
   const [expandedSubmissions, setExpandedSubmissions] = useState(() => new Set());
   const [exporting, setExporting] = useState(false);
 
+  // Topics added beforehand for the chosen group (its lessons, its pinned base,
+  // the shared topic list), offered in the form; picking one fills the title.
+  const [topicOptions, setTopicOptions] = useState([]);
+  const [ownTopic, setOwnTopic] = useState(false);
+  const [topicFilter, setTopicFilter] = useState('');
+  useEffect(() => {
+    if (!showForm || !form.groupId) { setTopicOptions([]); return undefined; }
+    let cancelled = false;
+    api(`/homework/topic-options?groupId=${encodeURIComponent(form.groupId)}`)
+      .then(({ items }) => { if (!cancelled) setTopicOptions(items); })
+      .catch(() => { if (!cancelled) setTopicOptions([]); });
+    return () => { cancelled = true; };
+  }, [showForm, form.groupId]);
+  function pickTopic(name) {
+    // A title that is empty, or still just the previous topic, follows the choice.
+    setForm((f) => ({ ...f, topic: name, title: !f.title || f.title === f.topic ? name : f.title }));
+  }
+  const topicsUsed = [...new Set(homework.map((h) => h.topic).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const visibleHomework = topicFilter ? homework.filter((h) => h.topic === topicFilter) : homework;
+
   async function onExport() {
     setExporting(true);
     try {
@@ -139,12 +159,14 @@ export default function Homework() {
   function startCreate() {
     setEditingId(null);
     setForm({ ...emptyForm, groupId: groups[0]?.id || '' });
+    setOwnTopic(false);
     setFormError('');
     setShowForm(true);
   }
   function startEdit(hw) {
     setEditingId(hw.id);
-    setForm({ title: hw.title, groupId: hw.groupId, assignedDate: hw.assignedDate, dueDate: hw.dueDate });
+    setForm({ title: hw.title, groupId: hw.groupId, assignedDate: hw.assignedDate, dueDate: hw.dueDate, topic: hw.topic || '' });
+    setOwnTopic(false);
     setFormError('');
     setShowForm(true);
   }
@@ -214,13 +236,9 @@ export default function Homework() {
         <Modal title={editingId ? form.title : hw_.newAssignment} onClose={() => setShowForm(false)}>
         <form className="panel-form" onSubmit={onSubmit}>
           <div className="panel-form__grid">
-            <label className="field" style={{ gridColumn: 'span 2' }}>
-              <span>{hw_.assignmentTitle}</span>
-              <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
-            </label>
             <label className="field">
               <span>{fl.group}</span>
-              <select value={form.groupId} onChange={(e) => setForm({ ...form, groupId: e.target.value })} required>
+              <select value={form.groupId} onChange={(e) => setForm({ ...form, groupId: e.target.value, topic: '' })} required>
                 <option value="" disabled>{fl.selectGroup}</option>
                 {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select>
@@ -232,6 +250,28 @@ export default function Homework() {
             <label className="field">
               <span>{hw_.dueDate}</span>
               <input value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} placeholder="Nov 8" required />
+            </label>
+            <div className="field" style={{ gridColumn: '1 / -1' }}>
+              <span>{tr.bases.hwTopic}</span>
+              {ownTopic || (form.topic && !topicOptions.some((o) => o.name === form.topic) && topicOptions.length > 0) ? (
+                <input data-testid="hw-topic-own" value={form.topic} placeholder={tr.bases.hwTopicOwn} onChange={(e) => setForm({ ...form, topic: e.target.value })} />
+              ) : (
+                <select data-testid="hw-topic" value={form.topic} onChange={(e) => pickTopic(e.target.value)}>
+                  <option value="">{tr.bases.hwNoTopic}</option>
+                  {[['group', tr.bases.hwGroupLessons], ['base', tr.bases.hwBaseLessons], ['bank', tr.bases.hwBank]].map(([src, label]) => {
+                    const opts = topicOptions.filter((o) => o.source === src);
+                    return opts.length ? <optgroup key={src} label={label}>{opts.map((o) => <option key={o.name} value={o.name}>{o.name}</option>)}</optgroup> : null;
+                  })}
+                </select>
+              )}
+              <button type="button" className="link-btn" style={{ marginTop: 4 }} onClick={() => setOwnTopic((v) => !v)}>
+                {ownTopic ? tr.bases.hwPickList : tr.bases.hwTypeOwn}
+              </button>
+              <span className="section__note">{tr.bases.hwTopicHint}</span>
+            </div>
+            <label className="field" style={{ gridColumn: '1 / -1' }}>
+              <span>{hw_.assignmentTitle}</span>
+              <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
             </label>
           </div>
           {formError && <div className="login__error">{formError}</div>}
@@ -247,6 +287,16 @@ export default function Homework() {
 
       {error && <div className="login__error" style={{ marginBottom: 14 }}>{error}</div>}
 
+      {topicsUsed.length > 0 && (
+        <div className="filters" style={{ alignItems: 'center' }}>
+          <span className="section__note">{tr.bases.hwTopicFilter}:</span>
+          <select data-testid="hw-topic-filter" value={topicFilter} onChange={(e) => setTopicFilter(e.target.value)} style={{ maxWidth: 320 }}>
+            <option value="">{tr.bases.hwAllTopics}</option>
+            {topicsUsed.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </div>
+      )}
+
       <div className="table-wrap">
         <table>
           <thead>
@@ -255,16 +305,17 @@ export default function Homework() {
           <tbody>
             {loading ? (
               <tr><td colSpan={7} style={{ color: 'var(--muted)' }}>{hw_.loading}</td></tr>
-            ) : homework.length === 0 ? (
+            ) : visibleHomework.length === 0 ? (
               <tr><td colSpan={7} style={{ color: 'var(--muted)' }}>{hw_.noAssignments}</td></tr>
             ) : (
-              homework.map((hw) => {
+              visibleHomework.map((hw) => {
                 const { done, total, pct } = progressFor(hw);
                 const [scheme, label] = statusFor(pct, hw_);
                 return (
                   <tr key={hw.id}>
                     <td className="who__name">
                       <button className="link-btn" onClick={() => toggleExpand(hw.id)}>{hw.title}</button>
+                      {hw.topic && hw.topic !== hw.title && <div className="section__note" data-testid="hw-topic-note">{hw.topic}</div>}
                     </td>
                     <td><Tag scheme="neutral">{groupName(hw.groupId)}</Tag></td>
                     <td className="date">{hw.assignedDate}</td>

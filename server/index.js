@@ -1293,6 +1293,7 @@ app.get('/api/homework/export', requireAuth, requirePermission('homework'), (req
     const submittedCount = roster.filter((s) => h.submissions?.[s.id]?.submitted).length;
     return {
       title: h.title,
+      topic: h.topic || '',
       group: groups.get(h.groupId)?.name || '',
       assignedDate: h.assignedDate,
       dueDate: h.dueDate,
@@ -1321,6 +1322,7 @@ app.get('/api/homework/export', requireAuth, requirePermission('homework'), (req
       name: 'Assignments',
       columns: [
         { header: 'Title', key: 'title', width: 26 },
+        { header: 'Topic', key: 'topic', width: 26 },
         { header: 'Group', key: 'group', width: 20 },
         { header: 'Assigned', key: 'assignedDate', width: 14 },
         { header: 'Due', key: 'dueDate', width: 14 },
@@ -1346,12 +1348,12 @@ app.get('/api/homework/export', requireAuth, requirePermission('homework'), (req
 
 
 app.post('/api/homework', requireAuth, requirePermission('homework'), (req, res) => {
-  const { title, groupId, assignedDate, dueDate } = req.body || {};
+  const { title, groupId, assignedDate, dueDate, topic } = req.body || {};
   if (!title || !groupId || !assignedDate || !dueDate) {
     return res.status(400).json({ error: 'Title, group, assigned date, and due date are required' });
   }
   if (!requireManageableGroup(req, groupId, res)) return;
-  const row = homework.create({ title, groupId, assignedDate, dueDate, submissions: {}, attachments: [] });
+  const row = homework.create({ title, groupId, assignedDate, dueDate, topic: String(topic || '').trim().slice(0, 300), submissions: {}, attachments: [] });
   notifyGroup(row.groupId, `📝 New assignment: "${row.title}" — due ${row.dueDate}`);
   res.status(201).json({ item: row });
 });
@@ -1360,9 +1362,10 @@ app.patch('/api/homework/:id', requireAuth, requirePermission('homework'), (req,
   const existing = homework.get(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Assignment not found' });
   if (!canManageGroup(req, existing.groupId)) return res.status(403).json({ error: 'You are not assigned to this group' });
-  const { title, groupId, assignedDate, dueDate } = req.body || {};
+  const { title, groupId, assignedDate, dueDate, topic } = req.body || {};
   const patch = {};
   if (title !== undefined) patch.title = title;
+  if (topic !== undefined) patch.topic = String(topic || '').trim().slice(0, 300);
   if (assignedDate !== undefined) patch.assignedDate = assignedDate;
   if (dueDate !== undefined) patch.dueDate = dueDate;
   if (groupId !== undefined) {

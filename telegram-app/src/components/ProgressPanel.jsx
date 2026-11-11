@@ -155,6 +155,7 @@ function HomeworkRow({ item, homeworkPath, onSubmissionUpdate, t }) {
       <div className="row">
         <div className="row-main">
           <span className="row-title">{item.title}</span>
+          {item.topic && item.topic !== item.title && <span className="row-sub">{item.topic}</span>}
           <span className="row-sub">{t('homework.due')}: {item.dueDate}</span>
         </div>
         <span className={`pill ${item.submitted ? 'good' : 'bad'}`}>

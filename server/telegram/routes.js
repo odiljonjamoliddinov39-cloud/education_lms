@@ -77,6 +77,7 @@ function homeworkForStudent(student) {
       return {
         id: h.id,
         title: h.title,
+        topic: h.topic || '',
         assignedDate: h.assignedDate,
         dueDate: h.dueDate,
         attachments: (h.attachments || []).map(publicFile),

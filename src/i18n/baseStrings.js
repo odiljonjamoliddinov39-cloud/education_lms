@@ -30,6 +30,10 @@ export const baseStrings = {
     // Lessons page
     notStarted: 'Not started', notStartedHint: 'From a base — hidden from students until you give it a date or publish it.',
     showBase: (n) => `Base lessons (${n})`, hideBase: 'Hide base lessons', startToday: 'Start today',
+    // Homework page
+    hwTopic: 'Topic', hwNoTopic: 'No topic', hwGroupLessons: 'This group’s lessons', hwBaseLessons: 'Lesson base', hwBank: 'Topic list',
+    hwTypeOwn: 'Type a different topic', hwPickList: 'Pick from the list', hwTopicHint: 'Pick a topic added beforehand — the title fills in for you. Optional.',
+    hwAllTopics: 'All topics', hwTopicFilter: 'Topic', hwTopicOwn: 'Topic name',
   },
   ru: {
     tabBases: 'Базы уроков', tabTopics: 'Список тем',
@@ -57,6 +61,9 @@ export const baseStrings = {
     unpin: 'Открепить', confirmUnpin: 'Открепить базу? Уроки, которые уже есть в группе, сохранятся.', noBasesToPin: 'Баз пока нет — создайте её на странице «Темы».',
     notStarted: 'Не начат', notStartedHint: 'Из базы — скрыт от студентов, пока вы не укажете дату или не опубликуете.',
     showBase: (n) => `Уроки из базы (${n})`, hideBase: 'Скрыть уроки из базы', startToday: 'Начать сегодня',
+    hwTopic: 'Тема', hwNoTopic: 'Без темы', hwGroupLessons: 'Уроки этой группы', hwBaseLessons: 'База уроков', hwBank: 'Список тем',
+    hwTypeOwn: 'Ввести другую тему', hwPickList: 'Выбрать из списка', hwTopicHint: 'Выберите заранее добавленную тему — название подставится само. Необязательно.',
+    hwAllTopics: 'Все темы', hwTopicFilter: 'Тема', hwTopicOwn: 'Название темы',
   },
   uz: {
     tabBases: 'Dars bazalari', tabTopics: 'Mavzular ro‘yxati',
@@ -84,5 +91,8 @@ export const baseStrings = {
     unpin: 'Ajratish', confirmUnpin: 'Baza ajratilsinmi? Guruhda bor darslar saqlanadi.', noBasesToPin: 'Hozircha baza yo‘q — uni «Mavzular» sahifasida yarating.',
     notStarted: 'Boshlanmagan', notStartedHint: 'Bazadan — sana qo‘ymaguncha yoki e’lon qilmaguncha talabalardan yashirin.',
     showBase: (n) => `Baza darslari (${n})`, hideBase: 'Baza darslarini yashirish', startToday: 'Bugun boshlash',
+    hwTopic: 'Mavzu', hwNoTopic: 'Mavzusiz', hwGroupLessons: 'Shu guruh darslari', hwBaseLessons: 'Dars bazasi', hwBank: 'Mavzular ro‘yxati',
+    hwTypeOwn: 'Boshqa mavzu kiritish', hwPickList: 'Ro‘yxatdan tanlash', hwTopicHint: 'Oldindan qo‘shilgan mavzuni tanlang — sarlavha o‘zi to‘ldiriladi. Majburiy emas.',
+    hwAllTopics: 'Barcha mavzular', hwTopicFilter: 'Mavzu', hwTopicOwn: 'Mavzu nomi',
   },
 };

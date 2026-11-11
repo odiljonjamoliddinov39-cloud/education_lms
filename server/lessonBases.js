@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createCollection } from './collection.js';
 import { requireAuth, requirePermission } from './auth.js';
 import { findById } from './store.js';
-import { groups, lessons } from './entities.js';
+import { groups, lessons, topics } from './entities.js';
 import { hasPermission, isUnscopedRole } from './roles.js';
 import { registerFileRoutes, UPLOAD_DIR, deleteStoredFile } from './uploads.js';
 import { getSetting, setSetting } from './settings.js';
@@ -281,6 +281,33 @@ export function registerLessonBaseRoutes(app, { canManageGroup }) {
   app.post('/api/lesson-bases/build-from-lessons', requireAuth, manage, unscopedOnly, (req, res) => {
     const preview = req.query.preview === '1' || req.body?.preview === true;
     res.json(buildBasesFromLessons({ preview }));
+  });
+
+
+  // ---- topics a homework assignment can be tied to
+  // Everything added beforehand for this group, best match first, no repeats:
+  // the group's own lessons (taught or seeded from a base), its pinned base,
+  // then the shared topic list for its level.
+  app.get('/api/homework/topic-options', requireAuth, requirePermission('homework'), (req, res) => {
+    const g = groups.get(String(req.query.groupId || ''));
+    if (!g) return res.status(404).json({ error: 'Group not found' });
+    if (!canManageGroup(req, g.id)) return res.status(403).json({ error: 'You are not assigned to this group' });
+    const seen = new Set();
+    const items = [];
+    const add = (name, source) => {
+      const n = clean(name, 300);
+      const k = norm(n);
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      items.push({ name: n, source });
+    };
+    for (const l of lessons.list().filter((x) => x.groupId === g.id)) add(l.topic, 'group');
+    if (g.baseId && lessonBases.get(g.baseId)) for (const bl of baseLessonsOf(g.baseId)) add(bl.topic, 'base');
+    const level = norm(g.level);
+    for (const t of topics.list().sort((a, b) => String(a.name).localeCompare(String(b.name)))) {
+      if (!t.level || norm(t.level) === level) add(t.name, 'bank');
+    }
+    res.json({ items });
   });
 
   // ---- pin / sync / unpin on a group
