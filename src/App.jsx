@@ -5,6 +5,7 @@ import Topbar from './components/Topbar.jsx';
 import Overview from './pages/Overview.jsx';
 import Students from './pages/Students.jsx';
 import TariffPlanning from './pages/TariffPlanning.jsx';
+import Finance from './pages/Finance.jsx';
 import Groups from './pages/Groups.jsx';
 import Lessons from './pages/Lessons.jsx';
 import Topics from './pages/Topics.jsx';
@@ -25,6 +26,7 @@ const PAGES = {
   overview: { navKey: 'overview', Component: Overview },
   students: { navKey: 'students', Component: Students },
   tariffs: { navKey: 'tariffs', Component: TariffPlanning },
+  finance: { navKey: 'finance', Component: Finance },
   groups: { navKey: 'groups', Component: Groups },
   lessons: { navKey: 'lessons', Component: Lessons },
   topics: { navKey: 'topics', Component: Topics },

@@ -122,6 +122,16 @@ export function IconSlides(props) {
     </svg>
   );
 }
+export function IconCoins(props) {
+  return (
+    <svg viewBox="0 0 20 20" {...base} {...props}>
+      <ellipse cx="8" cy="6" rx="5" ry="2.4" />
+      <path d="M3 6v4c0 1.3 2.2 2.4 5 2.4s5-1.1 5-2.4V6" />
+      <path d="M3 10v4c0 1.3 2.2 2.4 5 2.4 1.2 0 2.3-.2 3.2-.6" />
+      <circle cx="14" cy="13" r="3.2" />
+    </svg>
+  );
+}
 export function IconWallet(props) {
   return (
     <svg viewBox="0 0 20 20" {...base} {...props}>

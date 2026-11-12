@@ -4,6 +4,7 @@ import { requireAuth } from './auth.js';
 import { hasPermission } from './roles.js';
 import { findById } from './store.js';
 import { groups, students, isArchived, inactiveGroupIds } from './entities.js';
+import { LEVELS } from './levels.js';
 
 // Payments: tariffs, a lesson calendar per group and month, and each
 // student's account worked out from their payment deadline.
@@ -234,7 +235,6 @@ export function registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupI
     res.json({ items: tariffs.list().map((t) => ({ ...t, usedBy: groups.list().filter((g) => g.tariffId === t.id).length })) });
   });
   // The CEFR levels a tariff is for, as a range (an "A1-C2" tariff covers several).
-  const LEVELS = ['A0', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   function validLevels(body, existing) {
     let from = body.levelFrom !== undefined ? String(body.levelFrom || '').trim().toUpperCase() : (existing?.levelFrom || '');
     let to = body.levelTo !== undefined ? String(body.levelTo || '').trim().toUpperCase() : (existing?.levelTo || '');

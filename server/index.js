@@ -2,6 +2,8 @@ import { registerPlanBookRoutes } from './planBooks.js';
 import { registerPlanRoutes } from './planCollections.js';
 import { registerPaymentRoutes, todayIso } from './payments.js';
 import { registerArchiveRoutes } from './archive.js';
+import { registerFinanceRoutes } from './finance.js';
+import { LEVELS } from './levels.js';
 import { registerScheduleRoutes } from './schedule.js';
 import { registerLessonBaseRoutes, applyBaseToGroup, removeUnusedBaseLessons, lessonBases, buildBasesOnceAtStartup } from './lessonBases.js';
 import 'dotenv/config';
@@ -466,6 +468,7 @@ registerPaymentRoutes(app, {
 });
 registerArchiveRoutes(app, { canManageGroup });
 registerLessonBaseRoutes(app, { canManageGroup });
+registerFinanceRoutes(app);
 buildBasesOnceAtStartup();
 registerScheduleRoutes(app, { isScopedToOwnGroups, assignedGroupIds, canManageGroup });
 
@@ -480,7 +483,7 @@ app.get('/api/teachers/count', requireAuth, requirePermission('groups'), (req, r
 
 // A group's level is one of the CEFR levels. An older group that still carries
 // free text (e.g. "Level 2") keeps it until someone changes the level.
-const GROUP_LEVELS = ['A0', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+const GROUP_LEVELS = LEVELS;
 const cleanGroupLevel = (v) => String(v || '').trim().toUpperCase();
 
 // The switch and the two dates that say when a group is active (see groupStatus).
@@ -507,7 +510,7 @@ function groupActivityFields(body, existing) {
 app.post('/api/groups', requireAuth, requirePermission('groups'), (req, res) => {
   const { name, level, teacherIds, sessions, mode, tgChatId, baseId } = req.body || {};
   if (!name || !level) return res.status(400).json({ error: 'Name and level are required' });
-  if (!GROUP_LEVELS.includes(cleanGroupLevel(level))) return res.status(400).json({ error: `Pick a level from ${GROUP_LEVELS[0]} to ${GROUP_LEVELS[GROUP_LEVELS.length - 1]}` });
+  if (!GROUP_LEVELS.includes(cleanGroupLevel(level))) return res.status(400).json({ error: `Pick a level from the list (${GROUP_LEVELS.join(', ')})` });
   if (baseId && !lessonBases.get(baseId)) return res.status(400).json({ error: 'That lesson base no longer exists' });
   const activity = groupActivityFields(req.body || {}, null);
   if (activity.error) return res.status(400).json({ error: activity.error });
@@ -540,7 +543,7 @@ app.patch('/api/groups/:id', requireAuth, requirePermission('groups'), (req, res
     const next = cleanGroupLevel(level);
     // Saving other changes to a group with an older free-text level is fine; changing it needs a real level.
     if (next !== String(groups.get(req.params.id).level || '').trim().toUpperCase()) {
-      if (!GROUP_LEVELS.includes(next)) return res.status(400).json({ error: `Pick a level from ${GROUP_LEVELS[0]} to ${GROUP_LEVELS[GROUP_LEVELS.length - 1]}` });
+      if (!GROUP_LEVELS.includes(next)) return res.status(400).json({ error: `Pick a level from the list (${GROUP_LEVELS.join(', ')})` });
       patch.level = next;
     }
   }
@@ -798,6 +801,8 @@ app.post('/api/students', requireAuth, requirePermission('students'), (req, res)
     parentPhone: parentPhone || '',
     lastContact: lastContact || '',
     isTrial: Boolean(isTrial),
+    // Who added the student: the Finance section pays "per student added" from this.
+    createdBy: req.auth.sub,
   });
   if (row.paymentStatus === 'overdue') {
     createNotification({ type: 'payment_overdue', meta: { studentId: row.id, studentName: row.name, amountDue: row.amountDue }, actorId: req.auth.sub });

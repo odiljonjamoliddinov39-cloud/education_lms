@@ -3,6 +3,7 @@ import { archiveStrings } from './archiveStrings.js';
 import { scheduleStrings } from './scheduleStrings.js';
 import { baseStrings } from './baseStrings.js';
 import { activityStrings } from './activityStrings.js';
+import { financeStrings } from './financeStrings.js';
 
 export const LANGUAGES = [
   { code: 'en', label: 'EN' },
@@ -20,6 +21,7 @@ export const translations = {
       topics: 'Topics',
       lessonplans: 'Lesson Plans',
       tariffs: 'Tariff Planning',
+      finance: 'Finance',
       payments: 'Payments & Tariffs',
       schedule: 'Lesson timetable',
       homework: 'Homework',
@@ -244,6 +246,7 @@ export const translations = {
     schedule: scheduleStrings.en,
     bases: baseStrings.en,
     activity: activityStrings.en,
+    finance: financeStrings.en,
     topics: {
       title: 'Topics', addTopic: 'Add Topic', editTopic: 'Edit Topic',
       name: 'Topic name', level: 'Level', levelPlaceholder: 'e.g. B2 — leave blank for any level',
@@ -318,6 +321,7 @@ export const translations = {
       topics: 'Темы',
       lessonplans: 'Планы уроков',
       tariffs: 'Планирование тарифов',
+      finance: 'Финансы',
       payments: 'Платежи и тарифы',
       schedule: 'Расписание занятий',
       homework: 'Домашние задания',
@@ -542,6 +546,7 @@ export const translations = {
     schedule: scheduleStrings.ru,
     bases: baseStrings.ru,
     activity: activityStrings.ru,
+    finance: financeStrings.ru,
     topics: {
       title: 'Темы', addTopic: 'Добавить тему', editTopic: 'Редактировать тему',
       name: 'Название темы', level: 'Уровень', levelPlaceholder: 'напр. B2 — оставьте пустым для любого уровня',
@@ -613,6 +618,7 @@ export const translations = {
       topics: 'Mavzular',
       lessonplans: 'Dars planlari',
       tariffs: 'Tarif rejalashtirish',
+      finance: 'Moliya',
       payments: "To'lovlar va tariflar",
       schedule: 'Dars jadvali',
       homework: 'Uy vazifalari',
@@ -837,6 +843,7 @@ export const translations = {
     schedule: scheduleStrings.uz,
     bases: baseStrings.uz,
     activity: activityStrings.uz,
+    finance: financeStrings.uz,
     topics: {
       title: 'Mavzular', addTopic: "Mavzu qo'shish", editTopic: 'Mavzuni tahrirlash',
       name: 'Mavzu nomi', level: 'Daraja', levelPlaceholder: "masalan B2 — har qanday daraja uchun bo'sh qoldiring",
