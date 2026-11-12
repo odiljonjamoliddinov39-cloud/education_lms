@@ -467,13 +467,19 @@ app.get('/api/teachers/count', requireAuth, requirePermission('groups'), (req, r
   res.json({ count });
 });
 
+// A group's level is one of the CEFR levels. An older group that still carries
+// free text (e.g. "Level 2") keeps it until someone changes the level.
+const GROUP_LEVELS = ['A0', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+const cleanGroupLevel = (v) => String(v || '').trim().toUpperCase();
+
 app.post('/api/groups', requireAuth, requirePermission('groups'), (req, res) => {
   const { name, level, teacherIds, sessions, mode, tgChatId, baseId } = req.body || {};
   if (!name || !level) return res.status(400).json({ error: 'Name and level are required' });
+  if (!GROUP_LEVELS.includes(cleanGroupLevel(level))) return res.status(400).json({ error: `Pick a level from ${GROUP_LEVELS[0]} to ${GROUP_LEVELS[GROUP_LEVELS.length - 1]}` });
   if (baseId && !lessonBases.get(baseId)) return res.status(400).json({ error: 'That lesson base no longer exists' });
   const row = groups.create({
     name,
-    level,
+    level: cleanGroupLevel(level),
     teacherIds: Array.isArray(teacherIds) ? teacherIds : [],
     sessions: Array.isArray(sessions) ? sessions : [],
     mode: mode === 'online' ? 'online' : 'offline',
@@ -492,7 +498,14 @@ app.patch('/api/groups/:id', requireAuth, requirePermission('groups'), (req, res
   const { name, level, teacherIds, sessions, mode, tgChatId } = req.body || {};
   const patch = {};
   if (name !== undefined) patch.name = name;
-  if (level !== undefined) patch.level = level;
+  if (level !== undefined) {
+    const next = cleanGroupLevel(level);
+    // Saving other changes to a group with an older free-text level is fine; changing it needs a real level.
+    if (next !== String(groups.get(req.params.id).level || '').trim().toUpperCase()) {
+      if (!GROUP_LEVELS.includes(next)) return res.status(400).json({ error: `Pick a level from ${GROUP_LEVELS[0]} to ${GROUP_LEVELS[GROUP_LEVELS.length - 1]}` });
+      patch.level = next;
+    }
+  }
   if (teacherIds !== undefined) patch.teacherIds = Array.isArray(teacherIds) ? teacherIds : [];
   if (sessions !== undefined) patch.sessions = Array.isArray(sessions) ? sessions : [];
   if (mode !== undefined) patch.mode = mode === 'online' ? 'online' : 'offline';

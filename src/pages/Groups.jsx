@@ -6,6 +6,7 @@ import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Tag from '../components/Tag.jsx';
 import Modal from '../components/Modal.jsx';
 import { IconPlus, IconEdit, IconTrash, IconSheet } from '../components/icons.jsx';
+import { LEVELS, levelOf } from '../lib/levels.js';
 
 const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // A lesson can sit on one day (placed from the timetable board) up to every day.
@@ -134,7 +135,8 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
     setEditingId(g.id);
     setForm({
       name: g.name,
-      level: g.level,
+      // "a0" or "A1 evening" from before the dropdown map to their level; anything else stays as it was.
+      level: levelOf(g.level) || g.level,
       mode: g.mode === 'online' ? 'online' : 'offline',
       tgChatId: g.tgChatId || '',
       teacherIds: g.teacherIds || [],
@@ -271,7 +273,11 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
             </label>
             <label className="field">
               <span>{gr.level}</span>
-              <input value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })} placeholder="Level 2" required />
+              <select data-testid="group-level" value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })} required>
+                <option value="" disabled>{tr.bases.selectLevel}</option>
+                {form.level && !LEVELS.includes(form.level) && <option value={form.level}>{form.level} ({tr.bases.legacyLevel})</option>}
+                {LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
+              </select>
             </label>
           </div>
 
