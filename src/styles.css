@@ -698,6 +698,8 @@ a.file-list__name:hover { text-decoration: underline; }
   .split { grid-template-columns: minmax(0, 1fr); }
   .card-grid { grid-template-columns: minmax(0, 1fr); }
   .panel-form__grid { grid-template-columns: minmax(0, 1fr); }
+  /* One column means one column: a field asking to span 2 would otherwise add an implicit second one. */
+  .panel-form__grid > * { grid-column: 1 / -1 !important; }
   .content { padding: 18px 18px 48px; }
 
   /* Below the sidebar breakpoint there's no room for list + thread side by

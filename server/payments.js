@@ -231,6 +231,17 @@ export function registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupI
   app.get('/api/payments/tariffs', requireAuth, readGuard, (_req, res) => {
     res.json({ items: tariffs.list().map((t) => ({ ...t, usedBy: groups.list().filter((g) => g.tariffId === t.id).length })) });
   });
+  // The CEFR levels a tariff is for, as a range (an "A1-C2" tariff covers several).
+  const LEVELS = ['A0', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+  function validLevels(body, existing) {
+    let from = body.levelFrom !== undefined ? String(body.levelFrom || '').trim().toUpperCase() : (existing?.levelFrom || '');
+    let to = body.levelTo !== undefined ? String(body.levelTo || '').trim().toUpperCase() : (existing?.levelTo || '');
+    if ((from && !LEVELS.includes(from)) || (to && !LEVELS.includes(to))) return { error: `Level must be one of: ${LEVELS.join(', ')}` };
+    if (from && !to) to = from;
+    if (to && !from) from = to;
+    if (from && LEVELS.indexOf(from) > LEVELS.indexOf(to)) return { error: 'The first level cannot come after the last level' };
+    return { levelFrom: from, levelTo: to };
+  }
   function validTariff(body, existing) {
     const name = body.name !== undefined ? String(body.name).trim() : existing?.name;
     if (!name || name.length > 80) return { error: 'Tariff name is required (max 80 characters)' };
@@ -247,7 +258,9 @@ export function registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupI
     }
     const currency = body.currency || existing?.currency || 'UZS';
     if (!CURRENCIES.includes(currency)) return { error: `currency must be one of: ${CURRENCIES.join(', ')}` };
-    return { name, price, trialPrice, currency };
+    const lv = validLevels(body, existing);
+    if (lv.error) return { error: lv.error };
+    return { name, price, trialPrice, currency, levelFrom: lv.levelFrom, levelTo: lv.levelTo };
   }
   app.post('/api/payments/tariffs', requireAuth, writeGuard, (req, res) => {
     const v = validTariff(req.body || {});
@@ -260,7 +273,7 @@ export function registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupI
     const body = req.body || {};
     const v = validTariff(body, existing);
     if (v.error) return res.status(400).json({ error: v.error });
-    const patch = { name: v.name, currency: v.currency, trialPrice: v.trialPrice };
+    const patch = { name: v.name, currency: v.currency, trialPrice: v.trialPrice, levelFrom: v.levelFrom, levelTo: v.levelTo };
     if (v.price !== existing.price) {
       // A price change says from which month it counts, so months already
       // billed keep the price they had.

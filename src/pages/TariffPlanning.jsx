@@ -7,6 +7,7 @@ import Modal from '../components/Modal.jsx';
 import CalendarModal from '../components/CalendarModal.jsx';
 import { IconPlus, IconEdit, IconTrash, IconCalendar } from '../components/icons.jsx';
 import { fmtMoney, thisMonth } from '../lib/money.js';
+import { LEVELS, levelOf, tariffLevelLabel, tariffFits } from '../lib/levels.js';
 
 const CURRENCIES = ['UZS', 'USD', 'RUB'];
 
@@ -20,7 +21,7 @@ export default function TariffPlanning() {
   const groups = groupsList.items;
   const [settings, setSettings] = useState(null);
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ name: '', price: '', trialPrice: '', currency: 'UZS', effectiveFrom: thisMonth() });
+  const [form, setForm] = useState({ name: '', price: '', trialPrice: '', currency: 'UZS', effectiveFrom: thisMonth(), levelFrom: '', levelTo: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState(new Set());
@@ -29,6 +30,8 @@ export default function TariffPlanning() {
   const [calGroup, setCalGroup] = useState(null);
   const month = thisMonth();
   const [calendars, setCalendars] = useState({});
+  // Narrows the group list (and the tariffs offered) to one level.
+  const [levelFilter, setLevelFilter] = useState('');
 
   useMemo(() => {
     api('/payments/settings').then(setSettings).catch(() => {});
@@ -41,14 +44,14 @@ export default function TariffPlanning() {
 
   function open(t) {
     setEditing(t || {});
-    setForm({ name: t?.name || '', price: t ? String(t.price) : '', trialPrice: Number.isSafeInteger(t?.trialPrice) ? String(t.trialPrice) : '', currency: t?.currency || 'UZS', effectiveFrom: thisMonth() });
+    setForm({ name: t?.name || '', price: t ? String(t.price) : '', trialPrice: Number.isSafeInteger(t?.trialPrice) ? String(t.trialPrice) : '', currency: t?.currency || 'UZS', effectiveFrom: thisMonth(), levelFrom: t?.levelFrom || '', levelTo: t?.levelTo || '' });
     setError('');
   }
   async function submit(e) {
     e.preventDefault();
     setBusy(true); setError('');
     try {
-      const body = { name: form.name, price: Number(form.price), trialPrice: form.trialPrice === '' ? null : Number(form.trialPrice), currency: form.currency, effectiveFrom: form.effectiveFrom };
+      const body = { name: form.name, price: Number(form.price), trialPrice: form.trialPrice === '' ? null : Number(form.trialPrice), currency: form.currency, effectiveFrom: form.effectiveFrom, levelFrom: form.levelFrom, levelTo: form.levelTo };
       if (editing.id) await api(`/payments/tariffs/${editing.id}`, { method: 'PATCH', body });
       else await api('/payments/tariffs', { method: 'POST', body });
       setEditing(null); await reload();
@@ -75,6 +78,17 @@ export default function TariffPlanning() {
     try { setSettings(await api('/payments/settings', { method: 'PUT', body: patch })); } catch (err) { alert(err.message); }
   }
   const toggle = (id) => setPicked((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  // The group list can be narrowed to one level; tariffs that fit a level come first.
+  const shownGroups = levelFilter ? groups.filter((g) => levelOf(g.level) === levelFilter) : groups;
+  const tariffsFor = (level) => [...tariffs].sort((a, b) => Number(tariffFits(b, level) && Boolean(b.levelFrom)) - Number(tariffFits(a, level) && Boolean(a.levelFrom)));
+  const setLevel = (key, value) => setForm((f) => {
+    if (!value) return { ...f, levelFrom: '', levelTo: '' };
+    const next = { ...f, [key]: value };
+    if (value && !f[key === 'levelFrom' ? 'levelTo' : 'levelFrom']) next[key === 'levelFrom' ? 'levelTo' : 'levelFrom'] = value;
+    // Keep the range the right way round.
+    if (next.levelFrom && next.levelTo && LEVELS.indexOf(next.levelFrom) > LEVELS.indexOf(next.levelTo)) next[key === 'levelFrom' ? 'levelTo' : 'levelFrom'] = value;
+    return next;
+  });
   const priceChanged = editing?.id && Number(form.price) !== editing.price;
 
   return (
@@ -86,11 +100,12 @@ export default function TariffPlanning() {
       <div className="section__note" style={{ marginBottom: 8 }}>{pl.tariffHint}</div>
       <div className="table-wrap" style={{ marginBottom: 24 }}>
         <table className="table-cards">
-          <thead><tr><th>{pl.name}</th><th>{pl.price}</th><th>{pl.trialPrice}</th><th>{pl.history}</th><th></th></tr></thead>
+          <thead><tr><th>{pl.name}</th><th>{pl.level}</th><th>{pl.price}</th><th>{pl.trialPrice}</th><th>{pl.history}</th><th></th></tr></thead>
           <tbody>
-            {tariffs.length === 0 ? <tr><td colSpan={5} style={{ color: 'var(--muted)' }}>{pl.none}</td></tr> : tariffs.map((t) => (
+            {tariffs.length === 0 ? <tr><td colSpan={6} style={{ color: 'var(--muted)' }}>{pl.none}</td></tr> : tariffs.map((t) => (
               <tr key={t.id}>
                 <td className="who__name cell--full">{t.name} <Tag scheme="neutral">{pl.usedBy(t.usedBy)}</Tag></td>
+                <td data-label={pl.level} data-testid="tariff-level">{t.levelFrom ? <Tag scheme="accent">{tariffLevelLabel(t)}</Tag> : <span className="section__note">{pl.anyLevel}</span>}</td>
                 <td className="amt" data-label={pl.price}>{fmtMoney(t.price, t.currency)}</td>
                 <td className="amt" data-label={pl.trialPrice}>{Number.isSafeInteger(t.trialPrice) ? fmtMoney(t.trialPrice, t.currency) : pl.trialNone}</td>
                 <td className="section__note cell--full" data-label={pl.history}>{(t.priceHistory || []).filter((h) => h.from !== '0000-01').map((h) => `${h.from}: ${h.price.toLocaleString()}`).join(' · ') || '—'}</td>
@@ -107,23 +122,28 @@ export default function TariffPlanning() {
       <div className="section__head">
         <span className="section__title">{pl.groups}</span>
         <div className="filters" style={{ marginBottom: 0, alignItems: 'center' }}>
+          <select data-testid="level-filter" value={levelFilter} onChange={(e) => { setLevelFilter(e.target.value); setPicked(new Set()); setBulkTariff(''); }} aria-label={pl.level}>
+            <option value="">{pl.allLevels}</option>
+            {LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
+          </select>
           <select value={bulkTariff} onChange={(e) => setBulkTariff(e.target.value)} aria-label={pl.groupTariff}>
             <option value="">—</option>
-            {tariffs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            {tariffsFor(levelFilter).map((t) => <option key={t.id} value={t.id}>{t.name}{t.levelFrom ? ` · ${tariffLevelLabel(t)}` : ''}</option>)}
           </select>
           <button className="btn btn--ghost btn--sm" disabled={!picked.size || !bulkTariff} onClick={applyBulk}>{pl.applyToSelected} ({picked.size})</button>
         </div>
       </div>
       {msg && <div className="section__note" style={{ marginBottom: 8 }}>{msg}</div>}
       <label className="checkbox-chip" style={{ justifyContent: 'flex-start', marginBottom: 8 }}>
-        <input type="checkbox" data-testid="select-all-groups" checked={picked.size === groups.length && groups.length > 0} onChange={(e) => setPicked(e.target.checked ? new Set(groups.map((g) => g.id)) : new Set())} />
+        <input type="checkbox" data-testid="select-all-groups" checked={shownGroups.length > 0 && shownGroups.every((g) => picked.has(g.id))} onChange={(e) => setPicked(e.target.checked ? new Set(shownGroups.map((g) => g.id)) : new Set())} />
         <span>{pl.selectAll}</span>
       </label>
       <div className="table-wrap" style={{ marginBottom: 24 }}>
         <table className="table-cards">
-          <thead><tr><th>{pl.group}</th><th>{pl.lessons}</th><th>{pl.groupTariff}</th></tr></thead>
+          <thead><tr><th>{pl.group}</th><th>{pl.groupLevel}</th><th>{pl.lessons}</th><th>{pl.groupTariff}</th></tr></thead>
           <tbody>
-            {groups.map((g) => {
+            {shownGroups.length === 0 && <tr><td colSpan={4} style={{ color: 'var(--muted)' }}>{pl.noGroupsAtLevel}</td></tr>}
+            {shownGroups.map((g) => {
               const cal = calendars[g.id];
               return (
                 <tr key={g.id}>
@@ -133,6 +153,7 @@ export default function TariffPlanning() {
                       <span>{g.name}</span>
                     </label>
                   </td>
+                  <td data-label={pl.groupLevel}>{g.level ? <Tag scheme="accent">{g.level}</Tag> : <span className="section__note">—</span>}</td>
                   <td data-label={pl.lessons}>
                     <button className="btn btn--ghost btn--sm" onClick={() => setCalGroup(g)}>
                       <IconCalendar /> {cal?.days?.length ? p.calendar.count(cal.days.length) : <span className="section__note">{p.calendar.none}</span>}
@@ -141,7 +162,7 @@ export default function TariffPlanning() {
                   <td data-label={pl.groupTariff}>
                     <select value={g.tariffId || ''} onChange={(e) => setGroupTariff(g, e.target.value)}>
                       <option value="">—</option>
-                      {tariffs.map((t) => <option key={t.id} value={t.id}>{t.name} — {fmtMoney(t.price, t.currency)}</option>)}
+                      {tariffsFor(levelOf(g.level)).map((t) => <option key={t.id} value={t.id}>{t.name}{t.levelFrom ? ` · ${tariffLevelLabel(t)}` : ''} — {fmtMoney(t.price, t.currency)}</option>)}
                     </select>
                   </td>
                 </tr>
@@ -170,6 +191,19 @@ export default function TariffPlanning() {
           <form className="panel-form" onSubmit={submit}>
             <div className="panel-form__grid">
               <label className="field" style={{ gridColumn: 'span 2' }}><span>{pl.name}</span><input value={form.name} maxLength={80} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></label>
+              <label className="field"><span>{pl.levelFrom}</span>
+                <select data-testid="level-from" value={form.levelFrom} onChange={(e) => setLevel('levelFrom', e.target.value)}>
+                  <option value="">{pl.anyLevel}</option>
+                  {LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
+                </select>
+              </label>
+              <label className="field"><span>{pl.levelTo}</span>
+                <select data-testid="level-to" value={form.levelTo} onChange={(e) => setLevel('levelTo', e.target.value)}>
+                  <option value="">{pl.anyLevel}</option>
+                  {LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
+                </select>
+              </label>
+              <span className="section__note" style={{ gridColumn: '1 / -1', marginTop: -6 }}>{pl.levelHint}</span>
               <label className="field"><span>{pl.price}</span><input type="number" min="0" step="1" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required /></label>
               <label className="field"><span>{pl.currency}</span>
                 <select value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select>
