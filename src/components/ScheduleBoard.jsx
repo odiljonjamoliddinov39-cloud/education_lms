@@ -42,6 +42,25 @@ function Avatars({ lessons }) {
   );
 }
 
+// The groups that have a lesson in a cell, one per line, each with its own dot:
+// green = attendance filled in for that lesson's day, red = the lesson ended and it is
+// not, no dot = nothing to show yet. At most three lines; the rest are counted.
+const MAX_GROUP_LINES = 3;
+function GroupLines({ lessons, dotText }) {
+  if (!lessons.length) return null;
+  return (
+    <span className="sched__groups" data-testid="cell-groups">
+      {lessons.slice(0, MAX_GROUP_LINES).map((l) => (
+        <span key={l.groupId} className="sched__grp" title={l.groupName}>
+          <i className={`sched__ldot${l.dot ? ` sched__ldot--${l.dot}` : ''}`} data-dot={l.dot || 'none'} title={l.dot ? dotText[l.dot] : undefined} />
+          <span className="sched__grpname">{l.groupName}</span>
+        </span>
+      ))}
+      {lessons.length > MAX_GROUP_LINES && <span className="sched__more">+{lessons.length - MAX_GROUP_LINES}</span>}
+    </span>
+  );
+}
+
 // A popup next to a cell. It lives on <body> and is placed from the cell's
 // on-screen rectangle, so it stays inside the screen (left/right columns,
 // small phones) and is never clipped by the grid's own scrolling.
@@ -181,6 +200,12 @@ export default function ScheduleBoard({ canEdit, canSetup = false }) {
         {canSetup && <button type="button" className="btn btn--sm sched-edit" data-testid="sched-edit" onClick={() => { dismiss(); setEditing(true); }}>{k.edit} »</button>}
       </div>
 
+      {!free && (
+        <div className="sched__legend" data-testid="sched-legend">
+          <span><i className="sched__ldot sched__ldot--done" /> {k.legend.done}</span>
+          <span><i className="sched__ldot sched__ldot--missing" /> {k.legend.missing}</span>
+        </div>
+      )}
       {error && <div className="login__error" style={{ margin: 12 }}>{error}</div>}
       {!data ? (
         <div className="section__note" style={{ padding: 16 }}>{k.loading}</div>
@@ -202,7 +227,6 @@ export default function ScheduleBoard({ canEdit, canSetup = false }) {
                 const cls = 'sched__cell';
                 if (!cell) return <div key={key} className={`${cls} sched__cell--off`} aria-hidden="true" />;
                 const open = selected && selected.rowId === row.id && selected.day === day;
-                const dot = cell.attendance;
                 return (
                   <div key={key} className={cls} data-selected={open} data-testid={`cell-${row.start}-${day}`} style={{ position: 'relative' }}>
                     <div
@@ -219,9 +243,10 @@ export default function ScheduleBoard({ canEdit, canSetup = false }) {
                         </span>
                       ) : (
                         <>
-                          <Avatars lessons={cell.lessons} />
-                          {dot.state === 'live' && <span className="sched__dot sched__dot--live" title={k.dot.live} />}
-                          {dot.state === 'overdue' && <span className="sched__dot sched__dot--bad" title={k.dot.overdue(dot.missing)}>{dot.missing}</span>}
+                          <span className="sched__side">
+                            <GroupLines lessons={cell.lessons} dotText={k.dot} />
+                            <Avatars lessons={cell.lessons} />
+                          </span>
                           {(showTeachers || showRooms(cell)) && (
                             <button
                               type="button" className="sched__counts" data-testid="counts"
@@ -248,6 +273,7 @@ export default function ScheduleBoard({ canEdit, canSetup = false }) {
                             <div style={{ minWidth: 0, flex: 1 }}>
                               <div className="sched__lessontitle">{l.teachers.length ? l.teachers.map((t) => t.name).join(', ') : k.noTeacher}</div>
                               <div className="section__note">{l.groupName}{l.room ? ` · ${l.room}` : ''}</div>
+                              {l.dot && <div className="section__note" data-dot={l.dot}><i className={`sched__ldot sched__ldot--${l.dot}`} /> {k.dot[l.dot]}</div>}
                             </div>
                             {canEdit && <button type="button" className="iconbtn" title={k.remove} onClick={() => unplace(l, row.id, day)}><IconX /></button>}
                           </div>

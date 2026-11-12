@@ -15,8 +15,10 @@ import { groups, students, lessons, isArchived, inactiveGroupIds } from './entit
 //   from a cell writes them back, so the Groups page keeps working.
 // - A teacher is "free" in a slot when their online/offline status fits the
 //   timetable and no other lesson overlaps that slot; rooms likewise.
-// - A cell's dot: green while its lesson runs, red once it ended with the
-//   group's attendance not filled in for that date.
+// - Every lesson in a cell has its own dot, judged on the lesson's date (this
+//   week's date for that weekday): green when the group's attendance is filled in
+//   for that date, red when the lesson has ended and it is not, no dot while the
+//   lesson is still to come or running and not yet marked (see lessonDot).
 
 const rooms = createCollection('rooms');
 
@@ -97,10 +99,33 @@ function teachersOf(group, usersById) {
 }
 
 // ---------- attendance ----------
-const lessonDate = (l) => l.date || (l.createdAt || '').slice(0, 10);
-function attendanceFilled(group, date, rosterIds, allLessons) {
-  if (!rosterIds.length) return true; // nobody to mark
-  return allLessons.some((l) => l.groupId === group.id && lessonDate(l) === date && rosterIds.every((id) => l.attendance?.[id]));
+// Dates are Tashkent calendar days. A lesson record without a date falls back to the day it
+// was created, read on the Tashkent clock (a UTC timestamp from 00:00-05:00 there would
+// otherwise land on the previous day).
+const tashkentDay = (iso) => new Date(Date.parse(iso) + 5 * 3600 * 1000).toISOString().slice(0, 10);
+const lessonDate = (l) => l.date || (l.createdAt ? tashkentDay(l.createdAt) : '');
+
+// Marked = one lesson of the group dated that day has a present/absent record for every
+// student who had to be marked. A lesson not yet taught (copied from a lesson base) is no lesson.
+function attendanceMarked(group, date, requiredIds, allLessons) {
+  return allLessons.some((l) => !l.baseOnly && l.groupId === group.id && lessonDate(l) === date && requiredIds.every((id) => l.attendance?.[id]));
+}
+
+// The dot of one lesson on the timetable, decided only by the clock and the marks:
+//   ''         nothing to show: the lesson has not started, or it is running and not yet
+//              marked, or nobody was on the roster that day
+//   'done'     everyone who had to be marked is marked
+//   'missing'  the lesson has ended and they are not
+// `date` is the day of this lesson this week; `now` is { date, minutes } on the Tashkent clock;
+// start/end are "HH:MM". A lesson on a past day has ended; one today ends when the clock
+// reaches its end minute; one on a later day has not started.
+export function lessonDot({ now, date, start, end, required, marked }) {
+  if (!required) return '';
+  if (date > now.date) return '';
+  if (date === now.date && now.minutes < toMin(start)) return '';
+  if (marked) return 'done';
+  const ended = date < now.date || now.minutes >= toMin(end);
+  return ended ? 'missing' : '';
 }
 
 // ---------- the timetable ----------
@@ -118,7 +143,8 @@ export function buildSchedule(mode) {
   for (const s of students.list()) {
     if (isArchived(s)) continue;
     if (!rosterOf.has(s.groupId)) rosterOf.set(s.groupId, []);
-    rosterOf.get(s.groupId).push(s.id);
+    // Someone who joined after a lesson's day does not have to be marked for it.
+    rosterOf.get(s.groupId).push({ id: s.id, since: s.createdAt ? tashkentDay(s.createdAt) : '' });
   }
   const roomByName = new Map(roomList.map((r) => [norm(r.name), r.id]));
   const roomIdOf = (s) => s.roomId || roomByName.get(norm(s.room)) || null;
@@ -146,36 +172,23 @@ export function buildSchedule(mode) {
       const free = pool.filter((u) => !busy.has(u.id));
       const usedRooms = new Set(here.filter((l) => l.mode === 'offline' && l.roomId).map((l) => l.roomId));
 
-      // Dot: judged on this week's date for this weekday.
+      // Dots are judged on this week's date for this weekday.
       const date = addDays(now.monday, DAY_INDEX[day]);
-      const started = date < now.date || (date === now.date && now.minutes >= toMin(row.start));
-      const ended = date < now.date || (date === now.date && now.minutes >= toMin(row.end));
-      let attendance = { state: 'none', missing: 0 };
-      if (lessonsHere.length && started) {
-        if (!ended) attendance = { state: 'live', missing: 0 };
-        else {
-          const missingTeachers = new Set();
-          let missingGroups = 0;
-          for (const l of lessonsHere) {
-            if (attendanceFilled(l.group, date, rosterOf.get(l.group.id) || [], allLessons)) continue;
-            const t = l.group.teacherIds || [];
-            if (t.length) t.forEach((id) => missingTeachers.add(id));
-            else missingGroups += 1; // nobody assigned: counts as one missing
-          }
-          const missing = missingTeachers.size + missingGroups;
-          attendance = missing > 0 ? { state: 'overdue', missing } : { state: 'done', missing: 0 };
-        }
-      }
 
       cells[row.id][day] = {
-        lessons: lessonsHere.map((l) => ({
-          groupId: l.group.id, groupName: l.group.name, level: l.group.level || '',
-          room: l.room, teachers: teachersOf(l.group, usersById),
-        })),
+        lessons: lessonsHere.map((l) => {
+          const required = (rosterOf.get(l.group.id) || []).filter((r) => !r.since || r.since <= date).map((r) => r.id);
+          const marked = required.length > 0 && attendanceMarked(l.group, date, required, allLessons);
+          return {
+            groupId: l.group.id, groupName: l.group.name, level: l.group.level || '',
+            room: l.room, teachers: teachersOf(l.group, usersById),
+            // 'done' | 'missing' | '' (see lessonDot)
+            dot: lessonDot({ now, date, start: row.start, end: row.end, required: required.length, marked }),
+          };
+        }),
         freeTeachers: free.length,
         freeTeacherNames: free.map((u) => u.name),
         freeRooms: mode === 'offline' ? roomList.filter((r) => !usedRooms.has(r.id)).length : null,
-        attendance,
       };
     }
   }

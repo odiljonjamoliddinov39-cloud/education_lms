@@ -1128,9 +1128,6 @@ button.topic-youtube-cover { padding:0; border:0; cursor:pointer; }
 .sched-av { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; color: #fff; font: 700 13px 'IBM Plex Sans', sans-serif; border: 2px solid var(--surface); margin-left: -6px; }
 .sched-avs .sched-av:first-child { margin-left: 0; }
 .sched-av--count { background: #16264a; }
-.sched__dot { position: absolute; top: 6px; right: 8px; min-width: 10px; height: 10px; border-radius: 999px; }
-.sched__dot--live { background: var(--good); }
-.sched__dot--bad { background: var(--bad); color: #fff; font: 700 10px/14px 'IBM Plex Sans', sans-serif; min-width: 16px; height: 16px; text-align: center; padding: 0 3px; top: 4px; }
 .sched__counts { position: absolute; right: 8px; bottom: 4px; background: none; border: 0; padding: 2px 4px; font: 500 12px 'IBM Plex Mono', monospace; color: var(--muted); cursor: pointer; border-radius: 6px; }
 .sched__counts:hover { background: var(--surface-2); color: var(--ink); }
 .sched__free { display: flex; flex-direction: column; gap: 3px; font: 600 12.5px 'IBM Plex Sans', sans-serif; color: var(--good); }
@@ -1274,3 +1271,18 @@ tbody tr.lesson-section, tbody tr.lesson-section:hover { background: var(--surfa
 .group-card__activity { border-top: 1px solid var(--line); padding-top: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .group-card[data-inactive='true'] > *:not(.group-card__activity) { opacity: 0.55; }
 .datepicker__field svg { width: 18px; height: 18px; flex: 0 0 18px; color: var(--muted); }
+
+/* Timetable cells: group names, each with its own attendance dot (green / red / none) */
+.sched__cellbody { align-items: flex-start; }
+.sched__side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.sched__groups { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.sched__grp { display: flex; align-items: flex-start; gap: 6px; min-width: 0; font: 600 12px/1.25 'IBM Plex Sans', sans-serif; }
+.sched__grp .sched__ldot { margin-top: 3px; }
+/* A long group name wraps to two lines; the full name is in the tooltip. */
+.sched__grpname { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.sched__more { font: 600 11px 'IBM Plex Mono', monospace; color: var(--muted); }
+.sched__ldot { display: inline-block; flex: 0 0 9px; width: 9px; height: 9px; border-radius: 50%; background: transparent; }
+.sched__ldot--done { background: var(--good); }
+.sched__ldot--missing { background: var(--bad); }
+.sched__legend { display: flex; gap: 16px; flex-wrap: wrap; padding: 0 16px 10px; font: 500 12px 'IBM Plex Sans', sans-serif; color: var(--muted); }
+.sched__legend span { display: inline-flex; align-items: center; gap: 6px; }

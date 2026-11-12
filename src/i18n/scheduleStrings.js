@@ -17,7 +17,8 @@ export const scheduleStrings = {
     conflictTeacher: (t, g) => `${t} already teaches ${g} at this time.`, conflictRoom: (r, g) => `${r} is used by ${g} at this time.`, conflictGroup: 'This group already has a lesson at this time.',
     remove: 'Remove from this slot', confirmRemove: (g) => `Remove ${g} from this slot?`,
     noTeacher: 'No teacher', lessons: 'Lessons',
-    dot: { live: 'Lesson in progress', overdue: (n) => `${n} teacher${n === 1 ? '' : 's'} did not fill in attendance`, done: 'Attendance filled in' },
+    dot: { done: 'Attendance filled in', missing: 'Lesson ended and attendance was not filled in on its day' },
+    legend: { done: 'Attendance filled in', missing: 'Not filled in' },
     unplaced: {
       title: (n) => `${n} lesson${n === 1 ? '' : 's'} not on the timetable`, hint: 'Their time does not match any row of the timetable. Add the time as a row, or change it on the Groups page.',
       unreadable: 'Time can not be read', noRow: 'No row at this time', addRow: (t) => `Add row ${t}`, days: 'Days',
@@ -53,7 +54,8 @@ export const scheduleStrings = {
     conflictTeacher: (t, g) => `${t} уже ведёт ${g} в это время.`, conflictRoom: (r, g) => `${r} занят группой ${g} в это время.`, conflictGroup: 'У этой группы уже есть занятие в это время.',
     remove: 'Убрать из этого слота', confirmRemove: (g) => `Убрать ${g} из этого слота?`,
     noTeacher: 'Нет учителя', lessons: 'Занятия',
-    dot: { live: 'Идёт занятие', overdue: (n) => `Не отметили посещаемость: ${n}`, done: 'Посещаемость заполнена' },
+    dot: { done: 'Посещаемость заполнена', missing: 'Занятие закончилось, а посещаемость в его день не заполнена' },
+    legend: { done: 'Посещаемость заполнена', missing: 'Не заполнена' },
     unplaced: {
       title: (n) => `Занятий вне расписания: ${n}`, hint: 'Их время не совпадает ни с одной строкой расписания. Добавьте время строкой или измените его на странице «Группы».',
       unreadable: 'Время не читается', noRow: 'Нет строки на это время', addRow: (t) => `Добавить строку ${t}`, days: 'Дни',
@@ -89,7 +91,8 @@ export const scheduleStrings = {
     conflictTeacher: (t, g) => `${t} shu vaqtda ${g} guruhida dars beryapti.`, conflictRoom: (r, g) => `${r} shu vaqtda ${g} guruhi bilan band.`, conflictGroup: "Bu guruhning shu vaqtda darsi bor.",
     remove: "Bu katakdan olib tashlash", confirmRemove: (g) => `${g} ni bu katakdan olib tashlaysizmi?`,
     noTeacher: "Ustoz yo'q", lessons: 'Darslar',
-    dot: { live: 'Dars davom etmoqda', overdue: (n) => `${n} ta ustoz davomatni to'ldirmagan`, done: "Davomat to'ldirilgan" },
+    dot: { done: "Davomat to'ldirilgan", missing: "Dars tugadi, davomat dars kunida to'ldirilmadi" },
+    legend: { done: "Davomat to'ldirilgan", missing: "To'ldirilmagan" },
     unplaced: {
       title: (n) => `Jadvalga tushmagan ${n} ta dars`, hint: "Ularning vaqti jadvaldagi hech bir qatorga mos kelmaydi. Vaqtni qator qilib qo'shing yoki «Guruhlar» sahifasida o'zgartiring.",
       unreadable: "Vaqtni o'qib bo'lmadi", noRow: "Bu vaqtga qator yo'q", addRow: (t) => `${t} qatorini qo'shish`, days: 'Kunlar',
