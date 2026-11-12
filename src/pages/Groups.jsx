@@ -175,7 +175,10 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
   async function onSubmit(e) {
     e.preventDefault();
     setFormError('');
-    const filled = form.sessions.filter((s) => s.time && s.room);
+    // The ticked days are what the payments calendar marks automatically, so a
+    // session is kept for its days alone: online groups have no room, and some
+    // groups have no fixed time yet. Only rows with nothing in them are dropped.
+    const filled = form.sessions.filter((s) => s.days.length || s.time || s.room);
     const outOfRange = filled.some((s) => s.days.length < MIN_SESSION_DAYS || s.days.length > MAX_SESSION_DAYS);
     if (outOfRange) {
       setFormError(gr.errorDaysRange);

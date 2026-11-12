@@ -5,8 +5,9 @@ import Modal from './Modal.jsx';
 import Tag from './Tag.jsx';
 import { monthName, shiftMonth, daysInMonth, mondayIndex } from '../lib/money.js';
 
-// Mark which days of a month a group has lessons. Until someone marks a
-// month by hand it simply follows the group's weekly schedule.
+// Which days of a month a group has lessons. The group's weekly days are marked
+// automatically; people then remove the days off (holidays) or add extra days.
+// Until someone saves a change the month simply follows the weekly days.
 export default function CalendarModal({ group, month: startMonth, canEdit, onClose, onSaved }) {
   const { tr, lang } = useLanguage();
   const k = tr.payments.calendar;
@@ -30,6 +31,11 @@ export default function CalendarModal({ group, month: startMonth, canEdit, onClo
   const dates = Array.from({ length: total }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
   const lead = mondayIndex(dates[0]);
   const toggle = (d) => canEdit && setPicked((s) => { const n = new Set(s); n.has(d) ? n.delete(d) : n.add(d); return n; });
+  // The group's usual teaching days in this month, to show which ones were removed.
+  const usual = new Set(cal ? dates.filter((d) => cal.scheduleDays.includes(new Date(`${d}T00:00:00Z`).getUTCDay())) : []);
+  const removed = [...usual].filter((d) => !picked.has(d));
+  const extra = [...picked].filter((d) => !usual.has(d));
+  const dayNames = cal ? [...new Set(cal.scheduleDays.map((d) => (d + 6) % 7))].sort().map((i) => k.weekdays[i]).join(' · ') : '';
   const fromSchedule = () => cal && setPicked(new Set(dates.filter((d) => cal.scheduleDays.includes(new Date(`${d}T00:00:00Z`).getUTCDay()))));
 
   async function save() {
@@ -55,6 +61,11 @@ export default function CalendarModal({ group, month: startMonth, canEdit, onClo
     <Modal title={k.title(group.name)} onClose={onClose}>
       <div className="panel-form">
         <div className="section__note">{k.hint}</div>
+        {cal && (
+          <div className="section__note" data-testid="cal-groupdays" style={{ color: 'var(--ink)' }}>
+            {cal.scheduleDays.length ? <><b>{k.groupDays}:</b> {dayNames}. {k.autoHint}</> : k.noGroupDays}
+          </div>
+        )}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <button type="button" className="btn btn--ghost btn--sm" aria-label="previous month" onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>
           <b>{monthName(month, lang)} {month.slice(0, 4)}</b>
@@ -64,13 +75,15 @@ export default function CalendarModal({ group, month: startMonth, canEdit, onClo
           {k.weekdays.map((w) => <div key={w} className="section__note" style={{ fontWeight: 700 }}>{w}</div>)}
           {Array.from({ length: lead }, (_, i) => <div key={`g${i}`} />)}
           {dates.map((d) => (
-            <button key={d} type="button" className="filter" data-active={picked.has(d)} data-day={d} disabled={!canEdit} onClick={() => toggle(d)} style={{ padding: '8px 0', borderRadius: 10 }}>
+            <button key={d} type="button" className="filter" data-active={picked.has(d)} data-removed={usual.has(d) && !picked.has(d)} data-day={d} title={usual.has(d) && !picked.has(d) ? k.removedTip : undefined} disabled={!canEdit} onClick={() => toggle(d)} style={{ padding: '8px 0', borderRadius: 10 }}>
               {Number(d.slice(8))}
             </button>
           ))}
         </div>
         <div className="section__note" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <b>{k.count(picked.size)}</b>
+          {removed.length > 0 && <span data-testid="cal-removed">{k.removedCount(removed.length)}</span>}
+          {extra.length > 0 && cal?.scheduleDays.length > 0 && <span data-testid="cal-extra">{k.extraCount(extra.length)}</span>}
           {cal && <Tag scheme={cal.source === 'marked' ? 'accent' : 'neutral'}>{cal.source === 'marked' ? k.marked : cal.source === 'schedule' ? k.fromSchedule : k.none}</Tag>}
         </div>
         {error && <div className="login__error">{error}</div>}

@@ -25,7 +25,9 @@ export const paymentStrings = {
       closed: 'Cash is closed for this student until the account is known.', openReceipt: 'Open receipt', lessons: (n) => `${n} lesson${n === 1 ? '' : 's'}`,
     },
     calendar: {
-      title: (g) => `Lesson days — ${g}`, hint: 'Tick the days this group has lessons. The amounts follow these days.',
+      title: (g) => `Lesson days — ${g}`, hint: 'The amounts follow the lesson days marked here.',
+      groupDays: 'Group days', autoHint: 'Marked automatically. Tap a day to remove it (holiday, day off); tap it again to bring it back.', noGroupDays: 'This group has no weekly days yet. Tick them on the Groups page (Weekly sessions) and they are marked here automatically — or tick the days by hand below.',
+      removedTip: 'Removed — tap to add back', removedCount: (n) => `${n} usual day${n === 1 ? '' : 's'} removed`, extraCount: (n) => `${n} extra day${n === 1 ? '' : 's'} added`,
       fromSchedule: 'Following the weekly schedule', marked: 'Marked by hand', useSchedule: 'Back to weekly schedule', fillSchedule: 'Fill from weekly schedule', clear: 'Clear all',
       count: (n) => `${n} lesson${n === 1 ? '' : 's'} this month`, none: 'No lesson days, and the group has no weekly schedule yet.',
       save: 'Save', saving: 'Saving…', open: 'Open calendar', weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
@@ -65,7 +67,9 @@ export const paymentStrings = {
       closed: 'Касса закрыта для этого студента, пока учёт не определён.', openReceipt: 'Открыть чек', lessons: (n) => `занятий: ${n}`,
     },
     calendar: {
-      title: (g) => `Дни занятий — ${g}`, hint: 'Отметьте дни, когда у группы занятия. Суммы считаются по этим дням.',
+      title: (g) => `Дни занятий — ${g}`, hint: 'Суммы считаются по отмеченным здесь дням занятий.',
+      groupDays: 'Дни группы', autoHint: 'Отмечены автоматически. Нажмите на день, чтобы убрать его (праздник, выходной); нажмите ещё раз, чтобы вернуть.', noGroupDays: 'У группы пока нет недельных дней. Отметьте их на странице «Группы» (Недельные занятия) — они отметятся здесь автоматически, либо отметьте дни вручную ниже.',
+      removedTip: 'Убран — нажмите, чтобы вернуть', removedCount: (n) => `убрано обычных дней: ${n}`, extraCount: (n) => `добавлено дней: ${n}`,
       fromSchedule: 'По недельному расписанию', marked: 'Отмечено вручную', useSchedule: 'Вернуть недельное расписание', fillSchedule: 'Заполнить по расписанию', clear: 'Снять все',
       count: (n) => `занятий в месяце: ${n}`, none: 'Нет дней занятий, и у группы нет недельного расписания.',
       save: 'Сохранить', saving: 'Сохранение…', open: 'Открыть календарь', weekdays: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
@@ -105,7 +109,9 @@ export const paymentStrings = {
       closed: "Hisob aniqlanmaguncha bu o'quvchi uchun kassa yopiq.", openReceipt: 'Chekni ochish', lessons: (n) => `${n} ta dars`,
     },
     calendar: {
-      title: (g) => `Dars kunlari — ${g}`, hint: "Guruhning dars kunlarini belgilang. Summalar shu kunlarga qarab hisoblanadi.",
+      title: (g) => `Dars kunlari — ${g}`, hint: "Summalar shu yerda belgilangan dars kunlariga qarab hisoblanadi.",
+      groupDays: 'Guruh kunlari', autoHint: "Avtomatik belgilangan. Kunni olib tashlash uchun bosing (bayram, dam olish); qaytarish uchun yana bosing.", noGroupDays: "Guruhda hali haftalik kunlar yo'q. Ularni «Guruhlar» sahifasida (Haftalik darslar) belgilang — shu yerda avtomatik belgilanadi, yoki kunlarni pastda qo'lda belgilang.",
+      removedTip: "Olib tashlangan — qaytarish uchun bosing", removedCount: (n) => `${n} ta odatiy kun olib tashlandi`, extraCount: (n) => `${n} ta qo'shimcha kun`,
       fromSchedule: 'Haftalik jadval bo\'yicha', marked: "Qo'lda belgilangan", useSchedule: "Haftalik jadvalga qaytish", fillSchedule: "Jadval bo'yicha to'ldirish", clear: 'Hammasini olib tashlash',
       count: (n) => `shu oyda ${n} ta dars`, none: "Dars kunlari yo'q va guruhda haftalik jadval ham yo'q.",
       save: 'Saqlash', saving: 'Saqlanmoqda…', open: 'Kalendarni ochish', weekdays: ['Dush', 'Sesh', 'Chor', 'Pay', 'Jum', 'Shan', 'Yak'],

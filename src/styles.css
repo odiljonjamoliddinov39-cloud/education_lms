@@ -1250,3 +1250,6 @@ tbody tr.lesson-section, tbody tr.lesson-section:hover { background: var(--surfa
 .lesson-section td { padding: 8px 18px; }
 .lesson-section__btn { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; width: 100%; background: none; border: 0; padding: 4px 0; cursor: pointer; font: 600 13px 'IBM Plex Sans'; color: var(--ink); text-align: left; }
 .lesson-section__caret { color: var(--muted); width: 12px; }
+
+/* Payments calendar: a usual teaching day the person took off */
+.filter[data-removed='true'] { border-style: dashed; color: var(--muted); text-decoration: line-through; opacity: 0.8; }
