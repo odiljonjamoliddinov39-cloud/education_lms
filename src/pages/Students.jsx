@@ -27,7 +27,7 @@ const CURRENCIES = ['UZS', 'USD', 'RUB'];
 
 const emptyForm = {
   name: '', groupId: '', paymentStatus: 'pending', amountDue: '', discount: '', currency: 'UZS', dueDate: '', receiptUrl: '',
-  parentPhone: '', lastContact: '', isTrial: false,
+  parentPhone: '', lastContact: '', isTrial: false, studyStatus: 'learning',
 };
 
 // Creates or resets the email/password this student uses to sign in to
@@ -107,6 +107,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
   const [calGroup, setCalGroup] = useState(null);
   const ar = tr.archive;
   const pp = tr.payments;
+  const sy = tr.study;
   const { lang } = useLanguage();
   const account = (s) => (newMode ? pay.accounts[s.id] : undefined);
   async function switchMode(mode) {
@@ -120,6 +121,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
     { key: 'pending', label: st.filterPending },
     { key: 'overdue', label: st.filterOverdue },
     { key: 'outstanding', label: st.filterOutstanding },
+    { key: 'break', label: sy.filter },
     { key: 'trial', label: ar.filterTrial },
     { key: 'archive', label: ar.filterArchive },
   ];
@@ -171,18 +173,20 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
   // The main list holds only main-roster students. Probniy (testing) and
   // archived students stay out of it until their own filter is clicked.
   const isArchivedS = (s) => s.status === 'archived';
+  const isBreakS = (s) => s.studyStatus === 'break';
   const mainList = useMemo(() => students.filter((s) => !isArchivedS(s) && !s.isTrial), [students]);
   const trialList = useMemo(() => students.filter((s) => !isArchivedS(s) && s.isTrial), [students]);
   const archiveList = useMemo(() => students.filter(isArchivedS), [students]);
   // In the new view a student counts by the status worked out from their
   // payment date; in the old view by the original status field.
   const payStatus = (s) => {
+    if (isBreakS(s)) return 'break';
     const a = account(s);
     if (!a) return s.paymentStatus;
     return a.status === 'advance' ? 'paid' : a.status === 'undetermined' ? 'unknown' : a.status;
   };
   const counts = useMemo(() => {
-    const c = { all: mainList.length, paid: 0, pending: 0, overdue: 0, trial: trialList.length, archive: archiveList.length };
+    const c = { all: mainList.length, paid: 0, pending: 0, overdue: 0, break: 0, trial: trialList.length, archive: archiveList.length };
     mainList.forEach((s) => { const k = payStatus(s); c[k] = (c[k] || 0) + 1; });
     c.outstanding = c.pending + c.overdue;
     return c;
@@ -192,6 +196,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
     filter === 'all' ? mainList :
     filter === 'trial' ? trialList :
     filter === 'archive' ? archiveList :
+    filter === 'break' ? mainList.filter(isBreakS) :
     filter === 'outstanding' ? mainList.filter((s) => ['pending', 'overdue'].includes(payStatus(s))) :
     mainList.filter((s) => payStatus(s) === filter);
 
@@ -347,18 +352,30 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                 {groups.map((g) => <option key={g.id} value={g.id}>{g.name} — {g.level}</option>)}
               </select>
             </label>
-            <label className="field">
-              <span>{fl.paymentStatus}</span>
-              <select value={form.paymentStatus} onChange={(e) => setForm({ ...form, paymentStatus: e.target.value })}>
-                <option value="paid">{st.statusPaid}</option>
-                <option value="pending">{st.statusPending}</option>
-                <option value="overdue">{st.statusOverdue}</option>
+            <label className="field" style={{ gridColumn: 'span 2' }}>
+              <span>{sy.field}</span>
+              <select data-testid="study-status" value={form.studyStatus === 'break' ? 'break' : 'learning'} onChange={(e) => setForm({ ...form, studyStatus: e.target.value })}>
+                <option value="learning">{sy.learning}</option>
+                <option value="break">{sy.break}</option>
               </select>
+              <span className="section__note">{form.studyStatus === 'break' && form.breakSince ? sy.since(form.breakSince) : sy.hint}</span>
             </label>
-            <label className="field">
-              <span>{fl.amountDue}</span>
-              <input type="number" min="0" value={form.amountDue} onChange={(e) => setForm({ ...form, amountDue: e.target.value })} />
-            </label>
+            {!newMode && (
+              <>
+                <label className="field">
+                  <span>{fl.paymentStatus}</span>
+                  <select value={form.paymentStatus} onChange={(e) => setForm({ ...form, paymentStatus: e.target.value })}>
+                    <option value="paid">{st.statusPaid}</option>
+                    <option value="pending">{st.statusPending}</option>
+                    <option value="overdue">{st.statusOverdue}</option>
+                  </select>
+                </label>
+                <label className="field">
+                  <span>{fl.amountDue}</span>
+                  <input type="number" min="0" value={form.amountDue} onChange={(e) => setForm({ ...form, amountDue: e.target.value })} />
+                </label>
+              </>
+            )}
             <label className="field">
               <span>{fl.discount}</span>
               <input type="number" min="0" value={form.discount} onChange={(e) => setForm({ ...form, discount: e.target.value })} placeholder={fl.discountPlaceholder} />
@@ -469,6 +486,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                             <Avatar tint={tintFor(s.id)} initials={initialsFor(s.name)} />
                             <div className="who__name" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                               {s.name}
+                              {isBreakS(s) && s.status !== 'archived' && <Tag scheme="neutral">{sy.tag}</Tag>}
                               {s.admissionStatus === 'pending' && <Tag scheme="warn">{st.pendingAdmission}</Tag>}
                               {s.isTrial && s.status !== 'archived' && filter !== 'trial' && <Tag scheme="accent">{ar.trialTag}</Tag>}
                             </div>
@@ -486,7 +504,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                               {acc.tuition !== undefined ? fmtMoney(acc.tuition, acc.currency) : '—'}
                             </td>
                             <td className="amt" data-testid="debt-cell" data-label={pp.cols.debt}>
-                              {acc.status === 'undetermined' ? (
+                              {acc.status === 'undetermined' || acc.status === 'break' ? (
                                 <div>—</div>
                               ) : (
                                 <button
@@ -502,12 +520,12 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                               )}
                               <div className="row-actions" style={{ alignItems: 'center', marginTop: 4 }}>
                                 <span title={acc.status === 'undetermined' ? pp.reasons[acc.reason] : undefined}>
-                                  <Tag scheme={tone[acc.status]} dot>{pp.status[acc.status]}</Tag>
+                                  <Tag scheme={acc.status === 'break' ? 'neutral' : tone[acc.status]} dot>{acc.status === 'break' ? sy.tag : pp.status[acc.status]}</Tag>
                                 </span>
                                 {acc.lastReceiptUrl && (
                                   <a className="iconbtn" title={st.viewReceipt} href={acc.lastReceiptUrl} target="_blank" rel="noreferrer"><IconLink /></a>
                                 )}
-                                {acc.status !== 'undetermined' && (
+                                {acc.status !== 'undetermined' && acc.status !== 'break' && (
                                   <button type="button" className="iconbtn" title={pp.openCash} onClick={() => setPayForId(s.id)}><IconEdit /></button>
                                 )}
                               </div>
@@ -517,7 +535,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                           <>
                             <td data-label={st.colPayment}>
                               <div className="row-actions" style={{ alignItems: 'center' }}>
-                                <Tag scheme={scheme} dot>{label}</Tag>
+                                <Tag scheme={isBreakS(s) ? 'neutral' : scheme} dot>{isBreakS(s) ? sy.tag : label}</Tag>
                                 {s.receiptUrl && (
                                   <a className="iconbtn" title={st.viewReceipt} href={s.receiptUrl} target="_blank" rel="noreferrer">
                                     <IconLink />
@@ -526,8 +544,8 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                               </div>
                             </td>
                             <td className="amt" data-label={st.colAmountDue}>
-                              {s.amountDue ? `${s.amountDue.toLocaleString()} ${s.currency || 'UZS'}` : '—'}
-                              {Boolean(s.discount) && (
+                              {s.amountDue && !isBreakS(s) ? `${s.amountDue.toLocaleString()} ${s.currency || 'UZS'}` : '—'}
+                              {Boolean(s.discount) && !isBreakS(s) && (
                                 <div className="section__note">-{s.discount.toLocaleString()} {s.currency || 'UZS'}</div>
                               )}
                             </td>

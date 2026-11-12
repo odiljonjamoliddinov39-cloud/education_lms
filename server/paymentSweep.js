@@ -1,4 +1,4 @@
-import { students, isArchived, inactiveGroupIds } from './entities.js';
+import { students, isArchived, isOnBreak, inactiveGroupIds } from './entities.js';
 import { createNotification } from './notifications.js';
 
 // dueDate used to be free text ("Nov 5", "Paid Nov 1") specifically
@@ -21,7 +21,7 @@ export function applyOverduePayments() {
   const today = todayIso();
   const offGroups = inactiveGroupIds(); // an inactive group is not chased for payment
   for (const s of students.list()) {
-    if (isArchived(s) || offGroups.has(s.groupId) || s.paymentStatus !== 'pending') continue;
+    if (isArchived(s) || isOnBreak(s) || offGroups.has(s.groupId) || s.paymentStatus !== 'pending') continue;
     if (!s.dueDate || !ISO_DATE.test(s.dueDate) || s.dueDate >= today) continue;
     students.update(s.id, { paymentStatus: 'overdue' });
     createNotification({ type: 'payment_overdue', meta: { studentId: s.id, studentName: s.name, amountDue: s.amountDue } });

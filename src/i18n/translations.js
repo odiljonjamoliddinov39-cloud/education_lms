@@ -4,6 +4,7 @@ import { scheduleStrings } from './scheduleStrings.js';
 import { baseStrings } from './baseStrings.js';
 import { activityStrings } from './activityStrings.js';
 import { financeStrings } from './financeStrings.js';
+import { breakStrings } from './breakStrings.js';
 
 export const LANGUAGES = [
   { code: 'en', label: 'EN' },
@@ -247,6 +248,7 @@ export const translations = {
     bases: baseStrings.en,
     activity: activityStrings.en,
     finance: financeStrings.en,
+    study: breakStrings.en,
     topics: {
       title: 'Topics', addTopic: 'Add Topic', editTopic: 'Edit Topic',
       name: 'Topic name', level: 'Level', levelPlaceholder: 'e.g. B2 — leave blank for any level',
@@ -547,6 +549,7 @@ export const translations = {
     bases: baseStrings.ru,
     activity: activityStrings.ru,
     finance: financeStrings.ru,
+    study: breakStrings.ru,
     topics: {
       title: 'Темы', addTopic: 'Добавить тему', editTopic: 'Редактировать тему',
       name: 'Название темы', level: 'Уровень', levelPlaceholder: 'напр. B2 — оставьте пустым для любого уровня',
@@ -844,6 +847,7 @@ export const translations = {
     bases: baseStrings.uz,
     activity: activityStrings.uz,
     finance: financeStrings.uz,
+    study: breakStrings.uz,
     topics: {
       title: 'Mavzular', addTopic: "Mavzu qo'shish", editTopic: 'Mavzuni tahrirlash',
       name: 'Mavzu nomi', level: 'Daraja', levelPlaceholder: "masalan B2 — har qanday daraja uchun bo'sh qoldiring",

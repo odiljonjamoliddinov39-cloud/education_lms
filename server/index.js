@@ -12,7 +12,7 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import { requireAuth, requirePermission, signToken } from './auth.js';
 import { countUnscopedActive, createUser, deleteUser, findByEmail, findById, listUsers, updateUser } from './store.js';
-import { groups, students, lessons, homework, topics, isArchived, groupStatus, inactiveGroupIds } from './entities.js';
+import { groups, students, lessons, homework, topics, isArchived, isOnBreak, STUDY_STATUSES, groupStatus, inactiveGroupIds } from './entities.js';
 import { seedDefaultRoles, listRoles, getRole, createRole, updateRole, deleteRole, normalizePermissions, hasPermission, isUnscopedRole, countUnscopedRoles } from './roles.js';
 import { registerFileRoutes, UPLOAD_DIR, upload, handleUploadError, buildFileMeta } from './uploads.js';
 import {
@@ -776,8 +776,30 @@ app.get('/api/students/export', requireAuth, requirePermission('students'), (req
 });
 
 
+const tashkentTodayIso = () => new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10);
+const addDaysIso = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
+// Going on a break remembers the day it began. Coming back moves the "paid up
+// to" date on by the time away, so the break itself is never billed: what was
+// paid past the break start is pushed out by the break's length, and a student
+// who was behind simply starts fresh from the day before they return.
+function studyStatusChange(existing, next, explicitDue) {
+  const was = isOnBreak(existing) ? 'break' : 'learning';
+  if (next === was) return { studyStatus: next };
+  const today = tashkentTodayIso();
+  if (next === 'break') return { studyStatus: 'break', breakSince: today };
+  const out = { studyStatus: 'learning', breakSince: '' };
+  const due = existing.dueDate;
+  const since = existing.breakSince;
+  if ((explicitDue === undefined || explicitDue === existing.dueDate) && /^\d{4}-\d{2}-\d{2}$/.test(due || '') && /^\d{4}-\d{2}-\d{2}$/.test(since || '')) {
+    const away = Math.max(0, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${since}T00:00:00Z`)) / 86400000));
+    out.dueDate = due >= since ? addDaysIso(due, away) : addDaysIso(today, -1);
+  }
+  return out;
+}
+
 app.post('/api/students', requireAuth, requirePermission('students'), (req, res) => {
-  const { name, groupId, paymentStatus, amountDue, discount, currency, dueDate, receiptUrl, parentPhone, lastContact, isTrial } = req.body || {};
+  const { name, groupId, paymentStatus, amountDue, discount, currency, dueDate, receiptUrl, parentPhone, lastContact, isTrial, studyStatus } = req.body || {};
   if (!name || !groupId) return res.status(400).json({ error: 'Name and group are required' });
   if (!requireManageableGroup(req, groupId, res)) return;
   if (paymentStatus && !PAYMENT_STATUSES.includes(paymentStatus)) {
@@ -788,6 +810,9 @@ app.post('/api/students', requireAuth, requirePermission('students'), (req, res)
   }
   if (receiptUrl && !isValidHttpUrl(receiptUrl)) {
     return res.status(400).json({ error: 'Enter a valid receipt URL' });
+  }
+  if (studyStatus && !STUDY_STATUSES.includes(studyStatus)) {
+    return res.status(400).json({ error: `studyStatus must be one of: ${STUDY_STATUSES.join(', ')}` });
   }
   const row = students.create({
     name,
@@ -801,6 +826,8 @@ app.post('/api/students', requireAuth, requirePermission('students'), (req, res)
     parentPhone: parentPhone || '',
     lastContact: lastContact || '',
     isTrial: Boolean(isTrial),
+    studyStatus: studyStatus === 'break' ? 'break' : 'learning',
+    breakSince: studyStatus === 'break' ? tashkentTodayIso() : '',
     // Who added the student: the Finance section pays "per student added" from this.
     createdBy: req.auth.sub,
   });
@@ -814,7 +841,7 @@ app.patch('/api/students/:id', requireAuth, requirePermission('students'), async
   const existing = students.get(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Student not found' });
   if (!canManageGroup(req, existing.groupId)) return res.status(403).json({ error: 'You are not assigned to this group' });
-  const fields = ['name', 'groupId', 'paymentStatus', 'amountDue', 'discount', 'currency', 'dueDate', 'receiptUrl', 'parentPhone', 'lastContact', 'isTrial'];
+  const fields = ['name', 'groupId', 'paymentStatus', 'amountDue', 'discount', 'currency', 'dueDate', 'receiptUrl', 'parentPhone', 'lastContact', 'isTrial', 'studyStatus'];
   const patch = {};
   for (const f of fields) if (req.body?.[f] !== undefined) patch[f] = req.body[f];
   if (patch.groupId && !requireManageableGroup(req, patch.groupId, res)) return;
@@ -830,6 +857,12 @@ app.patch('/api/students/:id', requireAuth, requirePermission('students'), async
   if (patch.amountDue !== undefined) patch.amountDue = Number(patch.amountDue) || 0;
   if (patch.discount !== undefined) patch.discount = Number(patch.discount) || 0;
   if (patch.isTrial !== undefined) patch.isTrial = Boolean(patch.isTrial);
+  if (patch.studyStatus !== undefined) {
+    if (!STUDY_STATUSES.includes(patch.studyStatus)) {
+      return res.status(400).json({ error: `studyStatus must be one of: ${STUDY_STATUSES.join(', ')}` });
+    }
+    Object.assign(patch, studyStatusChange(existing, patch.studyStatus, patch.dueDate));
+  }
   const updated = students.update(req.params.id, patch);
   if (patch.paymentStatus === 'overdue' && existing.paymentStatus !== 'overdue') {
     createNotification({ type: 'payment_overdue', meta: { studentId: updated.id, studentName: updated.name, amountDue: updated.amountDue }, actorId: req.auth.sub });

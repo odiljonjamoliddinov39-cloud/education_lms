@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveRefresh } from '../lib/dataSync.js';
 import { useApiList } from '../hooks/useApiList.js';
+import { usePaymentInfo } from '../hooks/usePayments.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import ScheduleBoard from '../components/ScheduleBoard.jsx';
 import { computeProgress } from '../lib/progress.js';
@@ -66,8 +67,22 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
   const { items: allStudents, loading: loadingStudents, refresh: refreshStudents } = useApiList('/students');
   // Probniy (testing) students are counted on their own: they never feed the
   // main student totals or sums, and get their own tiles and payment lines.
-  const students = useMemo(() => allStudents.filter((s) => !s.isTrial), [allStudents]);
-  const probniy = useMemo(() => allStudents.filter((s) => s.isTrial), [allStudents]);
+  // Students on a break carry no debt, so they are left out of every figure here.
+  // When the new payment view is on, each student's money comes from the worked-out
+  // account (what they really owe) instead of the old hand-typed fields.
+  const pay = usePaymentInfo(canSeeBilling);
+  const newPayMode = canSeeBilling && pay.settings?.mode === 'new';
+  const billed = useMemo(() => allStudents
+    .filter((s) => s.studyStatus !== 'break')
+    .map((s) => {
+      const a = newPayMode ? pay.accounts[s.id] : null;
+      if (!a) return s;
+      const status = a.status === 'overdue' ? 'overdue' : a.status === 'paid' || a.status === 'advance' ? 'paid' : 'pending';
+      const amountDue = a.status === 'overdue' || a.status === 'pending' ? a.owed : status === 'paid' ? a.tuition || 0 : 0;
+      return { ...s, paymentStatus: status, amountDue, currency: a.currency || s.currency };
+    }), [allStudents, newPayMode, pay.accounts]);
+  const students = useMemo(() => billed.filter((s) => !s.isTrial), [billed]);
+  const probniy = useMemo(() => billed.filter((s) => s.isTrial), [billed]);
   const { items: groups, loading: loadingGroups, refresh: refreshGroups } = useApiList('/groups');
   const { items: homework, loading: loadingHomework } = useApiList('/homework');
   const loading = loadingStudents || loadingGroups || loadingHomework;

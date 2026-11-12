@@ -3,7 +3,7 @@ import { getSetting, setSetting } from './settings.js';
 import { requireAuth } from './auth.js';
 import { hasPermission } from './roles.js';
 import { findById } from './store.js';
-import { groups, students, isArchived, inactiveGroupIds } from './entities.js';
+import { groups, students, isArchived, isOnBreak, inactiveGroupIds } from './entities.js';
 import { LEVELS } from './levels.js';
 
 // Payments: tariffs, a lesson calendar per group and month, and each
@@ -96,6 +96,10 @@ export function computeAccount(student, ctx) {
   const group = ctx.groupsById.get(student.groupId);
   const tariff = group ? ctx.tariffsById.get(group.tariffId) : null;
   const base = { studentId: student.id, groupId: student.groupId, trial, dueDate: student.dueDate || '', credit: student.credit || 0 };
+  // On a break: no debt, nothing to work out until they come back.
+  if (isOnBreak(student)) {
+    return { ...base, status: 'break', owed: 0, previousDebt: 0, currentRemaining: 0, advance: 0, breakSince: student.breakSince || '' };
+  }
   if (!group) return { ...base, status: 'undetermined', reason: 'no_group' };
   if (!tariff) return { ...base, status: 'undetermined', reason: 'no_tariff' };
   const currency = tariff.currency;
@@ -372,6 +376,7 @@ export function registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupI
   // ----- paying -----
   function paymentBlock(student, ctx) {
     const acc = computeAccount(student, ctx);
+    if (acc.status === 'break') return { acc, error: 'This student is on a break. Set them back to Learning before taking a payment.', reason: 'break' };
     if (acc.status === 'undetermined') return { acc, error: 'The account is not known yet (set the group tariff, the payment date and the lesson days first).', reason: acc.reason };
     if (acc.tuition === 0) return { acc, error: 'Nothing to pay: the monthly amount is 0 for this student.' };
     return { acc };

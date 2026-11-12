@@ -22,7 +22,7 @@ export default function CashModal({ student, account, settings, onClose, onSaved
   const [error, setError] = useState('');
 
   const cur = account?.currency || 'UZS';
-  const closed = !account || account.status === 'undetermined' || account.tuition === 0;
+  const closed = !account || account.status === 'undetermined' || account.status === 'break' || account.tuition === 0;
   const amount = Number(form.amount);
   const validAmount = Number.isSafeInteger(amount) && amount > 0;
 
@@ -76,8 +76,8 @@ export default function CashModal({ student, account, settings, onClose, onSaved
       <form className="panel-form" onSubmit={submit}>
         {account && (
           <div className="section__note" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-            <Tag scheme={{ overdue: 'bad', pending: 'warn', advance: 'accent', paid: 'good', undetermined: 'neutral' }[account.status]}>{status[account.status]}</Tag>
-            {account.status === 'undetermined' ? <span>{tr.payments.reasons[account.reason]}</span> : (
+            <Tag scheme={{ overdue: 'bad', pending: 'warn', advance: 'accent', paid: 'good', undetermined: 'neutral', break: 'neutral' }[account.status]}>{account.status === 'break' ? tr.study.tag : status[account.status]}</Tag>
+            {account.status === 'break' ? <span>{tr.study.cashBlocked}</span> : account.status === 'undetermined' ? <span>{tr.payments.reasons[account.reason]}</span> : (
               <>
                 <span>{c.owed}: <b className="mono">{fmtMoney(account.owed, cur)}</b></span>
                 {account.advance > 0 && <span>+{fmtMoney(account.advance, cur)}</span>}

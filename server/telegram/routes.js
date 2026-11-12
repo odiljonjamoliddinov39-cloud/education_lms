@@ -37,8 +37,10 @@ function publicStudent(s) {
     groupId: s.groupId,
     groupName: group?.name || null,
     groupLevel: group?.level || null,
-    paymentStatus: s.paymentStatus,
-    amountDue: s.amountDue,
+    // A student on a break shows no debt in the Mini App.
+    paymentStatus: s.studyStatus === 'break' ? 'paid' : s.paymentStatus,
+    amountDue: s.studyStatus === 'break' ? 0 : s.amountDue,
+    studyStatus: s.studyStatus === 'break' ? 'break' : 'learning',
     dueDate: s.dueDate,
     rating: s.rating || 0,
     // Only meaningful once this student has gone through Flow 1
