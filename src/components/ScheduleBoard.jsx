@@ -1,3 +1,4 @@
+import { useLiveRefresh } from '../lib/dataSync.js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api, ApiError } from '../api.js';
@@ -102,12 +103,12 @@ export default function ScheduleBoard({ canEdit, canSetup = false }) {
   const [placing, setPlacing] = useState(null);
   const [editing, setEditing] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (opts) => {
     try {
       setData(await api(`/schedule?mode=${mode}`));
       setError('');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : k.errorGeneric);
+      if (!opts?.background) setError(err instanceof ApiError ? err.message : k.errorGeneric);
     }
   }, [mode, k.errorGeneric]);
 
@@ -116,11 +117,9 @@ export default function ScheduleBoard({ canEdit, canSetup = false }) {
     setSelected(null);
     load();
   }, [load]);
-  // The dots depend on the time of day, so the board refreshes itself.
-  useEffect(() => {
-    const timer = setInterval(load, 60000);
-    return () => clearInterval(timer);
-  }, [load]);
+  // The dots depend on the time of day and on other people's changes, so the board
+  // refreshes itself (after any change, on focus, and every half minute).
+  useLiveRefresh(load);
 
   const config = data?.config;
   const days = config?.days || [];

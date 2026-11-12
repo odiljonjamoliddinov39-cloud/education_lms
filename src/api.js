@@ -1,3 +1,5 @@
+import { notifyDataChanged } from './lib/dataSync.js';
+
 const TOKEN_KEY = 'launchdeck.token';
 
 // In local dev the Vite proxy forwards /api to the backend, so a relative
@@ -23,6 +25,10 @@ export class ApiError extends Error {
   }
 }
 
+// Writes to these do not change anything the lists show (sign-in, bell, chat typing/messages
+// that the chat page polls itself), so they must not make every list refetch.
+const QUIET_WRITES = /^\/(auth|notifications|conversations)(\/|\?|$)/;
+
 export async function api(path, { method = 'GET', body } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   const token = getToken();
@@ -31,15 +37,20 @@ export async function api(path, { method = 'GET', body } = {}) {
   const res = await fetch(`${API_BASE}/api${path}`, {
     method,
     headers,
+    // Always ask the server: never show an answer the browser kept from earlier.
+    cache: 'no-store',
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
-  if (res.status === 204) return null;
+  // A successful write means other lists on screen may now be out of date.
+  const changed = () => { if (method !== 'GET' && !QUIET_WRITES.test(path)) notifyDataChanged(); };
+  if (res.status === 204) { if (res.ok) changed(); return null; }
   const data = await res.json().catch(() => ({}));
 
   if (!res.ok) {
     throw new ApiError(data.error || `Request failed (${res.status})`, res.status, data);
   }
+  changed();
   return data;
 }
 
@@ -103,7 +114,9 @@ function uploadOnce(path, file, onProgress) {
 // is back.
 export async function uploadFile(path, file, { onProgress, _attempt = 0 } = {}) {
   try {
-    return await uploadOnce(path, file, onProgress);
+    const result = await uploadOnce(path, file, onProgress);
+    if (!QUIET_WRITES.test(path)) notifyDataChanged();
+    return result;
   } catch (err) {
     if (err instanceof ApiError) throw err;
     if (err.message === 'UPLOAD_NETWORK_ERROR' && _attempt < UPLOAD_RETRY_DELAYS_MS.length) {

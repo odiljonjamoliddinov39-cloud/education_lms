@@ -1,3 +1,4 @@
+import { useLiveRefresh } from '../lib/dataSync.js';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
@@ -59,6 +60,8 @@ export default function NotificationBell({ openConversation, onNavigate }) {
     const id = setInterval(refresh, 15000);
     return () => clearInterval(id);
   }, []);
+  // Also straight after any change (a change can raise a notification) and when the tab is shown again.
+  useLiveRefresh(refresh, { interval: 0 });
 
   useEffect(() => {
     function onClickOutside(e) {

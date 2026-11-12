@@ -1,3 +1,4 @@
+import { useLiveRefresh } from '../lib/dataSync.js';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
@@ -397,19 +398,21 @@ export default function Team() {
   // saving an edit, or changing someone's role all call refresh(), and
   // re-showing "Loading accounts…" each time would swap the whole table
   // out and scroll the page back to the top on every edit.
-  async function refresh() {
-    if (!loadedOnce.current) setLoading(true);
+  async function refresh(opts) {
+    const background = Boolean(opts && opts.background);
+    if (!loadedOnce.current && !background) setLoading(true);
     try {
       const { users } = await api('/users');
       setUsers(users);
       setError('');
     } catch (err) {
-      setError(err.message);
+      if (!background) setError(err.message);
     } finally {
       loadedOnce.current = true;
       setLoading(false);
     }
   }
+  useLiveRefresh(refresh);
 
   useEffect(() => {
     refresh();

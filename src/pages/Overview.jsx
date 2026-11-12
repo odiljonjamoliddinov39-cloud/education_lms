@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLiveRefresh } from '../lib/dataSync.js';
 import { useApiList } from '../hooks/useApiList.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import ScheduleBoard from '../components/ScheduleBoard.jsx';
@@ -36,19 +37,13 @@ function sessionDays(s) {
 // showing a 403 on the dashboard.
 function useTeacherCount(enabled) {
   const [count, setCount] = useState(null);
-
-  useEffect(() => {
+  const load = useCallback(() => {
     if (!enabled) return;
-    let cancelled = false;
-    api('/teachers/count')
-      .then(({ count }) => {
-        if (!cancelled) setCount(count);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
+    api('/teachers/count').then(({ count }) => setCount(count)).catch(() => {});
   }, [enabled]);
+
+  useEffect(() => { load(); }, [load]);
+  useLiveRefresh(load);
 
   return count;
 }

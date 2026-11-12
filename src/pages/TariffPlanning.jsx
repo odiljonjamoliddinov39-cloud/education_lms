@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
@@ -7,6 +7,7 @@ import Modal from '../components/Modal.jsx';
 import CalendarModal from '../components/CalendarModal.jsx';
 import { IconPlus, IconEdit, IconTrash, IconCalendar } from '../components/icons.jsx';
 import { fmtMoney, thisMonth } from '../lib/money.js';
+import { useLiveRefresh } from '../lib/dataSync.js';
 import { LEVELS, levelOf, tariffLevelLabel, tariffFits } from '../lib/levels.js';
 
 const CURRENCIES = ['UZS', 'USD', 'RUB'];
@@ -33,10 +34,12 @@ export default function TariffPlanning() {
   // Narrows the group list (and the tariffs offered) to one level.
   const [levelFilter, setLevelFilter] = useState('');
 
-  useMemo(() => {
+  const loadExtras = useCallback(() => {
     api('/payments/settings').then(setSettings).catch(() => {});
     api('/payments/overview').then((o) => setCalendars(o.calendars || {})).catch(() => {});
   }, []);
+  useEffect(() => { loadExtras(); }, [loadExtras]);
+  useLiveRefresh(loadExtras);
   const reload = async () => {
     await Promise.all([tariffsList.refresh(), groupsList.refresh()]);
     api('/payments/overview').then((o) => setCalendars(o.calendars || {})).catch(() => {});
