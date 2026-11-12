@@ -680,7 +680,7 @@ app.delete('/api/groups/:id', requireAuth, requirePermission('groups'), (req, re
 // (name/group) to run their own pages, but not billing or contact details.
 // studentPasswordHash never goes out at all, regardless of permission —
 // stripped in publicStudentRecord below, not in this list.
-const SENSITIVE_STUDENT_FIELDS = ['paymentStatus', 'amountDue', 'discount', 'currency', 'dueDate', 'receiptUrl', 'parentPhone', 'lastContact', 'studentEmail', 'credit', 'archiveReason', 'archiveNote'];
+const SENSITIVE_STUDENT_FIELDS = ['paymentStatus', 'amountDue', 'discount', 'currency', 'dueDate', 'receiptUrl', 'parentPhone', 'lastContact', 'studentEmail', 'credit', 'archiveReason', 'archiveNote', 'trialCredit', 'trialKept'];
 const CURRENCIES = ['UZS', 'USD', 'RUB'];
 
 function isValidHttpUrl(url) {

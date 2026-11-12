@@ -476,6 +476,16 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
                       </div>
                     ))
                   )}
+                  {['kept', 'credited'].map((k) => {
+                    const sums = pay.trial?.[k] || {};
+                    const n = pay.trial?.[`${k}Count`] || 0;
+                    return Object.entries(sums).map(([currency, amount]) => (
+                      <div key={`${k}-${currency}`} className="list__sub" data-testid={`probniy-${k}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                        <span>{tr.trialChain[k]} · {tr.trialChain.count(n)}</span>
+                        <span className="mono">{Math.round(amount).toLocaleString()} {currency}</span>
+                      </div>
+                    ));
+                  })}
                 </div>
               )}
               {canSeeBilling && hasOnlineProgram && (

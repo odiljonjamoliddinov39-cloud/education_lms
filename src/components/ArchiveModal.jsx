@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Modal from './Modal.jsx';
-import { thisDate } from '../lib/money.js';
+import { thisDate, fmtMoney } from '../lib/money.js';
 
 // Moves one student to the archive, with a reason and the day they left.
 export default function ArchiveModal({ student, onClose, onDone }) {
@@ -13,6 +13,12 @@ export default function ArchiveModal({ student, onClose, onDone }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // A stopped trial keeps what was paid as probniy income: say so, with the amount.
+  const [trialPaid, setTrialPaid] = useState(null);
+  useEffect(() => {
+    if (!student.isTrial) return;
+    api(`/payments/students/${student.id}/continue-preview`).then((r) => setTrialPaid(r)).catch(() => {});
+  }, [student.id, student.isTrial]);
 
   async function submit(e) {
     e.preventDefault();
@@ -32,6 +38,9 @@ export default function ArchiveModal({ student, onClose, onDone }) {
     <Modal title={a.archiveTitle(student.name)} onClose={onClose}>
       <form className="panel-form" onSubmit={submit}>
         <div className="section__note">{a.archiveHint}</div>
+        {student.isTrial && reason === 'trial_not_joined' && trialPaid?.trialPaid > 0 && (
+          <div className="section__note" data-testid="trial-kept-note" style={{ fontWeight: 600 }}>{tr.trialChain.stopNote(fmtMoney(trialPaid.trialPaid, trialPaid.currency))}</div>
+        )}
         <div className="panel-form__grid">
           <label className="field" style={{ gridColumn: 'span 2' }}><span>{a.reason}</span>
             <select value={reason} onChange={(e) => setReason(e.target.value)}>

@@ -5,6 +5,7 @@ import { baseStrings } from './baseStrings.js';
 import { activityStrings } from './activityStrings.js';
 import { financeStrings } from './financeStrings.js';
 import { breakStrings } from './breakStrings.js';
+import { trialStrings } from './trialStrings.js';
 
 export const LANGUAGES = [
   { code: 'en', label: 'EN' },
@@ -249,6 +250,7 @@ export const translations = {
     activity: activityStrings.en,
     finance: financeStrings.en,
     study: breakStrings.en,
+    trialChain: trialStrings.en,
     topics: {
       title: 'Topics', addTopic: 'Add Topic', editTopic: 'Edit Topic',
       name: 'Topic name', level: 'Level', levelPlaceholder: 'e.g. B2 — leave blank for any level',
@@ -550,6 +552,7 @@ export const translations = {
     activity: activityStrings.ru,
     finance: financeStrings.ru,
     study: breakStrings.ru,
+    trialChain: trialStrings.ru,
     topics: {
       title: 'Темы', addTopic: 'Добавить тему', editTopic: 'Редактировать тему',
       name: 'Название темы', level: 'Уровень', levelPlaceholder: 'напр. B2 — оставьте пустым для любого уровня',
@@ -848,6 +851,7 @@ export const translations = {
     activity: activityStrings.uz,
     finance: financeStrings.uz,
     study: breakStrings.uz,
+    trialChain: trialStrings.uz,
     topics: {
       title: 'Mavzular', addTopic: "Mavzu qo'shish", editTopic: 'Mavzuni tahrirlash',
       name: 'Mavzu nomi', level: 'Daraja', levelPlaceholder: "masalan B2 — har qanday daraja uchun bo'sh qoldiring",

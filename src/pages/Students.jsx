@@ -8,6 +8,7 @@ import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
 import Modal from '../components/Modal.jsx';
 import CashModal from '../components/CashModal.jsx';
+import ContinueModal from '../components/ContinueModal.jsx';
 import ArchiveModal from '../components/ArchiveModal.jsx';
 import { usePaymentInfo } from '../hooks/usePayments.js';
 import CalendarModal from '../components/CalendarModal.jsx';
@@ -104,6 +105,8 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
   const newMode = canPay && pay.settings?.mode === 'new';
   const [payForId, setPayForId] = useState(null);
   const [archiveFor, setArchiveFor] = useState(null);
+  const [continueFor, setContinueFor] = useState(null);
+  const ch = tr.trialChain;
   const [calGroup, setCalGroup] = useState(null);
   const ar = tr.archive;
   const pp = tr.payments;
@@ -486,6 +489,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                             <Avatar tint={tintFor(s.id)} initials={initialsFor(s.name)} />
                             <div className="who__name" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                               {s.name}
+                              {s.trialCredit?.amount > 0 && s.status !== 'archived' && <Tag scheme="good">{ch.creditTag(fmtMoney(s.trialCredit.amount, s.trialCredit.currency))}</Tag>}
                               {isBreakS(s) && s.status !== 'archived' && <Tag scheme="neutral">{sy.tag}</Tag>}
                               {s.admissionStatus === 'pending' && <Tag scheme="warn">{st.pendingAdmission}</Tag>}
                               {s.isTrial && s.status !== 'archived' && filter !== 'trial' && <Tag scheme="accent">{ar.trialTag}</Tag>}
@@ -577,6 +581,9 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                                 </button>
                               </>
                             )}
+                            {canPay && s.isTrial && s.status !== 'archived' && (
+                              <button type="button" className="btn btn--sm btn--primary" data-testid="continue-btn" onClick={() => setContinueFor(s)}>{ch.button} →</button>
+                            )}
                             {canPay && newMode && s.status !== 'archived' && (
                               <button className="iconbtn" title={pp.openCash} onClick={() => setPayForId(s.id)}><IconWallet /></button>
                             )}
@@ -605,6 +612,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
           </div>
         ))
       )}
+      {continueFor && <ContinueModal student={continueFor} onClose={() => setContinueFor(null)} onDone={async () => { await refresh(); await pay.refresh(); }} />}
       {archiveFor && <ArchiveModal student={archiveFor} onClose={() => setArchiveFor(null)} onDone={async () => { await refresh(); await pay.refresh(); }} />}
       {payForId && students.find((x) => x.id === payForId) && (
         <CashModal

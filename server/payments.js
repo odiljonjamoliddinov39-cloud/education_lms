@@ -89,6 +89,31 @@ const netOf = (price, discount) => Math.max(0, price - Math.min(Math.max(0, disc
 // that paying the shown amount settles it to the last sum.
 const cum = (net, j, L) => Math.round((net * j) / L);
 
+// ---------- probniy (trial) money ----------
+// What a trial student has paid so far, in the tariff's currency (voided
+// entries and entries already credited to a fee are not counted).
+export function trialPaidOf(student, currency) {
+  const all = cashTx.list().filter((t) => t.studentId === student.id && !t.voidedAt && !t.trialCreditedAt);
+  const cur = currency || all[0]?.currency || 'UZS';
+  const rows = all.filter((t) => t.currency === cur);
+  return { rows, amount: rows.reduce((sum, t) => sum + (t.amount || 0), 0), currency: cur };
+}
+const addDaysIso = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
+// Continuing after the trial: whatever the student paid for the trial is taken
+// off the group's regular fee. Their regular account starts the day before
+// today, and the trial money buys lessons at the regular price from there.
+function continuePlan(student, ctx) {
+  const group = ctx.groupsById.get(student.groupId);
+  const tariff = group ? ctx.tariffsById.get(group.tariffId) : null;
+  const paid = trialPaidOf(student, tariff?.currency);
+  const main = { ...student, isTrial: false, dueDate: addDaysIso(ctx.today, -1), credit: 0 };
+  const plan = tariff ? planPayment(main, paid.amount, ctx) : null;
+  const after = plan ? { ...main, dueDate: plan.newDue, credit: plan.credit } : { ...main, credit: paid.amount };
+  const acc = computeAccount(after, ctx);
+  return { paid, main, plan, after, acc, tariff };
+}
+
 // ---------- account ----------
 export function computeAccount(student, ctx) {
   const month = monthOf(ctx.today);
@@ -370,7 +395,57 @@ export function registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupI
     const calendars = {};
     const offGroups = inactiveGroupIds();
     for (const g of groups.list()) if (!offGroups.has(g.id)) calendars[g.id] = calendarOf(g, month);
-    res.json({ settings: paymentSettings(), today: ctx.today, month, accounts, calendars });
+    // Probniy money that is already settled: kept when the trial stopped, or taken
+    // off the group fee when the student continued.
+    const trial = { kept: {}, keptCount: 0, credited: {}, creditedCount: 0 };
+    for (const s of students.list()) {
+      if (offGroups.has(s.groupId) || !canManageGroup(req, s.groupId)) continue;
+      if (isArchived(s) && s.trialKept?.amount > 0) {
+        trial.kept[s.trialKept.currency] = (trial.kept[s.trialKept.currency] || 0) + s.trialKept.amount; trial.keptCount += 1;
+      }
+      if (!isArchived(s) && s.trialCredit?.amount > 0) {
+        trial.credited[s.trialCredit.currency] = (trial.credited[s.trialCredit.currency] || 0) + s.trialCredit.amount; trial.creditedCount += 1;
+      }
+    }
+    res.json({ settings: paymentSettings(), today: ctx.today, month, accounts, calendars, trial });
+  });
+
+
+  // ----- probniy: continue (the trial money is credited to the group fee) -----
+  function trialStudent(req, res) {
+    const student = students.get(req.params.id);
+    if (!student || isArchived(student)) { res.status(404).json({ error: 'Student not found' }); return null; }
+    if (!canManageGroup(req, student.groupId)) { res.status(403).json({ error: 'You are not assigned to this group' }); return null; }
+    if (!student.isTrial) { res.status(409).json({ error: 'This student is not on probniy' }); return null; }
+    return student;
+  }
+  function continueSummary(c) {
+    return {
+      trialPaid: c.paid.amount, currency: c.paid.currency, payments: c.paid.rows.length,
+      price: c.acc.price ?? null, discount: c.acc.discount || 0, tuition: c.acc.tuition ?? null,
+      lessonsCovered: c.plan?.lessons ?? 0, paidUntil: c.after.dueDate, creditLeft: c.after.credit || 0,
+      owedAfter: c.acc.owed ?? 0, status: c.acc.status, reason: c.acc.reason || '',
+    };
+  }
+  app.get('/api/payments/students/:id/continue-preview', requireAuth, writeGuard, (req, res) => {
+    const student = trialStudent(req, res); if (!student) return;
+    res.json(continueSummary(continuePlan(student, context())));
+  });
+  app.post('/api/payments/students/:id/continue', requireAuth, writeGuard, async (req, res) => {
+    const student = trialStudent(req, res); if (!student) return;
+    const ctx = context();
+    const c = continuePlan(student, ctx);
+    const previousAccessStatus = student.telegramAccessStatus;
+    const updated = students.update(student.id, {
+      isTrial: false, dueDate: c.after.dueDate, credit: c.after.credit || 0,
+      paymentStatus: (c.acc.owed || 0) > 0 ? 'pending' : 'paid',
+      trialCredit: { amount: c.paid.amount, currency: c.paid.currency, at: ctx.today, lessons: c.plan?.lessons ?? 0 },
+      trialKept: null,
+    });
+    for (const t of c.paid.rows) cashTx.update(t.id, { trialCreditedAt: ctx.today });
+    console.log(`[payments] ${actorName(req)} moved student ${student.id} from probniy to the group; ${c.paid.amount} ${c.paid.currency} credited to the fee`);
+    try { await onDueDateChanged?.(updated, previousAccessStatus); } catch (err) { console.error('Telegram reactivation failed:', err.message); }
+    res.json({ ...continueSummary(c), account: computeAccount(updated, ctx) });
   });
 
   // ----- paying -----
