@@ -65,10 +65,13 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
   // Arriving from the topbar search briefly flashes and scrolls to the
   // matched group's card once the list has actually loaded.
   const [highlightId, setHighlightId] = useState(null);
+  // Online / offline filter, like the one on the timetable (plus "All").
+  const [modeFilter, setModeFilter] = useState('all');
   useEffect(() => {
     if (!initialHighlightId || loading) return;
     setHighlightId(initialHighlightId);
-    document.querySelector(`[data-group-id="${initialHighlightId}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setModeFilter('all'); // the group being looked for must not be filtered away
+    setTimeout(() => document.querySelector(`[data-group-id="${initialHighlightId}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
     onConsumeInitialHighlight?.();
     const timer = setTimeout(() => setHighlightId(null), 1800);
     return () => clearTimeout(timer);
@@ -293,6 +296,14 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
         )}
       </div>
 
+      <div className="filters" role="tablist" data-testid="group-mode-filter">
+        {[['all', tr.students.filterAll, groups.length], ['online', gr.modeOnline, groups.filter((g) => g.mode === 'online').length], ['offline', gr.modeOffline, groups.filter((g) => g.mode !== 'online').length]].map(([key, label, n]) => (
+          <button key={key} type="button" role="tab" aria-selected={modeFilter === key} className="filter" data-testid={`group-mode-${key}`} data-active={modeFilter === key} onClick={() => setModeFilter(key)}>
+            {label} · {n}
+          </button>
+        ))}
+      </div>
+
       {showForm && (
         <Modal title={editingId ? form.name : gr.createGroup} onClose={() => setShowForm(false)}>
         <form className="panel-form" onSubmit={onSubmit}>
@@ -472,7 +483,7 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
         <p className="section__note">{gr.loading}</p>
       ) : (
         <div className="card-grid">
-          {groups.map((g) => (
+          {groups.filter((g) => modeFilter === 'all' || (modeFilter === 'online') === (g.mode === 'online')).map((g) => (
             <div className={`group-card${highlightId === g.id ? ' search-highlight' : ''}`} data-group-id={g.id} data-inactive={g.isActive === false} key={g.id}>
               <div className="group-card__head">
                 <div>
