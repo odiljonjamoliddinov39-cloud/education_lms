@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createCollection } from './collection.js';
 import { requireAuth, requirePermission } from './auth.js';
 import { findById } from './store.js';
-import { groups, lessons, topics } from './entities.js';
+import { groups, lessons, topics, inactiveGroupIds } from './entities.js';
 import { hasPermission, isUnscopedRole } from './roles.js';
 import { registerFileRoutes, UPLOAD_DIR, deleteStoredFile } from './uploads.js';
 import { getSetting, setSetting } from './settings.js';
@@ -179,7 +179,8 @@ export function registerLessonBaseRoutes(app, { canManageGroup }) {
     : res.status(403).json({ error: 'Only roles that see every group can build bases from all lessons.' }));
   const pinnedMap = () => {
     const m = new Map();
-    for (const g of groups.list()) if (g.baseId) m.set(g.baseId, [...(m.get(g.baseId) || []), g]);
+    const off = inactiveGroupIds();
+    for (const g of groups.list()) if (g.baseId && !off.has(g.id)) m.set(g.baseId, [...(m.get(g.baseId) || []), g]);
     return m;
   };
 

@@ -1,4 +1,4 @@
-import { groups, students, tgAccessLog, isArchived } from '../entities.js';
+import { groups, students, tgAccessLog, isArchived, inactiveGroupIds } from '../entities.js';
 import { createNotification } from '../notifications.js';
 import { getSetting, setSetting } from '../settings.js';
 import {
@@ -277,9 +277,12 @@ export function allowChat(chatId) {
 // remove and does nothing.
 export async function runDailyAccessSweep() {
   const today = todayIso();
+  // Nobody in an inactive group is warned or removed: the system leaves it alone.
+  const offGroups = inactiveGroupIds();
 
   // Step 1: active -> overdue, one warning, still in the group.
   for (const student of students.list()) {
+    if (offGroups.has(student.groupId)) continue;
     if (isArchived(student)) continue; // someone who left isn't nagged about payment
     if (student.telegramAccessStatus !== 'active') continue;
     if (!ISO_DATE.test(student.dueDate || '') || student.dueDate >= today) continue;
@@ -297,6 +300,7 @@ export async function runDailyAccessSweep() {
   // Step 2: active|overdue -> revoked, removed from every group they're
   // enrolled in once past grace.
   for (const student of students.list()) {
+    if (offGroups.has(student.groupId)) continue;
     if (!['active', 'overdue'].includes(student.telegramAccessStatus)) continue;
     if (!ISO_DATE.test(student.dueDate || '') || isWithinGrace(student)) continue;
 

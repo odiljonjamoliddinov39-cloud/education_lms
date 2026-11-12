@@ -4,7 +4,7 @@ import { getSetting, setSetting } from './settings.js';
 import { requireAuth } from './auth.js';
 import { hasPermission, getRole } from './roles.js';
 import { findById, listUsers, updateUser } from './store.js';
-import { groups, students, lessons, isArchived } from './entities.js';
+import { groups, students, lessons, isArchived, inactiveGroupIds } from './entities.js';
 
 // The weekly timetable for admin and manager.
 //
@@ -108,7 +108,9 @@ export function buildSchedule(mode) {
   const config = getConfig(mode);
   const users = listUsers();
   const usersById = new Map(users.map((u) => [u.id, u]));
-  const allGroups = groups.list();
+  // An inactive group has no lessons on the board and does not keep a teacher or room busy.
+  const offGroups = inactiveGroupIds();
+  const allGroups = groups.list().filter((g) => !offGroups.has(g.id));
   const roomList = rooms.list();
   const now = clock();
   const allLessons = lessons.list();
@@ -257,7 +259,8 @@ export function registerScheduleRoutes(app, { isScopedToOwnGroups, assignedGroup
     if (v.error) return res.status(400).json({ error: v.error });
     const next = v.config;
     const old = getConfig(mode);
-    const modeGroups = groups.list().filter((g) => modeOf(g) === mode);
+    const offGroups = inactiveGroupIds();
+    const modeGroups = groups.list().filter((g) => modeOf(g) === mode && !offGroups.has(g.id));
     const placedIn = (row, day) => {
       const hits = [];
       for (const g of modeGroups) {
@@ -309,7 +312,9 @@ export function registerScheduleRoutes(app, { isScopedToOwnGroups, assignedGroup
   function findConflicts(group, day, row, roomId, ignoreSelf) {
     const out = [];
     const usersById = new Map(listUsers().map((u) => [u.id, u]));
+    const offGroups = inactiveGroupIds();
     for (const g of groups.list()) {
+      if (offGroups.has(g.id)) continue;
       for (const s of g.sessions || []) {
         const p = parseTimeRange(s.time);
         if (!p || !sessionDays(s).includes(day) || !overlaps(p.start, p.end, row.start, row.end)) continue;
@@ -390,7 +395,8 @@ export function registerScheduleRoutes(app, { isScopedToOwnGroups, assignedGroup
     const row = getConfig(mode).rows.find((r) => r.id === req.query.rowId);
     const day = req.query.day;
     if (!row || !DAYS.includes(day)) return res.status(400).json({ error: 'That day and time are not on this timetable' });
-    let list = groups.list().filter((g) => modeOf(g) === mode);
+    const offGroups = inactiveGroupIds();
+    let list = groups.list().filter((g) => modeOf(g) === mode && !offGroups.has(g.id));
     if (isScopedToOwnGroups(req.auth)) {
       const allowed = new Set(assignedGroupIds(req.auth.sub));
       list = list.filter((g) => allowed.has(g.id));

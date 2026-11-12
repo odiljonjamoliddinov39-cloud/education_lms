@@ -63,9 +63,9 @@ export default function Topbar({ title, onMenuClick, openConversation, onNavigat
   const canSearchStudents = canAccess(role, 'students');
   const canSearchGroups = canAccess(role, 'groups');
   const canSearchLessons = canAccess(role, 'lessons');
-  const { items: students } = useApiList('/students');
-  const { items: groups } = useApiList('/groups');
-  const { items: lessons } = useApiList('/lessons');
+  const { items: students, refresh: refreshStudents } = useApiList('/students');
+  const { items: groups, refresh: refreshGroups } = useApiList('/groups');
+  const { items: lessons, refresh: refreshLessons } = useApiList('/lessons');
   const groupName = (id) => groups.find((g) => g.id === id)?.name || '';
 
   const [query, setQuery] = useState('');
@@ -121,7 +121,9 @@ export default function Topbar({ title, onMenuClick, openConversation, onNavigat
             placeholder={t('topbar.searchPlaceholder')}
             value={query}
             onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
-            onFocus={() => setOpen(true)}
+            // The lists were loaded when you signed in: fetch them again when you start searching,
+            // so new students and switched-off groups are reflected.
+            onFocus={() => { setOpen(true); refreshStudents(); refreshGroups(); refreshLessons(); }}
           />
         </label>
         {open && results && (

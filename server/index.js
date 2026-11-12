@@ -10,7 +10,7 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import { requireAuth, requirePermission, signToken } from './auth.js';
 import { countUnscopedActive, createUser, deleteUser, findByEmail, findById, listUsers, updateUser } from './store.js';
-import { groups, students, lessons, homework, topics, isArchived } from './entities.js';
+import { groups, students, lessons, homework, topics, isArchived, groupStatus, inactiveGroupIds } from './entities.js';
 import { seedDefaultRoles, listRoles, getRole, createRole, updateRole, deleteRole, normalizePermissions, hasPermission, isUnscopedRole, countUnscopedRoles } from './roles.js';
 import { registerFileRoutes, UPLOAD_DIR, upload, handleUploadError, buildFileMeta } from './uploads.js';
 import {
@@ -56,6 +56,7 @@ function removeFilesFor(record, fieldName) {
 // themselves. Best-effort (sendMessage swallows its own errors) so a
 // missing/blocked chat never affects the action it's attached to.
 function notifyGroup(groupId, text) {
+  if (inactiveGroupIds().has(groupId)) return; // an inactive group gets no messages
   const sentTo = new Set();
   for (const student of students.list()) {
     if (student.groupId !== groupId) continue;
@@ -384,13 +385,22 @@ function withStudentCount(group) {
   const teacherIds = group.teacherIds || [];
   const teacherNames = teacherIds.map((id) => findById(id)?.name).filter(Boolean);
   // Probniy (testing) students are counted on their own, not in studentCount.
-  const here = students.list().filter((s) => s.groupId === group.id && !isArchived(s));
-  return { ...group, studentCount: here.filter((s) => !s.isTrial).length, trialCount: here.filter((s) => s.isTrial).length, teacherNames };
+  const status = groupStatus(group);
+  // An inactive group shows no student numbers at all.
+  const here = status.active ? students.list().filter((s) => s.groupId === group.id && !isArchived(s)) : [];
+  return {
+    ...group, studentCount: here.filter((s) => !s.isTrial).length, trialCount: here.filter((s) => s.isTrial).length, teacherNames,
+    enabled: group.enabled !== false, activeFrom: group.activeFrom || '', activeTo: group.activeTo || '',
+    isActive: status.active, inactiveReason: status.reason,
+  };
 }
 
 // ---------- Groups (read: any signed-in role · write: groups permission) ----------
 app.get('/api/groups', requireAuth, (req, res) => {
   let items = groups.list();
+  // Inactive groups are only listed for the Groups page, which has to show them to switch them back on.
+  const withInactive = req.query.includeInactive === '1' && hasPermission(req.auth.role, 'groups');
+  if (!withInactive) { const off = inactiveGroupIds(); items = items.filter((g) => !off.has(g.id)); }
   if (isScopedToOwnGroups(req.auth)) {
     const allowed = new Set(assignedGroupIds(req.auth.sub));
     items = items.filter((g) => allowed.has(g.id));
@@ -399,7 +409,8 @@ app.get('/api/groups', requireAuth, (req, res) => {
 });
 
 app.get('/api/groups/export', requireAuth, requirePermission('groups'), (req, res) => {
-  let list = groups.list();
+  const offGroups = inactiveGroupIds();
+  let list = groups.list().filter((g) => !offGroups.has(g.id));
   if (isScopedToOwnGroups(req.auth)) {
     const allowed = new Set(assignedGroupIds(req.auth.sub));
     list = list.filter((g) => allowed.has(g.id));
@@ -472,12 +483,36 @@ app.get('/api/teachers/count', requireAuth, requirePermission('groups'), (req, r
 const GROUP_LEVELS = ['A0', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const cleanGroupLevel = (v) => String(v || '').trim().toUpperCase();
 
+// The switch and the two dates that say when a group is active (see groupStatus).
+const isRealDay = (d) => {
+  if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const t = Date.parse(`${d}T00:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d;
+};
+function groupActivityFields(body, existing) {
+  const out = {};
+  if (body.enabled !== undefined) out.enabled = Boolean(body.enabled);
+  for (const key of ['activeFrom', 'activeTo']) {
+    if (body[key] === undefined) continue;
+    const v = body[key] === null ? '' : String(body[key]).trim();
+    if (v && !isRealDay(v)) return { error: 'Pick a real date for when the group is active' };
+    out[key] = v;
+  }
+  const from = out.activeFrom !== undefined ? out.activeFrom : (existing?.activeFrom || '');
+  const to = out.activeTo !== undefined ? out.activeTo : (existing?.activeTo || '');
+  if (from && to && from > to) return { error: 'The group cannot end before it starts' };
+  return { fields: out };
+}
+
 app.post('/api/groups', requireAuth, requirePermission('groups'), (req, res) => {
   const { name, level, teacherIds, sessions, mode, tgChatId, baseId } = req.body || {};
   if (!name || !level) return res.status(400).json({ error: 'Name and level are required' });
   if (!GROUP_LEVELS.includes(cleanGroupLevel(level))) return res.status(400).json({ error: `Pick a level from ${GROUP_LEVELS[0]} to ${GROUP_LEVELS[GROUP_LEVELS.length - 1]}` });
   if (baseId && !lessonBases.get(baseId)) return res.status(400).json({ error: 'That lesson base no longer exists' });
+  const activity = groupActivityFields(req.body || {}, null);
+  if (activity.error) return res.status(400).json({ error: activity.error });
   const row = groups.create({
+    ...activity.fields,
     name,
     level: cleanGroupLevel(level),
     teacherIds: Array.isArray(teacherIds) ? teacherIds : [],
@@ -497,6 +532,9 @@ app.patch('/api/groups/:id', requireAuth, requirePermission('groups'), (req, res
   if (!canManageGroup(req, req.params.id)) return res.status(403).json({ error: 'You are not assigned to this group' });
   const { name, level, teacherIds, sessions, mode, tgChatId } = req.body || {};
   const patch = {};
+  const activity = groupActivityFields(req.body || {}, groups.get(req.params.id));
+  if (activity.error) return res.status(400).json({ error: activity.error });
+  Object.assign(patch, activity.fields);
   if (name !== undefined) patch.name = name;
   if (level !== undefined) {
     const next = cleanGroupLevel(level);
@@ -681,7 +719,8 @@ app.get('/api/students', requireAuth, (req, res) => {
   // Archived students are left out everywhere (rosters, counts) except the
   // Students page's Archive filter, which asks for them explicitly.
   const withArchived = req.query.includeArchived === '1' && canSeeBilling;
-  let roster = students.list().filter((s) => withArchived || !isArchived(s));
+  const offGroups = inactiveGroupIds();
+  let roster = students.list().filter((s) => (withArchived || !isArchived(s)) && !offGroups.has(s.groupId));
   if (isScopedToOwnGroups(req.auth)) {
     const allowed = new Set(assignedGroupIds(req.auth.sub));
     roster = roster.filter((s) => allowed.has(s.groupId));
@@ -694,7 +733,8 @@ app.get('/api/students', requireAuth, (req, res) => {
 // already require rather than the redacted-view permission the plain
 // GET allows any signed-in role to use.
 app.get('/api/students/export', requireAuth, requirePermission('students'), (req, res) => {
-  let roster = students.list().filter((s) => !isArchived(s));
+  const offGroups = inactiveGroupIds();
+  let roster = students.list().filter((s) => !isArchived(s) && !offGroups.has(s.groupId));
   if (isScopedToOwnGroups(req.auth)) {
     const allowed = new Set(assignedGroupIds(req.auth.sub));
     roster = roster.filter((s) => allowed.has(s.groupId));
@@ -1098,7 +1138,8 @@ app.delete('/api/topics/:id', requireAuth, requirePermission('topics'), (req, re
 
 // ---------- Lessons & materials (read/write: lessons permission, scoped to assigned groups) ----------
 app.get('/api/lessons', requireAuth, requirePermission('lessons'), (req, res) => {
-  let items = lessons.list();
+  const offGroups = inactiveGroupIds();
+  let items = lessons.list().filter((l) => !offGroups.has(l.groupId));
   if (isScopedToOwnGroups(req.auth)) {
     const allowed = new Set(assignedGroupIds(req.auth.sub));
     items = items.filter((l) => allowed.has(l.groupId));
@@ -1107,7 +1148,8 @@ app.get('/api/lessons', requireAuth, requirePermission('lessons'), (req, res) =>
 });
 
 app.get('/api/lessons/export', requireAuth, requirePermission('lessons'), (req, res) => {
-  let items = lessons.list().filter((l) => !l.baseOnly);
+  const offGroups = inactiveGroupIds();
+  let items = lessons.list().filter((l) => !l.baseOnly && !offGroups.has(l.groupId));
   if (isScopedToOwnGroups(req.auth)) {
     const allowed = new Set(assignedGroupIds(req.auth.sub));
     items = items.filter((l) => allowed.has(l.groupId));
@@ -1287,7 +1329,8 @@ function redactHomework(h) {
 // requester's role has the homework permission. Writes stay fully gated.
 app.get('/api/homework', requireAuth, (req, res) => {
   const canSeeHomework = hasPermission(req.auth.role, 'homework');
-  let items = homework.list();
+  const offGroups = inactiveGroupIds();
+  let items = homework.list().filter((h) => !offGroups.has(h.groupId));
   if (canSeeHomework && isScopedToOwnGroups(req.auth)) {
     const allowed = new Set(assignedGroupIds(req.auth.sub));
     items = items.filter((h) => allowed.has(h.groupId));
@@ -1296,7 +1339,8 @@ app.get('/api/homework', requireAuth, (req, res) => {
 });
 
 app.get('/api/homework/export', requireAuth, requirePermission('homework'), (req, res) => {
-  let items = homework.list();
+  const offGroups = inactiveGroupIds();
+  let items = homework.list().filter((h) => !offGroups.has(h.groupId));
   if (isScopedToOwnGroups(req.auth)) {
     const allowed = new Set(assignedGroupIds(req.auth.sub));
     items = items.filter((h) => allowed.has(h.groupId));

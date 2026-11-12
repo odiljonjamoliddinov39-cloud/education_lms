@@ -3,7 +3,7 @@ import { getSetting, setSetting } from './settings.js';
 import { requireAuth } from './auth.js';
 import { hasPermission } from './roles.js';
 import { findById } from './store.js';
-import { groups, students, isArchived } from './entities.js';
+import { groups, students, isArchived, inactiveGroupIds } from './entities.js';
 
 // Payments: tariffs, a lesson calendar per group and month, and each
 // student's account worked out from their payment deadline.
@@ -203,7 +203,9 @@ export function registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupI
   const actorName = (req) => findById(req.auth.sub)?.name || '';
 
   function visibleStudents(req) {
-    let roster = students.list().filter((s) => !isArchived(s));
+    // Students of an inactive group are not part of any account, total or list.
+    const offGroups = inactiveGroupIds();
+    let roster = students.list().filter((s) => !isArchived(s) && !offGroups.has(s.groupId));
     if (isScopedToOwnGroups(req.auth)) {
       const allowed = new Set(assignedGroupIds(req.auth.sub));
       roster = roster.filter((s) => allowed.has(s.groupId));
@@ -362,7 +364,8 @@ export function registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupI
     for (const s of roster) accounts[s.id] = { ...computeAccount(s, ctx), lastReceiptUrl: lastReceipt(s.id) };
     const month = ISO_MONTH.test(req.query.month || '') ? req.query.month : monthOf(ctx.today);
     const calendars = {};
-    for (const g of groups.list()) calendars[g.id] = calendarOf(g, month);
+    const offGroups = inactiveGroupIds();
+    for (const g of groups.list()) if (!offGroups.has(g.id)) calendars[g.id] = calendarOf(g, month);
     res.json({ settings: paymentSettings(), today: ctx.today, month, accounts, calendars });
   });
 

@@ -7,13 +7,15 @@ import Tag from '../components/Tag.jsx';
 import Modal from '../components/Modal.jsx';
 import { IconPlus, IconEdit, IconTrash, IconSheet } from '../components/icons.jsx';
 import { LEVELS, levelOf } from '../lib/levels.js';
+import Switch from '../components/Switch.jsx';
+import DatePicker, { formatDay } from '../components/DatePicker.jsx';
 
 const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // A lesson can sit on one day (placed from the timetable board) up to every day.
 const MIN_SESSION_DAYS = 1;
 const MAX_SESSION_DAYS = 7;
 const emptySession = () => ({ days: [], time: '', room: '' });
-const emptyForm = () => ({ name: '', level: '', mode: 'offline', tgChatId: '', teacherIds: [], sessions: [emptySession()], baseId: null });
+const emptyForm = () => ({ name: '', level: '', mode: 'offline', tgChatId: '', teacherIds: [], sessions: [emptySession()], baseId: null, enabled: true, activeFrom: '', activeTo: '' });
 const norm = (s) => String(s || '').trim().toLowerCase();
 // The level is part of an auto-built base's name already; add it only when it is not.
 const baseLabel = (b) => (norm(b.name).includes(norm(b.level)) ? b.name : `${b.name} · ${b.level}`);
@@ -30,10 +32,11 @@ function sessionDays(s) {
 
 export default function Groups({ initialHighlightId, onConsumeInitialHighlight }) {
   const { role } = useAuth();
-  const { t, tr } = useLanguage();
+  const { t, tr, lang } = useLanguage();
   const gr = { ...tr.groups, baseUi: tr.bases };
   const canEdit = Boolean(role?.permissions?.groups);
-  const { items: groups, loading, error, refresh } = useApiList('/groups');
+  // The Groups page also lists switched-off groups, so they can be switched back on.
+  const { items: groups, loading, error, refresh } = useApiList('/groups?includeInactive=1');
   const { items: teachers } = useApiList('/teachers');
   const { items: bases, refresh: refreshBases } = useApiList('/lesson-bases');
   const [pinFor, setPinFor] = useState(null); // group being given a base
@@ -142,6 +145,9 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
       teacherIds: g.teacherIds || [],
       sessions: (g.sessions.length ? g.sessions : [emptySession()]).map(normalizeSession),
       baseId: null,
+      enabled: g.enabled !== false,
+      activeFrom: g.activeFrom || '',
+      activeTo: g.activeTo || '',
     });
     setFormError('');
     setShowForm(true);
@@ -200,6 +206,30 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
     } finally {
       setBusy(false);
     }
+  }
+
+  const [switchBusyId, setSwitchBusyId] = useState(null);
+  async function onSwitch(g, on) {
+    if (!on && !confirm(tr.activity.confirmOff(g.name))) return;
+    setSwitchBusyId(g.id);
+    try {
+      await api(`/groups/${g.id}`, { method: 'PATCH', body: { enabled: on } });
+      await refresh();
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : tr.activity.errorGeneric);
+    } finally {
+      setSwitchBusyId(null);
+    }
+  }
+  // "Switched off" / "Starts 1 Dec 2026" / "Ended 31 Mar 2027", or the dates it is active between.
+  function activityText(g) {
+    const a = tr.activity;
+    if (!g.isActive) {
+      if (g.inactiveReason === 'not_started') return a.reasons.not_started(formatDay(g.activeFrom, lang));
+      if (g.inactiveReason === 'ended') return a.reasons.ended(formatDay(g.activeTo, lang));
+      return a.reasons.off;
+    }
+    return g.activeFrom || g.activeTo ? a.range(g.activeFrom ? formatDay(g.activeFrom, lang) : '', g.activeTo ? formatDay(g.activeTo, lang) : '') : '';
   }
 
   async function onDelete(g) {
@@ -349,6 +379,23 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
             </label>
           )}
 
+          <div className="field" data-testid="activity-section">
+            <span>{tr.activity.section}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Switch testId="form-switch" checked={form.enabled} label={tr.activity.switchLabel} onChange={(on) => setForm({ ...form, enabled: on })} />
+              <b>{form.enabled ? tr.activity.on : tr.activity.off}</b>
+            </div>
+            <div className="panel-form__grid">
+              <div style={{ gridColumn: 'span 2' }}>
+                <DatePicker testId="dp-from" label={tr.activity.from} value={form.activeFrom} onChange={(d) => setForm((f) => ({ ...f, activeFrom: d, activeTo: d && f.activeTo && f.activeTo < d ? d : f.activeTo }))} />
+              </div>
+              <div style={{ gridColumn: 'span 2' }}>
+                <DatePicker testId="dp-to" label={tr.activity.until} value={form.activeTo} min={form.activeFrom || undefined} onChange={(d) => setForm((f) => ({ ...f, activeTo: d }))} />
+              </div>
+            </div>
+            <span className="section__note">{tr.activity.hint}</span>
+          </div>
+
           <div className="field">
             <span>{gr.weeklySessions}</span>
             {form.sessions.map((s, i) => (
@@ -426,7 +473,7 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
       ) : (
         <div className="card-grid">
           {groups.map((g) => (
-            <div className={`group-card${highlightId === g.id ? ' search-highlight' : ''}`} data-group-id={g.id} key={g.id}>
+            <div className={`group-card${highlightId === g.id ? ' search-highlight' : ''}`} data-group-id={g.id} data-inactive={g.isActive === false} key={g.id}>
               <div className="group-card__head">
                 <div>
                   <div className="group-card__name">{g.name}</div>
@@ -445,7 +492,13 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
                   )}
                 </div>
               </div>
-              <div className="group-card__meta">{g.studentCount} {g.studentCount === 1 ? gr.student : gr.students}{g.trialCount > 0 && <> · <span data-testid="trial-count">{g.trialCount} {tr.archive.trialTag}</span></>}</div>
+              {g.isActive !== false && <div className="group-card__meta">{g.studentCount} {g.studentCount === 1 ? gr.student : gr.students}{g.trialCount > 0 && <> · <span data-testid="trial-count">{g.trialCount} {tr.archive.trialTag}</span></>}</div>}
+              <div className="group-card__activity" data-testid="group-activity">
+                {canEdit && <Switch testId="card-switch" checked={g.isActive !== false} disabled={switchBusyId === g.id} label={tr.activity.switchLabel} onChange={(on) => onSwitch(g, on)} />}
+                <Tag scheme={g.isActive === false ? 'bad' : 'good'} dot>{g.isActive === false ? tr.activity.off : tr.activity.on}</Tag>
+                {activityText(g) && <span className="section__note" data-testid="activity-text">{activityText(g)}</span>}
+                {g.isActive === false && <span className="section__note" style={{ flexBasis: '100%' }}>{tr.activity.hiddenNote}</span>}
+              </div>
               <ul className="timetable">
                 {g.sessions.map((s, i) => (
                   <li key={i}>

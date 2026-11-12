@@ -1253,3 +1253,24 @@ tbody tr.lesson-section, tbody tr.lesson-section:hover { background: var(--surfa
 
 /* Payments calendar: a usual teaching day the person took off */
 .filter[data-removed='true'] { border-style: dashed; color: var(--muted); text-decoration: line-through; opacity: 0.8; }
+
+/* ---- On/off switch and the calendar date field (group activity) ---- */
+.switch { position: relative; flex: 0 0 auto; width: 44px; height: 26px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); cursor: pointer; padding: 0; transition: background 0.18s ease, border-color 0.18s ease; }
+.switch__knob { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); transition: transform 0.18s ease; }
+.switch[data-on='true'] { background: var(--good); border-color: var(--good); }
+.switch[data-on='true'] .switch__knob { transform: translateX(18px); }
+.switch:disabled { opacity: 0.5; cursor: not-allowed; }
+.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.datepicker__field { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); cursor: pointer; font: inherit; text-align: left; }
+.datepicker__panel { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 12px; margin-top: 6px; display: flex; flex-direction: column; gap: 10px; }
+.datepicker__nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.datepicker__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.datepicker__day { padding: 8px 0; border-radius: 10px; border: 1px solid transparent; background: none; cursor: pointer; font: inherit; color: var(--ink); }
+.datepicker__day:hover:not(:disabled) { background: var(--surface-2); }
+.datepicker__day[data-today='true'] { border-color: var(--ink); }
+.datepicker__day[data-selected='true'] { background: var(--ink); color: var(--surface); }
+.datepicker__day:disabled { opacity: 0.35; cursor: not-allowed; }
+.datepicker__actions { display: flex; justify-content: flex-end; gap: 8px; }
+.group-card__activity { border-top: 1px solid var(--line); padding-top: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.group-card[data-inactive='true'] > *:not(.group-card__activity) { opacity: 0.55; }
+.datepicker__field svg { width: 18px; height: 18px; flex: 0 0 18px; color: var(--muted); }
