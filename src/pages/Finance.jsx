@@ -148,13 +148,13 @@ function DetailsModal({ m, onClose }) {
             <div className="section__note" style={{ fontWeight: 700, color: 'var(--ink)' }}>{d.payments}</div>
             {m.payments.length === 0 ? <div className="section__note">{d.noPayments}</div> : (
               <div className="table-wrap" style={{ boxShadow: 'none' }}>
-                <table>
+                <table className="table-cards">
                   <thead><tr>{['date', 'student', 'group', 'level', 'tariff', 'amount', 'share', 'percent', 'earned'].map((k) => <th key={k}>{d.pcols[k]}</th>)}</tr></thead>
                   <tbody>
                     {m.payments.map((p, i) => (
                       <tr key={i} data-testid="fin-payment">
-                        <td className="date">{p.date}</td><td>{p.student}</td><td>{p.group}</td><td>{p.level}</td><td>{p.tariff || '—'}</td>
-                        <td className="amt">{money(p.amount)}</td><td className="amt">{money(p.share)}</td><td>{p.percent === null ? '—' : `${p.percent}%`}</td><td className="amt"><b>{money(p.earned)}</b></td>
+                        <td className="date" data-label={d.pcols.date}>{p.date}</td><td className="cell--full" data-label={d.pcols.student}>{p.student}</td><td data-label={d.pcols.group}>{p.group}</td><td data-label={d.pcols.level}>{p.level}</td><td data-label={d.pcols.tariff}>{p.tariff || '—'}</td>
+                        <td className="amt" data-label={d.pcols.amount}>{money(p.amount)}</td><td className="amt" data-label={d.pcols.share}>{money(p.share)}</td><td data-label={d.pcols.percent}>{p.percent === null ? '—' : `${p.percent}%`}</td><td className="amt" data-label={d.pcols.earned}><b>{money(p.earned)}</b></td>
                       </tr>
                     ))}
                   </tbody>

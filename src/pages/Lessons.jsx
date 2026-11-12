@@ -263,7 +263,7 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
       {error && <div className="login__error" style={{ marginBottom: 14 }}>{error}</div>}
 
       <div className="table-wrap">
-        <table>
+        <table className="table-cards">
           <thead>
             <tr><th>{le.colPeriod}</th><th>{le.colTopic}</th><th>{le.colGroup}</th><th>{le.colMaterials}</th><th>{le.colStatus}</th><th></th></tr>
           </thead>
@@ -288,24 +288,24 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
                 const fileCount = l.materials?.length || 0;
                 return (
                   <tr key={l.id} data-lesson-row-id={l.id} className={highlightId === l.id ? 'search-highlight' : undefined}>
-                    <td className="date">{l.period}</td>
-                    <td className="who__name">
+                    <td className="date" data-label={le.colPeriod}>{l.period}</td>
+                    <td className="who__name cell--full">
                       <button className="link-btn" onClick={() => toggleExpand(l.id)}>{l.topic}</button>
                     </td>
-                    <td><Tag scheme="neutral">{groupName(l.groupId)}</Tag></td>
-                    <td>
+                    <td data-label={le.colGroup}><Tag scheme="neutral">{groupName(l.groupId)}</Tag></td>
+                    <td data-label={le.colMaterials}>
                       <button className="link-btn" onClick={() => toggleExpand(l.id)}>
                         {tr.files.count(fileCount)}
                       </button>
                     </td>
-                    <td>
+                    <td data-label={le.colStatus}>
                       {l.baseOnly ? (
                         <span title={tr.bases.notStartedHint}><Tag scheme="warn">{tr.bases.notStarted}</Tag></span>
                       ) : (
                         <Tag scheme={l.status === 'published' ? 'good' : 'neutral'}>{l.status === 'published' ? le.statusPublished : le.statusDraft}</Tag>
                       )}
                     </td>
-                    <td>
+                    <td className="cell--full">
                       {canEdit && (
                         <div className="row-actions">
                           {l.baseOnly && <button className="btn btn--ghost btn--sm" data-testid="lesson-start" onClick={() => startToday(l)}>{tr.bases.startToday}</button>}

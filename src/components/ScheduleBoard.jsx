@@ -9,7 +9,7 @@ import ScheduleEditor from './ScheduleEditor.jsx';
 import { IconPlus, IconX } from './icons.jsx';
 
 export const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const TINTS = ['#12a17a', '#2f6fe0', '#8a4fd6', '#e08a2f', '#d6457a', '#3b8ea5'];
+const TINTS = ['#0c7a5e', '#2f5fd0', '#7b3fc4', '#a85a10', '#c0336a', '#2a7490'];
 const tintOf = (id = '') => TINTS[[...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % TINTS.length, 0)];
 export const initialOf = (name = '?') => (name.trim()[0] || '?').toUpperCase();
 

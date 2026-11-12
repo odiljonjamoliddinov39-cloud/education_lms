@@ -114,7 +114,7 @@ export default function Topics() {
       {error && <div className="login__error" style={{ marginBottom: 14 }}>{error}</div>}
 
       <div className="table-wrap">
-        <table>
+        <table className="table-cards">
           <thead>
             <tr><th>{tp.colName}</th><th>{tp.colLevel}</th><th></th></tr>
           </thead>
@@ -126,9 +126,9 @@ export default function Topics() {
             ) : (
               topics.map((top) => (
                 <tr key={top.id}>
-                  <td className="who__name">{top.name}</td>
-                  <td>{top.level ? <Tag scheme="neutral">{top.level}</Tag> : <span className="section__note">{tp.anyLevel}</span>}</td>
-                  <td>
+                  <td className="who__name cell--full">{top.name}</td>
+                  <td data-label={tp.colLevel}>{top.level ? <Tag scheme="neutral">{top.level}</Tag> : <span className="section__note">{tp.anyLevel}</span>}</td>
+                  <td className="cell--full">
                     {canEdit && (
                       <div className="row-actions">
                         <button className="iconbtn" title={t('common.edit')} onClick={() => startEdit(top)}><IconEdit /></button>

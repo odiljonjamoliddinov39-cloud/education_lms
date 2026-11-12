@@ -646,7 +646,7 @@ export default function Team() {
       {error && <div className="login__error" style={{ marginBottom: 14 }}>{error}</div>}
 
       <div className="table-wrap">
-        <table>
+        <table className="table-cards">
           <thead>
             <tr>
               <th>{tm.colName}</th>
@@ -667,7 +667,7 @@ export default function Team() {
             ) : (
               users.map((u) => (
                 <tr key={u.id}>
-                  <td>
+                  <td className="cell--full">
                     <div className="who">
                       <Avatar tint={tintFor(u.role)} initials={initialsFor(u.name)} />
                       <div className="who__name">
@@ -675,8 +675,8 @@ export default function Team() {
                       </div>
                     </div>
                   </td>
-                  <td>{u.email}</td>
-                  <td>
+                  <td className="cell--full" data-label={tm.colEmail} style={{ overflowWrap: 'anywhere' }}>{u.email}</td>
+                  <td data-label={tm.colRole}>
                     <select value={u.role} onChange={(e) => onRoleChange(u, e.target.value)} disabled={u.id === me.id}>
                       {roles.map((r) => (
                         <option key={r.id} value={r.id}>{r.name}</option>
@@ -684,7 +684,7 @@ export default function Team() {
                       {!roles.some((r) => r.id === u.role) && <option value={u.role}>{roleName(u.role)}</option>}
                     </select>
                   </td>
-                  <td>
+                  <td data-label={tm.colStatus}>
                     <button
                       className="tag-btn"
                       onClick={() => onToggleActive(u)}
@@ -696,8 +696,8 @@ export default function Team() {
                       </Tag>
                     </button>
                   </td>
-                  <td className="date">{new Date(u.createdAt).toLocaleDateString()}</td>
-                  <td>
+                  <td className="date" data-label={tm.colCreated}>{new Date(u.createdAt).toLocaleDateString()}</td>
+                  <td className="cell--full">
                     <div className="row-actions">
                       <button className="iconbtn" title={tm.editAccount} onClick={() => startEdit(u)}>
                         <IconEdit />

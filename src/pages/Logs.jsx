@@ -84,7 +84,7 @@ export default function Logs() {
       {clearError && <div className="login__error" style={{ marginBottom: 14 }}>{clearError}</div>}
 
       <div className="table-wrap">
-        <table>
+        <table className="table-cards">
           <thead>
             <tr><th style={{ width: 160 }}>{lg.colTime}</th><th style={{ width: 90 }}>{lg.colLevel}</th><th>{lg.colMessage}</th></tr>
           </thead>
@@ -98,9 +98,9 @@ export default function Logs() {
             ) : (
               filtered.map((entry) => (
                 <tr key={entry.id}>
-                  <td className="mono section__note">{new Date(entry.timestamp).toLocaleString()}</td>
-                  <td><Tag scheme={LEVEL_SCHEME[entry.level] || 'neutral'} dot>{entry.level}</Tag></td>
-                  <td className="mono" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{entry.message}</td>
+                  <td className="mono section__note" data-label={lg.colTime}>{new Date(entry.timestamp).toLocaleString()}</td>
+                  <td data-label={lg.colLevel}><Tag scheme={LEVEL_SCHEME[entry.level] || 'neutral'} dot>{entry.level}</Tag></td>
+                  <td className="mono cell--full" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{entry.message}</td>
                 </tr>
               ))
             )}

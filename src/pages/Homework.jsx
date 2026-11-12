@@ -298,7 +298,7 @@ export default function Homework() {
       )}
 
       <div className="table-wrap">
-        <table>
+        <table className="table-cards">
           <thead>
             <tr><th>{hw_.colAssignment}</th><th>{hw_.colGroup}</th><th>{hw_.colAssigned}</th><th>{hw_.colDue}</th><th>{hw_.colSubmitted}</th><th>{hw_.colStatus}</th><th></th></tr>
           </thead>
@@ -313,21 +313,21 @@ export default function Homework() {
                 const [scheme, label] = statusFor(pct, hw_);
                 return (
                   <tr key={hw.id}>
-                    <td className="who__name">
+                    <td className="who__name cell--full">
                       <button className="link-btn" onClick={() => toggleExpand(hw.id)}>{hw.title}</button>
                       {hw.topic && hw.topic !== hw.title && <div className="section__note" data-testid="hw-topic-note">{hw.topic}</div>}
                     </td>
-                    <td><Tag scheme="neutral">{groupName(hw.groupId)}</Tag></td>
-                    <td className="date">{hw.assignedDate}</td>
-                    <td className="date">{hw.dueDate}</td>
-                    <td style={{ minWidth: 140 }}>
+                    <td data-label={hw_.colGroup}><Tag scheme="neutral">{groupName(hw.groupId)}</Tag></td>
+                    <td className="date" data-label={hw_.colAssigned}>{hw.assignedDate}</td>
+                    <td className="date" data-label={hw_.colDue}>{hw.dueDate}</td>
+                    <td className="cell--full" data-label={hw_.colSubmitted} style={{ minWidth: 140 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <div className="progress" style={{ flex: 1 }}><span style={{ width: `${pct}%`, background: fillColor(pct) }} /></div>
                         <span className="mono" style={{ fontSize: 11.5, color: 'var(--muted)', flexShrink: 0 }}>{done}/{total}</span>
                       </div>
                     </td>
-                    <td><Tag scheme={scheme}>{label}</Tag></td>
-                    <td>
+                    <td data-label={hw_.colStatus}><Tag scheme={scheme}>{label}</Tag></td>
+                    <td className="cell--full">
                       {canEdit && (
                         <div className="row-actions">
                           <button className="iconbtn" title={t('common.edit')} onClick={() => startEdit(hw)}><IconEdit /></button>
