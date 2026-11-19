@@ -783,11 +783,25 @@ const addDaysIso = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 864
 // to" date on by the time away, so the break itself is never billed: what was
 // paid past the break start is pushed out by the break's length, and a student
 // who was behind simply starts fresh from the day before they return.
-function studyStatusChange(existing, next, explicitDue) {
+const isoDay = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
+// The day the student applied for the break (picked by whoever sets it, today by default).
+// Must be a real day and not in the future.
+function breakDayError(d) {
+  if (d === undefined || d === null || d === '') return '';
+  if (!isoDay(d)) return 'Pick a valid date for the break';
+  if (d > tashkentTodayIso()) return 'The break cannot start in the future';
+  return '';
+}
+
+function studyStatusChange(existing, next, explicitDue, requestedSince) {
   const was = isOnBreak(existing) ? 'break' : 'learning';
-  if (next === was) return { studyStatus: next };
   const today = tashkentTodayIso();
-  if (next === 'break') return { studyStatus: 'break', breakSince: today };
+  if (next === was) {
+    // Still on the break: the day it began can be corrected.
+    if (next === 'break' && isoDay(requestedSince)) return { studyStatus: 'break', breakSince: requestedSince };
+    return { studyStatus: next };
+  }
+  if (next === 'break') return { studyStatus: 'break', breakSince: isoDay(requestedSince) ? requestedSince : today };
   const out = { studyStatus: 'learning', breakSince: '' };
   const due = existing.dueDate;
   const since = existing.breakSince;
@@ -799,7 +813,7 @@ function studyStatusChange(existing, next, explicitDue) {
 }
 
 app.post('/api/students', requireAuth, requirePermission('students'), (req, res) => {
-  const { name, groupId, paymentStatus, amountDue, discount, currency, dueDate, receiptUrl, parentPhone, lastContact, isTrial, studyStatus } = req.body || {};
+  const { name, groupId, paymentStatus, amountDue, discount, currency, dueDate, receiptUrl, parentPhone, lastContact, isTrial, studyStatus, breakSince } = req.body || {};
   if (!name || !groupId) return res.status(400).json({ error: 'Name and group are required' });
   if (!requireManageableGroup(req, groupId, res)) return;
   if (paymentStatus && !PAYMENT_STATUSES.includes(paymentStatus)) {
@@ -814,6 +828,7 @@ app.post('/api/students', requireAuth, requirePermission('students'), (req, res)
   if (studyStatus && !STUDY_STATUSES.includes(studyStatus)) {
     return res.status(400).json({ error: `studyStatus must be one of: ${STUDY_STATUSES.join(', ')}` });
   }
+  if (breakDayError(breakSince)) return res.status(400).json({ error: breakDayError(breakSince) });
   const row = students.create({
     name,
     groupId,
@@ -827,7 +842,7 @@ app.post('/api/students', requireAuth, requirePermission('students'), (req, res)
     lastContact: lastContact || '',
     isTrial: Boolean(isTrial),
     studyStatus: studyStatus === 'break' ? 'break' : 'learning',
-    breakSince: studyStatus === 'break' ? tashkentTodayIso() : '',
+    breakSince: studyStatus === 'break' ? (isoDay(breakSince) ? breakSince : tashkentTodayIso()) : '',
     // Who added the student: the Finance section pays "per student added" from this.
     createdBy: req.auth.sub,
   });
@@ -857,11 +872,14 @@ app.patch('/api/students/:id', requireAuth, requirePermission('students'), async
   if (patch.amountDue !== undefined) patch.amountDue = Number(patch.amountDue) || 0;
   if (patch.discount !== undefined) patch.discount = Number(patch.discount) || 0;
   if (patch.isTrial !== undefined) patch.isTrial = Boolean(patch.isTrial);
-  if (patch.studyStatus !== undefined) {
-    if (!STUDY_STATUSES.includes(patch.studyStatus)) {
+  const wantedBreakDay = req.body?.breakSince;
+  if (breakDayError(wantedBreakDay)) return res.status(400).json({ error: breakDayError(wantedBreakDay) });
+  if (patch.studyStatus !== undefined || wantedBreakDay) {
+    const next = patch.studyStatus !== undefined ? patch.studyStatus : (isOnBreak(existing) ? 'break' : 'learning');
+    if (!STUDY_STATUSES.includes(next)) {
       return res.status(400).json({ error: `studyStatus must be one of: ${STUDY_STATUSES.join(', ')}` });
     }
-    Object.assign(patch, studyStatusChange(existing, patch.studyStatus, patch.dueDate));
+    Object.assign(patch, studyStatusChange(existing, next, patch.dueDate, wantedBreakDay));
   }
   const updated = students.update(req.params.id, patch);
   if (patch.paymentStatus === 'overdue' && existing.paymentStatus !== 'overdue') {

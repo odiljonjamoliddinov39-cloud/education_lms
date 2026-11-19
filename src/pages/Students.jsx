@@ -8,11 +8,12 @@ import Avatar from '../components/Avatar.jsx';
 import Tag from '../components/Tag.jsx';
 import Modal from '../components/Modal.jsx';
 import CashModal from '../components/CashModal.jsx';
+import DatePicker from '../components/DatePicker.jsx';
 import ContinueModal from '../components/ContinueModal.jsx';
 import ArchiveModal from '../components/ArchiveModal.jsx';
 import { usePaymentInfo } from '../hooks/usePayments.js';
 import CalendarModal from '../components/CalendarModal.jsx';
-import { fmtMoney, monthName, weekdayLabels, thisMonth } from '../lib/money.js';
+import { fmtMoney, monthName, weekdayLabels, thisMonth, thisDate } from '../lib/money.js';
 import { IconArchive, IconWallet, IconCalendar, IconPlus, IconEdit, IconTrash, IconLink, IconSheet, IconPhone, IconMessage, IconSend, IconCheckCircle, IconX } from '../components/icons.jsx';
 
 function initialsFor(name) {
@@ -28,7 +29,7 @@ const CURRENCIES = ['UZS', 'USD', 'RUB'];
 
 const emptyForm = {
   name: '', groupId: '', paymentStatus: 'pending', amountDue: '', discount: '', currency: 'UZS', dueDate: '', receiptUrl: '',
-  parentPhone: '', lastContact: '', isTrial: false, studyStatus: 'learning',
+  parentPhone: '', lastContact: '', isTrial: false, studyStatus: 'learning', breakSince: '',
 };
 
 // Creates or resets the email/password this student uses to sign in to
@@ -357,12 +358,17 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
             </label>
             <label className="field" style={{ gridColumn: 'span 2' }}>
               <span>{sy.field}</span>
-              <select data-testid="study-status" value={form.studyStatus === 'break' ? 'break' : 'learning'} onChange={(e) => setForm({ ...form, studyStatus: e.target.value })}>
+              <select data-testid="study-status" value={form.studyStatus === 'break' ? 'break' : 'learning'} onChange={(e) => setForm({ ...form, studyStatus: e.target.value, breakSince: e.target.value === 'break' ? (form.breakSince || thisDate()) : '' })}>
                 <option value="learning">{sy.learning}</option>
                 <option value="break">{sy.break}</option>
               </select>
-              <span className="section__note">{form.studyStatus === 'break' && form.breakSince ? sy.since(form.breakSince) : sy.hint}</span>
+              <span className="section__note">{sy.hint}</span>
             </label>
+            {form.studyStatus === 'break' && (
+              <div style={{ gridColumn: 'span 2' }}>
+                <DatePicker testId="break-date" label={sy.appliedOn} value={form.breakSince || ''} max={thisDate()} onChange={(d) => setForm((f) => ({ ...f, breakSince: d || thisDate() }))} />
+              </div>
+            )}
             {!newMode && (
               <>
                 <label className="field">
@@ -490,7 +496,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                             <div className="who__name" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                               {s.name}
                               {s.trialCredit?.amount > 0 && s.status !== 'archived' && <Tag scheme="good">{ch.creditTag(fmtMoney(s.trialCredit.amount, s.trialCredit.currency))}</Tag>}
-                              {isBreakS(s) && s.status !== 'archived' && <Tag scheme="neutral">{sy.tag}</Tag>}
+                              {isBreakS(s) && s.status !== 'archived' && <span title={s.breakSince ? sy.since(s.breakSince) : undefined}><Tag scheme="neutral">{sy.tag}{s.breakSince ? ` · ${s.breakSince.slice(5)}` : ''}</Tag></span>}
                               {s.admissionStatus === 'pending' && <Tag scheme="warn">{st.pendingAdmission}</Tag>}
                               {s.isTrial && s.status !== 'archived' && filter !== 'trial' && <Tag scheme="accent">{ar.trialTag}</Tag>}
                             </div>

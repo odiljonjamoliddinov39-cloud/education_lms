@@ -9,8 +9,8 @@ export function formatDay(iso, lang) {
 }
 
 // A date field that opens a month calendar under itself (pick a day, Clear, Today).
-// value is "YYYY-MM-DD" or "". Days before `min` cannot be picked.
-export default function DatePicker({ label, value, onChange, min, testId }) {
+// value is "YYYY-MM-DD" or "". Days before `min` (or after `max`) cannot be picked.
+export default function DatePicker({ label, value, onChange, min, max, testId }) {
   const { tr, lang } = useLanguage();
   const k = tr.activity;
   const [open, setOpen] = useState(false);
@@ -48,7 +48,7 @@ export default function DatePicker({ label, value, onChange, min, testId }) {
                 data-day={d}
                 data-selected={d === value}
                 data-today={d === today}
-                disabled={Boolean(min) && d < min}
+                disabled={(Boolean(min) && d < min) || (Boolean(max) && d > max)}
                 onClick={() => pick(d)}
               >
                 {Number(d.slice(8))}
@@ -57,7 +57,7 @@ export default function DatePicker({ label, value, onChange, min, testId }) {
           </div>
           <div className="datepicker__actions">
             <button type="button" className="btn btn--ghost btn--sm" data-testid="dp-clear" onClick={() => pick('')}>{k.clear}</button>
-            <button type="button" className="btn btn--ghost btn--sm" data-testid="dp-today" disabled={Boolean(min) && today < min} onClick={() => pick(today)}>{k.today}</button>
+            <button type="button" className="btn btn--ghost btn--sm" data-testid="dp-today" disabled={(Boolean(min) && today < min) || (Boolean(max) && today > max)} onClick={() => pick(today)}>{k.today}</button>
           </div>
         </div>
       )}
