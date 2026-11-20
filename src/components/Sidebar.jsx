@@ -7,6 +7,7 @@ const ALL_NAV_ITEMS = [
   { key: 'students', navKey: 'students', Icon: IconUsers },
   { key: 'tariffs', navKey: 'tariffs', Icon: IconWallet },
   { key: 'finance', navKey: 'finance', Icon: IconCoins },
+  { key: 'myreport', navKey: 'myreport', Icon: IconSheet },
   { key: 'groups', navKey: 'groups', Icon: IconCalendar },
   { key: 'lessons', navKey: 'lessons', Icon: IconBook },
   { key: 'topics', navKey: 'topics', Icon: IconTag },

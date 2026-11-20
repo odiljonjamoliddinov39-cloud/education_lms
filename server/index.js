@@ -2,7 +2,7 @@ import { registerPlanBookRoutes } from './planBooks.js';
 import { registerPlanRoutes } from './planCollections.js';
 import { registerPaymentRoutes, todayIso } from './payments.js';
 import { registerArchiveRoutes } from './archive.js';
-import { registerFinanceRoutes } from './finance.js';
+import { registerFinanceRoutes, loadConfig as loadFinanceConfig } from './finance.js';
 import { LEVELS } from './levels.js';
 import { registerScheduleRoutes } from './schedule.js';
 import { registerLessonBaseRoutes, applyBaseToGroup, removeUnusedBaseLessons, lessonBases, buildBasesOnceAtStartup } from './lessonBases.js';
@@ -144,6 +144,22 @@ if (listUsers().length === 0) {
 }
 
 // ---------- Auth ----------
+// The role a signed-in person gets, plus what the Finance section grants per person: the general report
+// for the people listed under "Permissions" there, and "Hisobot" (their own report) for anyone in the report.
+function effectiveRole(user) {
+  const role = getRole(user.role);
+  if (!role) return null;
+  const fin = loadFinanceConfig();
+  return {
+    ...role,
+    permissions: {
+      ...role.permissions,
+      finance: Boolean(role.permissions?.finance) || fin.reportAccess.includes(user.id),
+      report: user.id in fin.assignments || Boolean(role.permissions?.finance) || fin.reportAccess.includes(user.id),
+    },
+  };
+}
+
 app.post('/api/auth/login', (req, res) => {
   const { email, password } = req.body || {};
   if (!email || !password) return res.status(400).json({ error: 'Email and password are required' });
@@ -153,13 +169,13 @@ app.post('/api/auth/login', (req, res) => {
     return res.status(401).json({ error: 'Incorrect email or password' });
   }
   const token = signToken(user);
-  res.json({ token, user: publicUser(user), role: getRole(user.role) || null });
+  res.json({ token, user: publicUser(user), role: effectiveRole(user) });
 });
 
 app.get('/api/auth/me', requireAuth, (req, res) => {
   const user = findById(req.auth.sub);
   if (!user || !user.active) return res.status(401).json({ error: 'Session no longer valid' });
-  res.json({ user: publicUser(user), role: getRole(user.role) || null });
+  res.json({ user: publicUser(user), role: effectiveRole(user) });
 });
 
 // ---------- Account management (team permission) ----------
@@ -803,6 +819,8 @@ function studyStatusChange(existing, next, explicitDue, requestedSince) {
   }
   if (next === 'break') return { studyStatus: 'break', breakSince: isoDay(requestedSince) ? requestedSince : today };
   const out = { studyStatus: 'learning', breakSince: '' };
+  // The finished break is remembered: lessons on those days are not taken from the student's package.
+  if (isoDay(existing.breakSince)) out.pauses = [...(existing.pauses || []), { from: existing.breakSince, to: today }];
   const due = existing.dueDate;
   const since = existing.breakSince;
   if ((explicitDue === undefined || explicitDue === existing.dueDate) && /^\d{4}-\d{2}-\d{2}$/.test(due || '') && /^\d{4}-\d{2}-\d{2}$/.test(since || '')) {

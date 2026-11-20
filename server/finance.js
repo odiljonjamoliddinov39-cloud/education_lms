@@ -1,321 +1,734 @@
 import { randomUUID } from 'node:crypto';
 import { createCollection } from './collection.js';
-import { requireAuth, requirePermission } from './auth.js';
-import { getSetting, setSetting } from './settings.js';
+import { requireAuth } from './auth.js';
+import { hasPermission } from './roles.js';
+import { getSetting, setSetting, clearSetting } from './settings.js';
 import { listUsers, findById } from './store.js';
-import { groups, students, groupStatus } from './entities.js';
+import { groups, students, lessons, inactiveGroupIds, isOnBreak } from './entities.js';
 import { LEVELS } from './levels.js';
+import * as K from './lessonKpi.js';
 import { sendXlsx } from './exportXlsx.js';
 
-// Finance: what each staff member earns in a month.
+// Finance: the general report ("Umumiy hisobot"), each person's own report, and the cash book.
 //
-// Settings (kept in the `financeSettings` setting, edited on the Finance page):
-//   cats     the staff categories (e.g. Teachers, Manager, Administrator)
-//   members  [{ id, name, userId, cat, kpi }] — userId links a member to a login
-//            account, which is how a teacher is tied to their groups
-//   kpi      { mode, fixed, fixedActive, perStudent, rules }
-//     mode 'payment'  a percent of the payments received in the member's groups; the
-//                     percent comes from the first rule whose levels and tariffs
-//                     contain the group's level and tariff
-//     mode 'creation' perStudent for every student the member added that month
-//     mode 'none'     nothing but the fixed salary
-//     fixed           a monthly salary, paid when fixedActive is on (every mode)
+// Money in comes from Students & Payments (cash entries). Lessons taught come from the
+// attendance teachers mark. Salaries are worked out from the KPI settings kept here (lesson
+// based with a loyalty bonus, a percent of payments, per student added, or fixed only).
+// Expenses, salary payments, withdrawals and cash moves are entered here, in the cash book.
 //
-// The report counts the cash entries recorded in Students & Payments (a voided one
-// is not money received). A group's payment is split equally between the group's
-// teachers. Groups switched off are left out; a group with start/end dates counts
-// on the day the payment was made.
+// Everything is in UZS. A student's payment in another currency is not counted.
 
 const cashTx = createCollection('cashTransactions');
 const tariffs = createCollection('tariffs');
+const bookTx = createCollection('financeTx');
 
-const MODES = ['creation', 'payment', 'none'];
+const KEY = 'financeV2';
+export const ACCOUNTS = ['cash', 'card', 'terminal'];
+export const TX_TYPES = ['salary', 'expense', 'cashin', 'withdraw', 'transfer', 'category'];
+export const MODES = ['lesson', 'payment', 'creation', 'none'];
 const MAX_MONEY = 10_000_000_000;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
-const KEY = 'financeSettings';
 
 const clean = (v, max = 80) => String(v ?? '').trim().slice(0, max);
 const norm = (s) => String(s || '').trim().toLowerCase();
 const tashkentDay = (iso) => new Date(Date.parse(iso) + 5 * 3600 * 1000).toISOString().slice(0, 10);
-const todayMonth = () => tashkentDay(new Date().toISOString()).slice(0, 7);
-const wholeMoney = (v, label) => {
-  const n = Number(v ?? 0);
-  if (!Number.isSafeInteger(n) || n < 0 || n > MAX_MONEY) return { error: `${label} must be a whole number between 0 and ${MAX_MONEY.toLocaleString('en-US')}` };
-  return { value: n };
-};
+export const todayIso = () => tashkentDay(new Date().toISOString());
+const validDate = (d) => typeof d === 'string' && ISO_DATE.test(d) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
+const monthEnd = (m) => { const [y, mm] = m.split('-').map(Number); return `${m}-${String(new Date(Date.UTC(y, mm, 0)).getUTCDate()).padStart(2, '0')}`; };
+const daysInMonth = (m) => Number(monthEnd(m).slice(8));
+const prevMonth = (m) => { const [y, mm] = m.split('-').map(Number); return new Date(Date.UTC(y, mm - 2, 1)).toISOString().slice(0, 7); };
+const nextMonth = (m) => { const [y, mm] = m.split('-').map(Number); return new Date(Date.UTC(y, mm, 1)).toISOString().slice(0, 7); };
+const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+const lessonDate = (l) => l.date || (l.createdAt ? tashkentDay(l.createdAt) : '');
+const cashDate = (t) => t.createdDate || (t.createdAt ? tashkentDay(t.createdAt) : '');
+const sum = (list, f = (x) => x) => list.reduce((n, x) => n + f(x), 0);
 
-export function loadFinanceSettings() {
+// ============================================================ settings
+const DEFAULTS = () => ({
+  cats: ['Ustozlar', 'Menejer', 'Administratsiya', 'Ijara'],
+  expenseCats: ['Kommunal', 'Soliq'],
+  assignments: {}, // userId -> category name; the keys are the people in the report
+  kpi: {}, // userId -> { mode, fixed, fixedActive, perStudent, rules, loyaltyEnabled }
+  starts: {}, ends: {}, // userId -> first / last day of work
+  recurring: { Ijara: { amount: 1000, unit: 'USD', rate: 12000 } }, // category -> what is paid every month
+  cashOpening: null, // { date, balances: { cash, card, terminal } }
+  reportAccess: [], // people besides the roles with the finance permission who see the general report
+  startMonth: '', // first month of bookkeeping: the profit left over is added up from here
+});
+
+// The old Finance section (monthly KPI report) is gone. Its data is kept aside once, never read again.
+function retireLegacy() {
+  const old = getSetting('financeSettings');
+  if (old !== undefined) {
+    if (getSetting('financeSettingsLegacy') === undefined) setSetting('financeSettingsLegacy', old);
+    clearSetting('financeSettings');
+  }
+}
+retireLegacy();
+
+export function loadConfig() {
   const s = getSetting(KEY);
-  return s && Array.isArray(s.cats) && Array.isArray(s.members) ? s : { cats: [], members: [] };
+  return { ...DEFAULTS(), ...(s && typeof s === 'object' ? s : {}) };
+}
+const saveConfig = (c) => setSetting(KEY, c);
+
+// ============================================================ periods
+// A period is from..to (inclusive days). `months` lists every calendar month it touches with the
+// share of that month's days that fall inside it (1 for a whole month).
+export function makePeriod(from, to) {
+  const today = todayIso();
+  if (!validDate(from)) from = `${today.slice(0, 7)}-01`;
+  if (!validDate(to)) to = monthEnd(from.slice(0, 7));
+  if (to < from) [from, to] = [to, from];
+  const months = [];
+  for (let m = from.slice(0, 7); m <= to.slice(0, 7) && months.length < 60; m = nextMonth(m)) {
+    const a = from > `${m}-01` ? from : `${m}-01`;
+    const b = to < monthEnd(m) ? to : monthEnd(m);
+    months.push({ month: m, share: (Date.parse(b) - Date.parse(a)) / 86400000 / daysInMonth(m) + 1 / daysInMonth(m), whole: a === `${m}-01` && b === monthEnd(m) });
+  }
+  const wholeMonth = months.length === 1 && months[0].whole;
+  return { from, to, months, wholeMonth, month: wholeMonth ? months[0].month : '', interim: to >= today, asOf: to > today ? today : to, has: (d) => d >= from && d <= to };
+}
+const monthPeriod = (m) => makePeriod(`${m}-01`, monthEnd(m));
+
+// The share of each month of the period that falls inside the person's working days.
+function workShares(period, start, end) {
+  let total = 0;
+  for (const { month } of period.months) {
+    const a = [period.from, `${month}-01`, start || ''].sort().pop();
+    const b = [period.to, monthEnd(month), end || '9999-12-31'].sort()[0];
+    if (b >= a) total += ((Date.parse(b) - Date.parse(a)) / 86400000 + 1) / daysInMonth(month);
+  }
+  return total;
 }
 
-// ---------- validating what the Finance page saves ----------
-function validateKpi(raw) {
-  const kpi = raw && typeof raw === 'object' ? raw : {};
-  const mode = MODES.includes(kpi.mode) ? kpi.mode : 'none';
-  const fixed = wholeMoney(kpi.fixed, 'The fixed salary');
+// ============================================================ data from the rest of the system
+export function methodAccount(method) {
+  if (method === 'transfer') return 'card';
+  if (method === 'card') return 'terminal';
+  return 'cash';
+}
+// Everything the report needs, read once per request.
+export function readData() {
+  const off = inactiveGroupIds();
+  const groupList = groups.list();
+  const gById = new Map(groupList.map((g) => [g.id, g]));
+  const tById = new Map(tariffs.list().map((t) => [t.id, t]));
+  const studentList = students.list();
+  const sById = new Map(studentList.map((s) => [s.id, s]));
+  const income = cashTx.list()
+    .filter((t) => !t.voidedAt && (t.currency || 'UZS') === 'UZS' && !off.has(t.groupId))
+    .map((t) => ({ ...t, date: cashDate(t), account: methodAccount(t.method) }));
+
+  // days on which a group's attendance was marked = lessons taught
+  const heldMap = new Map();
+  for (const l of lessons.list()) {
+    if (l.baseOnly || !l.attendance || !Object.keys(l.attendance).length) continue;
+    const g = gById.get(l.groupId);
+    const date = lessonDate(l);
+    if (!g || off.has(g.id) || !date) continue;
+    const key = `${g.id}@${date}`;
+    if (!heldMap.has(key)) heldMap.set(key, { id: key, groupId: g.id, date, status: 'held', teacherIds: g.teacherIds || [] });
+  }
+  const ledgerStudents = [];
+  const packages = [];
+  for (const s of studentList) {
+    const g = gById.get(s.groupId);
+    if (!g || off.has(g.id) || s.isTrial) continue; // a probniy student's lessons are free; their money is "trial income"
+    const t = tById.get(g.tariffId);
+    const joined = s.createdAt ? tashkentDay(s.createdAt) : '2000-01-01';
+    const pauses = [...(s.pauses || [])];
+    if (isOnBreak(s) && s.breakSince) pauses.push({ from: s.breakSince, to: null });
+    const tc = s.trialCredit;
+    ledgerStudents.push({
+      id: s.id, name: s.name, level: g.level || '', tariff: g.tariffId || '', tariffPrice: t && (t.currency || 'UZS') === 'UZS' ? t.price : 0,
+      memberships: [{ groupId: g.id, from: joined, to: s.status === 'archived' ? (s.archivedAt || todayIso()) : null }],
+      trialUntil: tc?.at ? addDays(tc.at, -1) : null, pauses,
+    });
+    if (tc?.amount > 0 && tc.lessons > 0) {
+      packages.push({ id: `${s.id}#trial`, studentId: s.id, paidAt: tc.at, lessons: tc.lessons, listPrice: 0, paidAmount: tc.amount });
+    }
+  }
+  for (const t of income) {
+    const s = sById.get(t.studentId);
+    if (!s || s.isTrial || t.trialCreditedAt || !(t.lessons > 0)) continue;
+    packages.push({ id: t.id, studentId: s.id, paidAt: t.date, lessons: t.lessons, listPrice: 0, paidAmount: t.amount });
+  }
+  const trialIncome = income.filter((t) => sById.get(t.studentId)?.isTrial);
+  return {
+    off, gById, tById, sById, groupList, studentList, income, trialIncome,
+    lessons: [...heldMap.values()], ledgerStudents, packages,
+    users: new Map(listUsers().map((u) => [u.id, u])),
+  };
+}
+const ledgerAt = (data, asOf) => K.buildLedger({ students: data.ledgerStudents, lessons: data.lessons, packages: data.packages, asOf });
+
+// ============================================================ the cash book
+const liveTx = () => bookTx.list().filter((t) => !t.cancelledAt);
+function salaryMonthOf(t) { return t.salaryMonth || t.date.slice(0, 7); }
+// A salary payment belongs to the month it is for; it counts in a period that covers that month
+// (or, for a part of a month, when it was paid inside the period).
+function salaryInPeriod(t, period) {
+  if (t.type !== 'salary' || t.date > todayIso()) return false;
+  if (!t.salaryMonth) return period.has(t.date);
+  const m = period.months.find((x) => x.month === t.salaryMonth);
+  return Boolean(m && (m.whole || period.has(t.date)));
+}
+
+export function cashBalances(data, cfg = loadConfig()) {
+  const op = cfg.cashOpening;
+  const today = todayIso();
+  const known = Boolean(op?.date && op.date <= today && ACCOUNTS.every((a) => Number.isSafeInteger(op.balances?.[a])));
+  const balances = Object.fromEntries(ACCOUNTS.map((a) => [a, known ? op.balances[a] : 0]));
+  const counts = (date) => date <= today && !(known && date < op.date);
+  for (const t of data.income) if (counts(t.date)) balances[t.account] += t.amount;
+  for (const t of liveTx()) {
+    if (!counts(t.date) || !ACCOUNTS.includes(t.from)) continue;
+    if (t.type === 'transfer' && ACCOUNTS.includes(t.to)) { balances[t.from] -= t.amount; balances[t.to] += t.amount; }
+    else if (t.type === 'cashin') balances[t.from] += t.amount;
+    else if (['salary', 'expense', 'withdraw', 'category'].includes(t.type)) balances[t.from] -= t.amount;
+  }
+  return { known, balances, total: sum(ACCOUNTS, (a) => balances[a]) };
+}
+
+// ============================================================ salaries
+const isRentCat = (cfg, cat) => !Object.values(cfg.assignments).includes(cat) && Boolean(cfg.recurring[cat]?.amount);
+function recurringPlanned(cfg, cat, period) {
+  const r = cfg.recurring[cat];
+  if (!r?.amount) return 0;
+  return Math.round(sum(period.months, (m) => Math.round(r.amount * (r.unit === 'USD' ? r.rate || 0 : 1) * m.share)));
+}
+
+function memberEarnings(cfg, data, ledger, userId, period) {
+  const kpi = cfg.kpi[userId];
+  if (!kpi) return { fixed: 0, kpi: 0, earned: 0, incomplete: true, missing: true, mode: 'none', rows: [], lessonsHeld: 0 };
+  const fixed = kpi.fixedActive ? Math.round((Number(kpi.fixed) || 0) * workShares(period, cfg.starts[userId], cfg.ends[userId])) : 0;
+  let amount = 0; let incomplete = false; let rows = []; let lessonsHeld = 0; let lines = [];
+  if (kpi.mode === 'lesson') {
+    const r = K.teacherReport({ ledger, teacherId: userId, config: { rules: toRules(kpi.rules), loyaltyEnabled: kpi.loyaltyEnabled }, inPeriod: period.has });
+    amount = r.total; incomplete = r.pending; rows = r.rows; lessonsHeld = r.lessonsHeld;
+  } else if (kpi.mode === 'payment') {
+    const rules = toRules(kpi.rules);
+    const byGroup = new Map();
+    for (const t of data.income) {
+      if (!period.has(t.date)) continue;
+      const g = data.gById.get(t.groupId);
+      if (!g || !(g.teacherIds || []).includes(userId)) continue;
+      const teachers = (g.teacherIds || []).filter((id) => data.users.has(id)).length || 1;
+      const rule = rules.find((r) => (!r.levels.length || r.levels.includes(String(g.level || '').toUpperCase())) && (!r.tariffs.length || r.tariffs.includes(g.tariffId)) && r.unit === 'percent' && Number(r.percent) > 0);
+      const share = t.amount / teachers;
+      const earned = rule ? (share * Number(rule.percent)) / 100 : 0;
+      if (!rule) incomplete = true;
+      amount += earned;
+      lines.push({ date: t.date, student: t.studentName || '', group: g.name, amount: t.amount, share: Math.round(share), percent: rule ? Number(rule.percent) : null, earned: Math.round(earned) });
+    }
+    amount = Math.round(amount);
+    incomplete = false; // a payment outside every rule is simply not paid on, it does not make the number unknown
+  } else if (kpi.mode === 'creation') {
+    const made = data.studentList.filter((s) => s.createdBy === userId && s.createdAt && period.has(tashkentDay(s.createdAt)));
+    amount = made.length * (Number(kpi.perStudent) || 0);
+    lines = made.map((s) => ({ date: tashkentDay(s.createdAt), student: s.name, earned: Number(kpi.perStudent) || 0 }));
+  }
+  amount = Math.round(amount);
+  return { fixed, kpi: amount, earned: fixed + amount, incomplete, missing: false, mode: kpi.mode, rows, lessonsHeld, lines };
+}
+const toRules = (rules) => (rules || []).map((r) => ({ unit: r.unit === 'amount' ? 'amount' : 'percent', percent: Number(r.percent) || 0, amount: Number(r.amount) || 0, tariffs: r.tariffs || r.tariffIds || [], levels: r.levels || [] }));
+
+// ============================================================ one period's figures
+function expectedRevenue(data, period) {
+  let expected = 0; let discounts = 0;
+  for (const m of period.months) {
+    for (const s of data.studentList) {
+      const g = data.gById.get(s.groupId);
+      if (!g || data.off.has(g.id) || s.status === 'archived' || isOnBreak(s)) continue;
+      if (s.createdAt && tashkentDay(s.createdAt).slice(0, 7) > m.month) continue;
+      const t = data.tById.get(g.tariffId);
+      if (!t || (t.currency || 'UZS') !== 'UZS') continue;
+      const price = s.isTrial ? (Number.isSafeInteger(t.trialPrice) ? t.trialPrice : 0) : t.price;
+      expected += Math.round(price * m.share);
+      discounts += Math.round(Math.min(Math.max(0, Number(s.discount) || 0), price) * m.share);
+    }
+  }
+  return { expected, discounts };
+}
+
+export function periodFigures(cfg, data, period) {
+  const ledger = ledgerAt(data, period.asOf);
+  const earned = K.earnedRevenue(ledger, period.has);
+  const trialIncome = sum(data.trialIncome.filter((t) => period.has(t.date)), (t) => t.amount);
+  const members = Object.keys(cfg.assignments);
+  const earnings = new Map();
+  let salary = 0; let incomplete = false;
+  for (const id of members) {
+    const e = memberEarnings(cfg, data, ledger, id, period);
+    earnings.set(id, e); salary += e.earned; incomplete = incomplete || e.incomplete;
+  }
+  const tx = liveTx().filter((t) => period.has(t.date));
+  const rentCats = cfg.cats.filter((c) => isRentCat(cfg, c));
+  let rentPlanned = 0; let rentPaid = 0;
+  const rentRows = {};
+  for (const cat of rentCats) {
+    const paid = sum(tx.filter((t) => (t.type === 'category' || t.type === 'expense') && t.category === cat), (t) => t.amount);
+    const planned = Math.max(recurringPlanned(cfg, cat, period), paid);
+    rentRows[cat] = { planned, paid }; rentPlanned += planned; rentPaid += paid;
+  }
+  const otherExpenses = sum(tx.filter((t) => t.type === 'expense' && !rentCats.includes(t.category)), (t) => t.amount);
+  const withdraw = sum(tx.filter((t) => t.type === 'withdraw' && t.date <= todayIso()), (t) => t.amount);
+  const revenue = earned.amount + trialIncome;
+  const expenses = otherExpenses + rentPlanned;
+  return { ledger, earned, trialIncome, revenue, salary, incomplete, earnings, otherExpenses, rentRows, rentPlanned, rentPaid, expenses, withdraw, profit: incomplete ? null : revenue - salary - expenses };
+}
+
+export function defaultStartMonth(cfg, data) {
+  if (cfg.startMonth && ISO_MONTH.test(cfg.startMonth)) return cfg.startMonth;
+  const months = [todayIso().slice(0, 7), ...data.income.map((t) => t.date.slice(0, 7)), ...bookTx.list().map((t) => t.date.slice(0, 7))].filter(Boolean);
+  return months.sort()[0];
+}
+// Profit left over from the months before `untilMonth` (their profit minus what was withdrawn).
+export function carryOver(cfg, data, untilMonth) {
+  let total = 0;
+  for (let m = defaultStartMonth(cfg, data); m < untilMonth; m = nextMonth(m)) {
+    const f = periodFigures(cfg, data, monthPeriod(m));
+    if (f.profit === null) return null;
+    total += f.profit - f.withdraw;
+  }
+  return total;
+}
+
+// ============================================================ the report
+export function buildReport(period, cfg = loadConfig()) {
+  const data = readData();
+  const f = periodFigures(cfg, data, period);
+  const { expected, discounts } = expectedRevenue(data, period);
+  const collectedRows = data.income.filter((t) => period.has(t.date));
+  const collected = sum(collectedRows, (t) => t.amount);
+  const byAccount = Object.fromEntries(ACCOUNTS.map((a) => [a, sum(collectedRows.filter((t) => t.account === a), (t) => t.amount)]));
+  const cash = cashBalances(data, cfg);
+  const un = K.unearned(f.ledger);
+  const tx = liveTx().filter((t) => period.has(t.date));
+
+  const catRows = cfg.cats.map((name) => {
+    const rent = isRentCat(cfg, name);
+    const members = Object.entries(cfg.assignments).filter(([, c]) => c === name).map(([userId]) => {
+      const e = f.earnings.get(userId);
+      const u = data.users.get(userId);
+      const given = sum(liveTx().filter((t) => t.staffId === userId && salaryInPeriod(t, period)), (t) => t.amount);
+      return { userId, name: u?.name || '—', email: u?.email || '', mode: e.mode, calculated: e.earned, given, incomplete: e.incomplete, missing: e.missing };
+    });
+    const given = rent ? f.rentRows[name].paid : sum(members, (m) => m.given) + sum(tx.filter((t) => t.type === 'category' && t.category === name), (t) => t.amount);
+    const calculated = rent ? f.rentRows[name].planned : sum(members, (m) => m.calculated);
+    return { name, rent, calculated, given, members, incomplete: members.some((m) => m.incomplete), recurring: cfg.recurring[name] || null };
+  });
+  const expenseRows = cfg.expenseCats.map((name) => ({ name, given: sum(tx.filter((t) => t.type === 'expense' && t.category === name), (t) => t.amount) }));
+
+  const carry = period.wholeMonth ? carryOver(cfg, data, period.month) : 0;
+  const left = f.profit === null || carry === null ? null : carry + f.profit - f.withdraw;
+  const free = cash.known ? cash.total - un.amount : null;
+  return {
+    period: { from: period.from, to: period.to, interim: period.interim, wholeMonth: period.wholeMonth, month: period.month, asOf: period.asOf },
+    revenue: { expected, collected, discounts, byAccount },
+    cash,
+    salaries: { calculated: sum(catRows, (c) => c.calculated), given: sum(catRows, (c) => c.given), cats: catRows },
+    expenses: { given: sum(expenseRows, (e) => e.given), items: expenseRows },
+    result: {
+      unearned: { lessons: un.lessons, amount: un.amount }, debt: { lessons: un.debtLessons, amount: un.debtAmount },
+      earnedRevenue: f.earned.amount, trialIncome: f.trialIncome, lateLessons: f.earned.lateLessons, lateAmount: f.earned.lateAmount,
+      salary: f.salary, expenses: f.expenses, profit: f.profit, incomplete: f.incomplete, withdraw: f.withdraw, carry, left,
+    },
+    withdrawLimit: left === null ? null : { left, free, limit: free === null ? left : Math.min(left, free) },
+    config: { startMonth: defaultStartMonth(cfg, data), openingKnown: cash.known },
+  };
+}
+
+// ============================================================ a person's report
+export function memberReport(userId, period, cfg = loadConfig()) {
+  const data = readData();
+  const ledger = ledgerAt(data, period.asOf);
+  const e = memberEarnings(cfg, data, ledger, userId, period);
+  const u = data.users.get(userId);
+  const paidRows = liveTx().filter((t) => t.staffId === userId && salaryInPeriod(t, period));
+  const paid = sum(paidRows, (t) => t.amount);
+  let advance = 0; let advanceRows = [];
+  if (period.wholeMonth) {
+    const prior = prevMonth(period.month);
+    advanceRows = liveTx().filter((t) => t.type === 'salary' && t.staffId === userId && t.date <= todayIso() && salaryMonthOf(t) === prior);
+    const priorPaid = sum(advanceRows, (t) => t.amount);
+    if (priorPaid && !e.missing && cfg.kpi[userId].mode === 'none') {
+      const prev = memberEarnings(cfg, data, ledgerAt(data, monthPeriod(prior).asOf), userId, monthPeriod(prior));
+      if (!prev.incomplete) advance = Math.max(0, priorPaid - prev.earned);
+    }
+  }
+  const balance = e.earned - paid - advance;
+  return {
+    userId, name: u?.name || '—', email: u?.email || '', cat: cfg.assignments[userId] || '', member: userId in cfg.assignments,
+    start: cfg.starts[userId] || '', end: cfg.ends[userId] || '', kpi: cfg.kpi[userId] || null,
+    period: { from: period.from, to: period.to, wholeMonth: period.wholeMonth },
+    fixed: e.fixed, kpiTotal: e.kpi, total: e.earned, incomplete: e.incomplete, missing: e.missing, mode: e.mode, lessonsHeld: e.lessonsHeld, rows: e.rows, lines: e.lines || [],
+    payments: paidRows.map((t) => ({ id: t.id, date: t.date, amount: t.amount, salaryMonth: salaryMonthOf(t) })).sort((a, b) => a.date.localeCompare(b.date)),
+    paid, advance, balance, closed: period.wholeMonth && !e.incomplete && balance === 0 && paid + advance > 0,
+  };
+}
+
+export function studentCard(studentId) {
+  const data = readData();
+  const ledger = ledgerAt(data, todayIso());
+  const item = ledger.get(studentId);
+  const s = data.sById.get(studentId);
+  if (!s) return null;
+  const g = data.gById.get(s.groupId);
+  if (!item) return { id: s.id, name: s.name, group: g?.name || '', trial: Boolean(s.isTrial), noLedger: true };
+  const sum_ = K.studentSummary(item, todayIso());
+  const thisMonth = todayIso().slice(0, 7);
+  return {
+    id: s.id, name: s.name, group: g?.name || '', level: g?.level || '', tariff: data.tById.get(g?.tariffId)?.name || '', tariffPrice: item.student.tariffPrice,
+    teachers: (g?.teacherIds || []).map((id) => data.users.get(id)?.name).filter(Boolean), joinedOn: item.student.memberships[0].from,
+    trialUntil: item.student.trialUntil, pauses: item.student.pauses, summary: sum_,
+    packages: item.packages.map((p) => ({ id: p.id, paidAt: p.paidAt, paidAmount: p.paidAmount, lessons: p.lessons, used: p.used, lessonPrice: Math.round(p.lessonPrice), remaining: p.remaining })),
+    monthLessons: item.entries.filter((e) => e.date.startsWith(thisMonth)).map((e) => ({ date: e.date, kind: e.kind })),
+  };
+}
+
+// ============================================================ validation
+function wholeMoney(v, label, min = 0) {
+  const n = Number(v);
+  if (!Number.isSafeInteger(n) || n < min || n > MAX_MONEY) return { error: `${label} must be a whole number between ${min} and ${MAX_MONEY.toLocaleString('en-US')}` };
+  return { value: n };
+}
+export function validateKpi(raw) {
+  const k = raw && typeof raw === 'object' ? raw : {};
+  const mode = MODES.includes(k.mode) ? k.mode : 'none';
+  const fixed = wholeMoney(k.fixed ?? 0, 'The fixed salary');
   if (fixed.error) return { error: fixed.error };
-  const perStudent = wholeMoney(kpi.perStudent, 'The amount per student');
+  const perStudent = wholeMoney(k.perStudent ?? 0, 'The amount per student');
   if (perStudent.error) return { error: perStudent.error };
   const tariffIds = new Set(tariffs.list().map((t) => t.id));
   const rules = [];
-  if (mode === 'payment') {
-    if (!Array.isArray(kpi.rules) || kpi.rules.length > 30) return { error: 'A person can have at most 30 percent rules' };
-    for (const r of kpi.rules) {
-      const percent = Number(r?.percent);
-      if (!Number.isFinite(percent) || percent < 0 || percent > 100) return { error: 'A percent must be a number from 0 to 100' };
+  if (mode === 'lesson' || mode === 'payment') {
+    if (!Array.isArray(k.rules) || k.rules.length > 30) return { error: 'A person can have at most 30 rules' };
+    for (const r of k.rules) {
+      const unit = r?.unit === 'amount' && mode === 'lesson' ? 'amount' : 'percent';
+      const percent = Number(r?.percent ?? 0);
+      const amount = Number(r?.amount ?? 0);
+      if (unit === 'percent' && (!Number.isFinite(percent) || percent < 0 || percent > 100)) return { error: 'A percent must be a number from 0 to 100' };
+      if (unit === 'amount' && (!Number.isSafeInteger(amount) || amount < 0 || amount > MAX_MONEY)) return { error: 'An amount per lesson must be a whole number' };
       const levels = [...new Set((Array.isArray(r.levels) ? r.levels : []).map(String))];
       if (!levels.length || levels.some((l) => !LEVELS.includes(l))) return { error: `Every rule needs at least one level from: ${LEVELS.join(', ')}` };
-      const ids = [...new Set((Array.isArray(r.tariffIds) ? r.tariffIds : []).map(String))];
+      const ids = [...new Set((Array.isArray(r.tariffs) ? r.tariffs : Array.isArray(r.tariffIds) ? r.tariffIds : []).map(String))];
       if (!ids.length || ids.some((id) => !tariffIds.has(id))) return { error: 'Every rule needs at least one existing tariff' };
-      rules.push({ percent: Math.round(percent * 100) / 100, levels, tariffIds: ids });
+      rules.push({ unit, percent: unit === 'percent' ? Math.round(percent * 100) / 100 : 0, amount: unit === 'amount' ? amount : 0, tariffs: ids, levels });
     }
   }
-  return { kpi: { mode, fixed: fixed.value, fixedActive: Boolean(kpi.fixedActive), perStudent: perStudent.value, rules } };
+  return { kpi: { mode, fixed: fixed.value, fixedActive: Boolean(k.fixedActive), perStudent: perStudent.value, rules, loyaltyEnabled: mode === 'lesson' && Boolean(k.loyaltyEnabled) } };
 }
 
-export function validateFinanceSettings(body) {
-  if (!body || typeof body !== 'object') return { error: 'Nothing to save' };
-  if (!Array.isArray(body.cats) || body.cats.length > 30) return { error: 'There can be at most 30 categories' };
-  const cats = [];
-  for (const c of body.cats) {
-    const name = clean(c, 40);
-    if (!name) return { error: 'A category needs a name' };
-    if (cats.some((x) => norm(x) === norm(name))) return { error: `Category "${name}" is listed twice` };
-    cats.push(name);
-  }
-  if (!Array.isArray(body.members) || body.members.length > 300) return { error: 'There can be at most 300 people' };
-  const userIds = new Set(listUsers().map((u) => u.id));
-  const ids = new Set();
-  const linked = new Set();
-  const members = [];
-  for (const m of body.members) {
-    const name = clean(m?.name);
-    if (!name) return { error: 'Every person needs a name' };
-    const id = clean(m?.id, 80) || randomUUID();
-    if (ids.has(id)) return { error: 'The same person is listed twice' };
-    ids.add(id);
-    const userId = clean(m?.userId, 80);
-    if (userId && !userIds.has(userId)) return { error: `"${name}" is linked to an account that no longer exists` };
-    if (userId && linked.has(userId)) return { error: `Two people are linked to the same account (${name})` };
-    if (userId) linked.add(userId);
-    const cat = cats.find((c) => norm(c) === norm(m?.cat));
-    if (!cat) return { error: `"${name}" needs a category from the list` };
-    const k = validateKpi(m.kpi);
-    if (k.error) return { error: `${name}: ${k.error}` };
-    members.push({ id, name, userId, cat, kpi: k.kpi, ...(m.sourceId ? { sourceId: clean(m.sourceId, 120) } : {}) });
-  }
-  return { settings: { cats, members } };
-}
-
-// ---------- importing a KPI settings file ----------
-// The file comes from the academy's old KPI sheet: { cats, members, assignments, kpi, tariffs, levels }.
-// People are matched to login accounts (by email for "account-<email>", else by name) and tariffs to
-// the real tariffs (by name, else by price). Anything that cannot be matched is reported.
-export function importKpiFile(data) {
+// ============================================================ importing the old KPI sheet
+// { cats, members, assignments, kpi, tariffs, levels } from the academy's KPI sheet. People are matched
+// to accounts (by email for "account-<email>", else by name) and tariffs by name, else by price.
+// Teachers set to "percent of payments" become lesson-based with the loyalty bonus, as in the report prototype.
+export function importKpiFile(data, { lessonMode = true } = {}) {
   if (!data || typeof data !== 'object' || !Array.isArray(data.members) || typeof data.kpi !== 'object' || !data.kpi) {
     return { error: 'This does not look like a KPI settings file' };
   }
   const users = listUsers();
   const byEmail = new Map(users.map((u) => [norm(u.email), u]));
   const realTariffs = tariffs.list();
-  const tariffMap = new Map(); // file tariff name -> { tariffId, matchedBy }
-  const fileTariffs = Array.isArray(data.tariffs) ? data.tariffs : [];
-  for (const ft of fileTariffs) {
+  const tariffMap = new Map();
+  for (const ft of Array.isArray(data.tariffs) ? data.tariffs : []) {
     const name = clean(ft?.name);
     if (!name) continue;
     let hit = realTariffs.find((t) => norm(t.name) === norm(name));
-    let by = 'name';
-    if (!hit) {
-      const same = realTariffs.filter((t) => Number.isFinite(Number(ft.price)) && t.price === Number(ft.price));
-      if (same.length === 1) { hit = same[0]; by = 'price'; }
-    }
-    tariffMap.set(norm(name), hit ? { tariffId: hit.id, tariffName: hit.name, matchedBy: by } : { tariffId: '', tariffName: '', matchedBy: null, price: ft.price });
+    if (!hit) { const same = realTariffs.filter((t) => Number.isFinite(Number(ft.price)) && t.price === Number(ft.price)); if (same.length === 1) hit = same[0]; }
+    tariffMap.set(norm(name), hit?.id || '');
   }
-  const lookupTariff = (name) => {
-    const k = norm(name);
-    if (tariffMap.has(k)) return tariffMap.get(k);
-    const hit = realTariffs.find((t) => norm(t.name) === k);
-    return hit ? { tariffId: hit.id, tariffName: hit.name, matchedBy: 'name' } : { tariffId: '', tariffName: '', matchedBy: null };
-  };
+  const idOfTariff = (name) => tariffMap.get(norm(name)) || realTariffs.find((t) => norm(t.name) === norm(name))?.id || '';
   const cats = [];
   const addCat = (c) => { const n = clean(c, 40); if (n && !cats.some((x) => norm(x) === norm(n))) cats.push(n); return cats.find((x) => norm(x) === norm(n)); };
   for (const c of Array.isArray(data.cats) ? data.cats : []) addCat(c);
-  const droppedLevels = new Set();
-  const droppedTariffs = new Set();
+  const assignments = {}; const kpi = {}; const matched = []; const unmatched = []; const droppedTariffs = new Set(); const droppedLevels = new Set();
   const used = new Set();
-  const members = [];
   for (const rawId of data.members) {
     const sourceId = clean(rawId, 120);
     if (!sourceId) continue;
     let user = null;
-    let matchedBy = null;
-    if (sourceId.startsWith('account-')) {
-      const email = sourceId.slice('account-'.length);
-      user = byEmail.get(norm(email)) || null;
-      if (user) matchedBy = 'email';
-    } else {
-      const token = norm(sourceId);
-      const hits = users.filter((u) => norm(u.name).split(/\s+/).includes(token));
-      if (hits.length === 1) { user = hits[0]; matchedBy = 'name'; }
-    }
-    if (user && used.has(user.id)) { user = null; matchedBy = null; } // one account, one person
-    if (user) used.add(user.id);
-    const name = user?.name || (sourceId.startsWith('account-') ? sourceId.slice(8).split('@')[0] : sourceId.charAt(0).toUpperCase() + sourceId.slice(1));
+    if (sourceId.startsWith('account-')) user = byEmail.get(norm(sourceId.slice(8))) || null;
+    else { const hits = users.filter((u) => norm(u.name).split(/\s+/).includes(norm(sourceId))); if (hits.length === 1) user = hits[0]; }
+    if (!user || used.has(user.id)) { unmatched.push(sourceId); continue; }
+    used.add(user.id); matched.push({ sourceId, userId: user.id, name: user.name });
     const cat = addCat(data.assignments?.[rawId]) || cats[0] || addCat('Staff');
+    assignments[user.id] = cat;
     const k = data.kpi[rawId] || {};
+    let mode = ['payment', 'creation', 'none'].includes(k.mode) ? k.mode : 'none';
     const rules = [];
-    if (k.mode === 'payment') {
+    if (mode === 'payment') {
       for (const r of Array.isArray(k.rules) ? k.rules : []) {
         const levels = (Array.isArray(r.levels) ? r.levels : []).filter((l) => (LEVELS.includes(l) ? true : (droppedLevels.add(l), false)));
         const ids = [];
-        for (const tn of Array.isArray(r.tariffs) ? r.tariffs : []) {
-          const hit = lookupTariff(tn);
-          if (hit.tariffId) { if (!ids.includes(hit.tariffId)) ids.push(hit.tariffId); } else droppedTariffs.add(String(tn));
-        }
-        if (levels.length && ids.length) rules.push({ percent: Number(r.percent) || 0, levels, tariffIds: ids });
+        for (const tn of Array.isArray(r.tariffs) ? r.tariffs : []) { const id = idOfTariff(tn); if (id) { if (!ids.includes(id)) ids.push(id); } else droppedTariffs.add(String(tn)); }
+        if (levels.length && ids.length) rules.push({ unit: 'percent', percent: Number(r.percent) || 0, amount: 0, tariffs: ids, levels });
       }
     }
-    members.push({
-      id: randomUUID(), name, userId: user?.id || '', cat, sourceId,
-      kpi: { mode: MODES.includes(k.mode) ? k.mode : 'none', fixed: Math.max(0, Math.round(Number(k.fixed) || 0)), fixedActive: Boolean(k.fixedActive), perStudent: Math.max(0, Math.round(Number(k.perStudent) || 0)), rules },
-      matchedBy,
-    });
+    const teacherLike = norm(cat) === 'ustozlar' || norm(data.assignments?.[rawId]) === 'ustozlar';
+    if (lessonMode && mode === 'payment' && teacherLike) mode = 'lesson';
+    kpi[user.id] = { mode, fixed: Math.max(0, Math.round(Number(k.fixed) || 0)), fixedActive: Boolean(k.fixedActive), perStudent: Math.max(0, Math.round(Number(k.perStudent) || 0)), rules, loyaltyEnabled: mode === 'lesson' };
   }
-  return {
-    cats, members,
-    tariffs: [...tariffMap.entries()].map(([k, v]) => ({ name: fileTariffs.find((t) => norm(t.name) === k)?.name || k, price: fileTariffs.find((t) => norm(t.name) === k)?.price ?? null, ...v })),
-    dropped: { levels: [...droppedLevels], tariffs: [...droppedTariffs] },
-  };
+  return { cats, assignments, kpi, matched, unmatched, dropped: { tariffs: [...droppedTariffs], levels: [...droppedLevels] } };
 }
 
-// ---------- the monthly report ----------
-export function buildFinanceReport(month, settings = loadFinanceSettings()) {
-  const userById = new Map(listUsers().map((u) => [u.id, u]));
-  const groupById = new Map(groups.list().map((g) => [g.id, g]));
-  const tariffById = new Map(tariffs.list().map((t) => [t.id, t]));
-  const dateOf = (t) => t.createdDate || (t.createdAt ? tashkentDay(t.createdAt) : '');
-  const monthTx = cashTx.list().filter((t) => !t.voidedAt && dateOf(t).slice(0, 7) === month);
-  const studentRows = students.list();
-  let skippedCurrency = 0;
-  const catOrder = new Map(settings.cats.map((c, i) => [c, i]));
-
-  const rows = settings.members.map((m) => {
-    const kpi = m.kpi;
-    const row = {
-      id: m.id, name: m.name, cat: m.cat, userId: m.userId, linked: Boolean(m.userId && userById.has(m.userId)),
-      mode: kpi.mode, fixedActive: kpi.fixedActive, fixed: kpi.fixedActive ? kpi.fixed : 0, kpi: 0, total: 0,
-      base: 0, byRule: [], uncovered: { base: 0, payments: 0 }, payments: [], groups: [], created: 0, perStudent: kpi.perStudent,
-    };
-    if (kpi.mode === 'payment' && row.linked) {
-      row.groups = groups.list().filter((g) => (g.teacherIds || []).includes(m.userId)).map((g) => ({ id: g.id, name: g.name, level: g.level || '' }));
-      const sums = kpi.rules.map(() => ({ base: 0, raw: 0 }));
-      for (const t of monthTx) {
-        const g = groupById.get(t.groupId);
-        if (!g || !(g.teacherIds || []).includes(m.userId)) continue;
-        if (!groupStatus(g, dateOf(t)).active) continue;
-        if ((t.currency || 'UZS') !== 'UZS') { skippedCurrency += 1; continue; }
-        const teachers = (g.teacherIds || []).filter((id) => userById.has(id)).length || 1;
-        const share = t.amount / teachers;
-        const level = String(g.level || '').trim().toUpperCase();
-        const idx = kpi.rules.findIndex((r) => r.levels.includes(level) && r.tariffIds.includes(g.tariffId));
-        row.base += share;
-        const line = {
-          date: dateOf(t), student: t.studentName || '', group: g.name, level, tariff: tariffById.get(g.tariffId)?.name || '',
-          amount: t.amount, share: Math.round(share), percent: idx >= 0 ? kpi.rules[idx].percent : null, earned: 0,
-        };
-        if (idx >= 0) { sums[idx].base += share; sums[idx].raw += (share * kpi.rules[idx].percent) / 100; line.earned = Math.round((share * kpi.rules[idx].percent) / 100); }
-        else { row.uncovered.base += share; row.uncovered.payments += 1; }
-        row.payments.push(line);
-      }
-      row.byRule = kpi.rules.map((r, i) => ({
-        percent: r.percent, levels: r.levels, tariffNames: r.tariffIds.map((id) => tariffById.get(id)?.name).filter(Boolean),
-        base: Math.round(sums[i].base), amount: Math.round(sums[i].raw),
-      }));
-      row.kpi = row.byRule.reduce((n, r) => n + r.amount, 0);
-      row.base = Math.round(row.base);
-      row.uncovered.base = Math.round(row.uncovered.base);
-    }
-    if (kpi.mode === 'creation' && row.linked) {
-      row.created = studentRows.filter((s) => s.createdBy === m.userId && s.createdAt && tashkentDay(s.createdAt).slice(0, 7) === month).length;
-      row.kpi = row.created * kpi.perStudent;
-    }
-    row.total = row.fixed + row.kpi;
-    return row;
-  }).sort((a, b) => (catOrder.get(a.cat) ?? 99) - (catOrder.get(b.cat) ?? 99) || a.name.localeCompare(b.name));
-
-  const sum = (key) => rows.reduce((n, r) => n + r[key], 0);
-  return {
-    month, currency: 'UZS', cats: settings.cats, members: rows,
-    summary: { fixed: sum('fixed'), kpi: sum('kpi'), total: sum('total'), people: rows.length },
-    notes: {
-      paymentsCounted: rows.reduce((n, r) => n + r.payments.length, 0), otherCurrencySkipped: skippedCurrency,
-      unlinked: rows.filter((r) => !r.linked && r.mode !== 'none').map((r) => r.name),
-      uncoveredBase: rows.reduce((n, r) => n + r.uncovered.base, 0),
-    },
-  };
-}
-
+// ============================================================ routes
 export function registerFinanceRoutes(app) {
-  const gate = [requireAuth, requirePermission('finance')];
-  const monthParam = (req) => (ISO_MONTH.test(String(req.query.month || '')) ? String(req.query.month) : todayMonth());
+  const canGeneral = (req) => hasPermission(req.auth.role, 'finance') || loadConfig().reportAccess.includes(req.auth.sub);
+  const general = [requireAuth, (req, res, next) => (canGeneral(req) ? next() : res.status(403).json({ error: 'You do not have permission to do that' }))];
+  const periodOf = (req) => makePeriod(String(req.query.from || ''), String(req.query.to || ''));
+  const actorName = (req) => findById(req.auth.sub)?.name || '';
+  const bad = (res, msg) => res.status(400).json({ error: msg });
 
-  app.get('/api/finance/settings', ...gate, (_req, res) => {
-    const settings = loadFinanceSettings();
+  app.get('/api/finance/access', requireAuth, (req, res) => {
+    const cfg = loadConfig();
+    res.json({ general: canGeneral(req), member: req.auth.sub in cfg.assignments });
+  });
+
+  // ---- the report
+  app.get('/api/finance/report', ...general, (req, res) => res.json(buildReport(periodOf(req))));
+
+  app.get('/api/finance/config', ...general, (_req, res) => {
+    const cfg = loadConfig();
+    const data = readData();
     res.json({
-      settings,
+      cfg: { ...cfg, startMonth: defaultStartMonth(cfg, data) },
       users: listUsers().filter((u) => u.active !== false).map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role })),
-      tariffs: tariffs.list().map((t) => ({ id: t.id, name: t.name, price: t.price })),
-      levels: LEVELS,
-      modes: MODES,
+      tariffs: tariffs.list().map((t) => ({ id: t.id, name: t.name, price: t.price, currency: t.currency || 'UZS' })),
+      levels: LEVELS, modes: MODES, accounts: ACCOUNTS,
     });
   });
 
-  app.put('/api/finance/settings', ...gate, (req, res) => {
-    const v = validateFinanceSettings(req.body);
-    if (v.error) return res.status(400).json({ error: v.error });
-    setSetting(KEY, { ...v.settings, updatedAt: new Date().toISOString(), updatedBy: findById(req.auth.sub)?.name || '' });
-    res.json({ settings: loadFinanceSettings() });
+  // ---- a person's own report (anyone listed in the report sees their own)
+  app.get('/api/finance/me', requireAuth, (req, res) => {
+    const cfg = loadConfig();
+    if (!(req.auth.sub in cfg.assignments)) return res.json({ member: false });
+    res.json(memberReport(req.auth.sub, periodOf(req), cfg));
+  });
+  app.get('/api/finance/member/:userId', ...general, (req, res) => {
+    const cfg = loadConfig();
+    if (!(req.params.userId in cfg.assignments) && !listUsers().some((u) => u.id === req.params.userId)) return res.status(404).json({ error: 'Person not found' });
+    res.json(memberReport(req.params.userId, periodOf(req), cfg));
+  });
+  app.get('/api/finance/student/:id', requireAuth, (req, res) => {
+    const cfg = loadConfig();
+    if (!canGeneral(req) && !(req.auth.sub in cfg.assignments)) return res.status(403).json({ error: 'You do not have permission to do that' });
+    const card = studentCard(req.params.id);
+    if (!card) return res.status(404).json({ error: 'Student not found' });
+    res.json(card);
   });
 
-  // ?preview=1 only reports how the file would map; without it the file replaces the settings.
-  app.post('/api/finance/import', ...gate, (req, res) => {
+  // ---- categories
+  app.post('/api/finance/cats', ...general, (req, res) => {
+    const name = clean(req.body?.name, 40);
+    if (!name) return bad(res, 'A category needs a name');
+    const cfg = loadConfig();
+    if (cfg.cats.some((c) => norm(c) === norm(name))) return bad(res, 'A category with this name already exists');
+    if (cfg.cats.length >= 30) return bad(res, 'There can be at most 30 categories');
+    cfg.cats.push(name); saveConfig(cfg); res.status(201).json({ cats: cfg.cats });
+  });
+  app.patch('/api/finance/cats/:name', ...general, (req, res) => {
+    const cfg = loadConfig(); const old = req.params.name; const name = clean(req.body?.name, 40);
+    if (!cfg.cats.includes(old)) return res.status(404).json({ error: 'Category not found' });
+    if (!name) return bad(res, 'A category needs a name');
+    if (cfg.cats.some((c) => c !== old && norm(c) === norm(name))) return bad(res, 'A category with this name already exists');
+    cfg.cats = cfg.cats.map((c) => (c === old ? name : c));
+    for (const [id, c] of Object.entries(cfg.assignments)) if (c === old) cfg.assignments[id] = name;
+    if (cfg.recurring[old]) { cfg.recurring[name] = cfg.recurring[old]; delete cfg.recurring[old]; }
+    for (const t of bookTx.list()) if (t.category === old && ['category', 'expense'].includes(t.type)) bookTx.update(t.id, { category: name });
+    saveConfig(cfg); res.json({ cats: cfg.cats });
+  });
+  app.delete('/api/finance/cats/:name', ...general, (req, res) => {
+    const cfg = loadConfig(); const name = req.params.name;
+    if (!cfg.cats.includes(name)) return res.status(404).json({ error: 'Category not found' });
+    cfg.cats = cfg.cats.filter((c) => c !== name);
+    for (const [id, c] of Object.entries(cfg.assignments)) if (c === name) { delete cfg.assignments[id]; }
+    delete cfg.recurring[name];
+    saveConfig(cfg); res.status(204).end();
+  });
+  // "We usually pay": a monthly amount, in UZS or USD at a rate. 0 stops it.
+  app.put('/api/finance/cats/:name/recurring', ...general, (req, res) => {
+    const cfg = loadConfig(); const name = req.params.name;
+    if (!cfg.cats.includes(name)) return res.status(404).json({ error: 'Category not found' });
+    const amount = Number(req.body?.amount); const unit = req.body?.unit === 'USD' ? 'USD' : 'UZS';
+    const rate = unit === 'USD' ? Number(req.body?.rate) : 1;
+    if (!Number.isFinite(amount) || amount < 0) return bad(res, 'Enter the monthly amount');
+    if (amount > 0 && (!Number.isFinite(rate) || rate < 1 || !Number.isSafeInteger(Math.round(amount * rate)))) return bad(res, 'Enter the rate: how many UZS is 1 USD');
+    if (amount === 0) delete cfg.recurring[name]; else cfg.recurring[name] = { amount, unit, rate };
+    saveConfig(cfg); res.json({ recurring: cfg.recurring });
+  });
+
+  // ---- expense kinds
+  app.post('/api/finance/expense-cats', ...general, (req, res) => {
+    const name = clean(req.body?.name, 40); const cfg = loadConfig();
+    if (!name) return bad(res, 'An expense needs a name');
+    if (cfg.expenseCats.some((c) => norm(c) === norm(name))) return bad(res, 'This expense already exists');
+    cfg.expenseCats.push(name); saveConfig(cfg); res.status(201).json({ expenseCats: cfg.expenseCats });
+  });
+  app.patch('/api/finance/expense-cats/:name', ...general, (req, res) => {
+    const cfg = loadConfig(); const old = req.params.name; const name = clean(req.body?.name, 40);
+    if (!cfg.expenseCats.includes(old)) return res.status(404).json({ error: 'Expense not found' });
+    if (!name) return bad(res, 'An expense needs a name');
+    if (cfg.expenseCats.some((c) => c !== old && norm(c) === norm(name))) return bad(res, 'This expense already exists');
+    cfg.expenseCats = cfg.expenseCats.map((c) => (c === old ? name : c));
+    for (const t of bookTx.list()) if (t.type === 'expense' && t.category === old) bookTx.update(t.id, { category: name });
+    saveConfig(cfg); res.json({ expenseCats: cfg.expenseCats });
+  });
+  app.delete('/api/finance/expense-cats/:name', ...general, (req, res) => {
+    const cfg = loadConfig();
+    if (!cfg.expenseCats.includes(req.params.name)) return res.status(404).json({ error: 'Expense not found' });
+    cfg.expenseCats = cfg.expenseCats.filter((c) => c !== req.params.name); saveConfig(cfg); res.status(204).end();
+  });
+
+  // ---- people in the report
+  app.put('/api/finance/members/:userId', ...general, (req, res) => {
+    const cfg = loadConfig(); const id = req.params.userId;
+    if (!listUsers().some((u) => u.id === id)) return res.status(404).json({ error: 'Account not found' });
+    const cat = clean(req.body?.cat, 40) || cfg.assignments[id];
+    if (!cfg.cats.includes(cat)) return bad(res, 'Pick a category from the list');
+    const start = req.body?.start === undefined ? cfg.starts[id] || todayIso() : String(req.body.start || '');
+    const end = req.body?.end === undefined ? cfg.ends[id] || '' : String(req.body.end || '');
+    if ((start && !validDate(start)) || (end && !validDate(end))) return bad(res, 'Enter valid dates');
+    if (start && end && end < start) return bad(res, 'The last day of work cannot be before the first');
+    cfg.assignments[id] = cat; cfg.starts[id] = start; cfg.ends[id] = end;
+    saveConfig(cfg); res.json({ assignments: cfg.assignments });
+  });
+  app.delete('/api/finance/members/:userId', ...general, (req, res) => {
+    const cfg = loadConfig(); const id = req.params.userId;
+    delete cfg.assignments[id]; saveConfig(cfg); res.status(204).end();
+  });
+  app.put('/api/finance/kpi/:userId', ...general, (req, res) => {
+    const cfg = loadConfig(); const id = req.params.userId;
+    if (!listUsers().some((u) => u.id === id)) return res.status(404).json({ error: 'Account not found' });
+    const v = validateKpi(req.body);
+    if (v.error) return bad(res, v.error);
+    cfg.kpi[id] = v.kpi; saveConfig(cfg); res.json({ kpi: v.kpi });
+  });
+  // The old KPI sheet. ?preview=1 only says how it would be read.
+  app.post('/api/finance/import', ...general, (req, res) => {
     const preview = req.query.preview === '1' || req.body?.preview === true;
-    const result = importKpiFile(req.body?.data);
-    if (result.error) return res.status(400).json({ error: result.error });
+    const r = importKpiFile(req.body?.data, { lessonMode: req.body?.lessonMode !== false });
+    if (r.error) return bad(res, r.error);
     if (!preview) {
-      const v = validateFinanceSettings({ cats: result.cats, members: result.members });
-      if (v.error) return res.status(400).json({ error: v.error });
-      setSetting(KEY, { ...v.settings, updatedAt: new Date().toISOString(), updatedBy: findById(req.auth.sub)?.name || '' });
+      const cfg = loadConfig();
+      for (const c of r.cats) if (!cfg.cats.some((x) => norm(x) === norm(c))) cfg.cats.push(c);
+      for (const [id, cat] of Object.entries(r.assignments)) {
+        cfg.assignments[id] = cfg.cats.find((x) => norm(x) === norm(cat)) || cat;
+        cfg.kpi[id] = r.kpi[id]; cfg.starts[id] ||= todayIso();
+      }
+      saveConfig(cfg);
     }
-    res.json({ preview, ...result });
+    res.json({ preview, ...r });
   });
 
-  app.get('/api/finance/report', ...gate, (req, res) => res.json(buildFinanceReport(monthParam(req))));
+  // ---- who sees the report, the opening cash and the first month of bookkeeping
+  app.get('/api/finance/people-access', ...general, (_req, res) => {
+    const cfg = loadConfig();
+    res.json({
+      reportAccess: cfg.reportAccess,
+      users: listUsers().filter((u) => u.active !== false).map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, viaRole: hasPermission(u.role, 'finance') })),
+    });
+  });
+  app.put('/api/finance/people-access', ...general, (req, res) => {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String) : null;
+    if (!ids) return bad(res, 'ids must be a list');
+    const valid = new Set(listUsers().map((u) => u.id));
+    if (ids.some((id) => !valid.has(id))) return bad(res, 'Unknown account');
+    const cfg = loadConfig(); cfg.reportAccess = [...new Set(ids)]; saveConfig(cfg); res.json({ reportAccess: cfg.reportAccess });
+  });
+  app.put('/api/finance/opening', ...general, (req, res) => {
+    const date = String(req.body?.date || '');
+    if (!validDate(date) || date > todayIso()) return bad(res, 'Pick a day that is not in the future');
+    const balances = {};
+    for (const a of ACCOUNTS) { const v = Number(req.body?.balances?.[a]); if (!Number.isSafeInteger(v) || v < 0 || v > MAX_MONEY) return bad(res, 'Every cash balance must be a whole number of 0 or more'); balances[a] = v; }
+    const cfg = loadConfig(); cfg.cashOpening = { date, balances };
+    if (req.body?.startMonth !== undefined) { const sm = String(req.body.startMonth || ''); if (sm && !ISO_MONTH.test(sm)) return bad(res, 'The first month must look like 2026-11'); cfg.startMonth = sm; }
+    saveConfig(cfg); res.json({ cashOpening: cfg.cashOpening, startMonth: cfg.startMonth });
+  });
+  app.put('/api/finance/start-month', ...general, (req, res) => {
+    const sm = String(req.body?.startMonth || '');
+    if (sm && !ISO_MONTH.test(sm)) return bad(res, 'The first month must look like 2026-11');
+    const cfg = loadConfig(); cfg.startMonth = sm; saveConfig(cfg); res.json({ startMonth: sm });
+  });
 
-  app.get('/api/finance/report/export', ...gate, (req, res) => {
-    const month = monthParam(req);
-    const r = buildFinanceReport(month);
-    const modeLabel = { payment: 'Percent of payments', creation: 'Per student added', none: 'Fixed only' };
-    sendXlsx(res, `finance-${month}.xlsx`, [
-      {
-        name: 'Summary',
-        columns: [
-          { header: 'Category', key: 'cat', width: 18 }, { header: 'Name', key: 'name', width: 28 }, { header: 'KPI type', key: 'mode', width: 22 },
-          { header: 'Payments in groups', key: 'base', width: 20 }, { header: 'Fixed salary', key: 'fixed', width: 16 },
-          { header: 'KPI', key: 'kpi', width: 16 }, { header: 'Total', key: 'total', width: 16 },
-        ],
-        rows: r.members.map((m) => ({ cat: m.cat, name: m.name, mode: modeLabel[m.mode], base: m.base, fixed: m.fixed, kpi: m.kpi, total: m.total })),
-      },
-      {
-        name: 'Payments',
-        columns: [
-          { header: 'Teacher', key: 'teacher', width: 28 }, { header: 'Date', key: 'date', width: 12 }, { header: 'Student', key: 'student', width: 26 },
-          { header: 'Group', key: 'group', width: 24 }, { header: 'Level', key: 'level', width: 8 }, { header: 'Tariff', key: 'tariff', width: 16 },
-          { header: 'Amount', key: 'amount', width: 14 }, { header: 'Share', key: 'share', width: 14 }, { header: 'Percent', key: 'percent', width: 10 }, { header: 'Earned', key: 'earned', width: 14 },
-        ],
-        rows: r.members.flatMap((m) => m.payments.map((p) => ({ teacher: m.name, ...p }))),
-      },
+  // ---- the cash book
+  app.get('/api/finance/transactions', ...general, (req, res) => {
+    const period = periodOf(req);
+    const cancelled = req.query.cancelled === '1';
+    const type = String(req.query.type || '');
+    const data = readData();
+    let items = bookTx.list().filter((t) => period.has(t.date) && Boolean(t.cancelledAt) === cancelled && (!type || type === 'all' || t.type === type));
+    const students_ = type === 'income' || type === 'all' || !type ? data.income.filter((t) => !cancelled && period.has(t.date)).map((t) => ({
+      id: `income:${t.id}`, type: 'income', date: t.date, time: t.createdAt ? new Date(Date.parse(t.createdAt) + 5 * 3600 * 1000).toISOString().slice(11, 16) : '', amount: t.amount, payee: t.studentName || '', from: t.account, to: '', note: t.note || '', actor: t.actorName || '', readonly: true,
+    })) : [];
+    if (type === 'income') items = [];
+    res.json({ items: [...items, ...students_].sort((a, b) => `${b.date}${b.time || ''}`.localeCompare(`${a.date}${a.time || ''}`)) });
+  });
+  app.post('/api/finance/transactions', ...general, (req, res) => {
+    const b = req.body || {};
+    const cfg = loadConfig();
+    const type = String(b.type || '');
+    if (!TX_TYPES.includes(type)) return bad(res, `type must be one of: ${TX_TYPES.join(', ')}`);
+    const amount = Number(b.amount);
+    if (!Number.isSafeInteger(amount) || amount < 1 || amount > MAX_MONEY) return bad(res, 'The amount must be a whole number greater than 0');
+    const date = type === 'salary' ? todayIso() : String(b.date || todayIso());
+    if (!validDate(date)) return bad(res, 'Enter a valid date');
+    const from = String(b.from || 'cash');
+    if (!ACCOUNTS.includes(from)) return bad(res, 'Pick a cash account');
+    const row = { type, date, amount, from, to: '', note: clean(b.note, 200), staffId: null, salaryMonth: null, category: null, payee: '' };
+    if (type === 'transfer') {
+      const to = String(b.to || '');
+      if (!ACCOUNTS.includes(to) || to === from) return bad(res, 'Pick two different cash accounts');
+      row.to = to; row.payee = clean(b.payee, 80);
+    } else if (type === 'salary') {
+      const id = String(b.staffId || '');
+      if (!(id in cfg.assignments)) return bad(res, 'Pick a person from the report');
+      row.staffId = id; row.payee = findById(id)?.name || '';
+      const sm = String(b.salaryMonth || date.slice(0, 7));
+      if (!ISO_MONTH.test(sm)) return bad(res, 'The salary month must look like 2026-11');
+      row.salaryMonth = sm;
+    } else if (type === 'expense') {
+      const cat = String(b.category || '');
+      if (!cfg.expenseCats.includes(cat) && !cfg.cats.some((c) => c === cat && isRentCat(cfg, c))) return bad(res, 'Pick an expense from the list');
+      row.category = cat; row.payee = cat;
+    } else if (type === 'category') {
+      const cat = String(b.category || '');
+      if (!cfg.cats.includes(cat)) return bad(res, 'Pick a category from the list');
+      row.category = cat; row.payee = cat;
+    } else row.payee = clean(b.payee, 80);
+    if ((type === 'withdraw' || type === 'cashin') && !row.payee) return bad(res, 'Say who it is for / where it comes from');
+    const now = new Date(Date.now() + 5 * 3600 * 1000).toISOString();
+    const item = bookTx.create({ ...row, time: now.slice(11, 16), actorId: req.auth.sub, actor: actorName(req) });
+    res.status(201).json({ item });
+  });
+  app.post('/api/finance/transactions/:id/cancel', ...general, (req, res) => {
+    const t = bookTx.get(req.params.id);
+    if (!t) return res.status(404).json({ error: 'Entry not found' });
+    if (t.cancelledAt) return res.status(409).json({ error: 'This entry is already cancelled' });
+    const item = bookTx.update(t.id, { cancelledAt: new Date().toISOString(), cancelledBy: actorName(req) });
+    res.json({ item });
+  });
+
+  // ---- Excel
+  app.get('/api/finance/report/export', ...general, (req, res) => {
+    const period = periodOf(req);
+    const r = buildReport(period);
+    const rows = [];
+    for (const c of r.salaries.cats) {
+      rows.push({ cat: c.name, name: '', calculated: c.calculated, given: c.given });
+      for (const m of c.members) rows.push({ cat: c.name, name: m.name, calculated: m.calculated, given: m.given });
+    }
+    sendXlsx(res, `hisobot-${period.from}_${period.to}.xlsx`, [
+      { name: 'Summary', columns: [{ header: 'Indicator', key: 'k', width: 38 }, { header: 'Amount', key: 'v', width: 20 }], rows: [
+        { k: 'Gross revenue — planned', v: r.revenue.expected }, { k: 'Gross revenue — received', v: r.revenue.collected }, { k: 'Discounts', v: r.revenue.discounts }, { k: 'Cash on hand', v: r.cash.total },
+        { k: 'Salaries — calculated', v: r.salaries.calculated }, { k: 'Salaries — given', v: r.salaries.given }, { k: 'Expenses', v: r.expenses.given },
+        { k: 'Unearned lessons (paid, not taught)', v: r.result.unearned.amount }, { k: 'Debt lessons (taught, not paid)', v: r.result.debt.amount },
+        { k: 'Net profit', v: r.result.profit ?? '' }, { k: 'Withdrawn', v: r.result.withdraw }, { k: 'Profit left', v: r.result.left ?? '' },
+      ] },
+      { name: 'Salaries', columns: [{ header: 'Category', key: 'cat', width: 20 }, { header: 'Name', key: 'name', width: 30 }, { header: 'Calculated', key: 'calculated', width: 18 }, { header: 'Given', key: 'given', width: 18 }], rows },
     ]);
   });
 }

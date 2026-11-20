@@ -6,6 +6,8 @@ const PAGE_PERMISSION = {
   students: 'students',
   tariffs: 'payments',
   finance: 'finance',
+  // A person's own report: shown to everyone listed in the Finance report (granted per person, not per role).
+  myreport: 'report',
   groups: 'groups',
   lessons: 'lessons',
   topics: 'topics',
@@ -25,7 +27,7 @@ const PAGE_PERMISSION = {
   logs: 'team',
 };
 
-const PAGE_ORDER = ['overview', 'students', 'tariffs', 'finance', 'groups', 'lessons', 'topics', 'lessonplans', 'homework', 'events', 'messages', 'team', 'logs'];
+const PAGE_ORDER = ['overview', 'students', 'tariffs', 'finance', 'myreport', 'groups', 'lessons', 'topics', 'lessonplans', 'homework', 'events', 'messages', 'team', 'logs'];
 
 export function canAccess(role, pageKey) {
   const permission = PAGE_PERMISSION[pageKey];
