@@ -29,7 +29,7 @@ export const paymentStrings = {
       groupDays: 'Group days', autoHint: 'Marked automatically. Tap a day to remove it (holiday, day off); tap it again to bring it back.', noGroupDays: 'This group has no weekly days yet. Tick them on the Groups page (Weekly sessions) and they are marked here automatically — or tick the days by hand below.',
       removedTip: 'Removed — tap to add back', removedCount: (n) => `${n} usual day${n === 1 ? '' : 's'} removed`, extraCount: (n) => `${n} extra day${n === 1 ? '' : 's'} added`,
       fromSchedule: 'Following the weekly schedule', marked: 'Marked by hand', useSchedule: 'Back to weekly schedule', fillSchedule: 'Fill from weekly schedule', clear: 'Clear all',
-      count: (n) => `${n} lesson${n === 1 ? '' : 's'} this month`, capReached: (n) => `At most ${n} lessons a month — remove a day to pick another`, none: 'No lesson days, and the group has no weekly schedule yet.',
+      count: (n) => `${n} lesson${n === 1 ? '' : 's'} this month`, capReached: (n) => `A month has ${n} lessons: switching a day off adds the next lesson day; adding a day replaces the last one`, holiday: 'public holiday', holidaysThisMonth: 'Public holidays (no lessons)', none: 'No lesson days, and the group has no weekly schedule yet.',
       save: 'Save', saving: 'Saving…', open: 'Open calendar', weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
     },
     plan: {
@@ -72,7 +72,7 @@ export const paymentStrings = {
       groupDays: 'Дни группы', autoHint: 'Отмечены автоматически. Нажмите на день, чтобы убрать его (праздник, выходной); нажмите ещё раз, чтобы вернуть.', noGroupDays: 'У группы пока нет недельных дней. Отметьте их на странице «Группы» (Недельные занятия) — они отметятся здесь автоматически, либо отметьте дни вручную ниже.',
       removedTip: 'Убран — нажмите, чтобы вернуть', removedCount: (n) => `убрано обычных дней: ${n}`, extraCount: (n) => `добавлено дней: ${n}`,
       fromSchedule: 'По недельному расписанию', marked: 'Отмечено вручную', useSchedule: 'Вернуть недельное расписание', fillSchedule: 'Заполнить по расписанию', clear: 'Снять все',
-      count: (n) => `занятий в месяце: ${n}`, capReached: (n) => `Не больше ${n} занятий в месяц — уберите день, чтобы выбрать другой`, none: 'Нет дней занятий, и у группы нет недельного расписания.',
+      count: (n) => `занятий в месяце: ${n}`, capReached: (n) => `В месяце ${n} занятий: если убрать день, добавится следующий день занятий; если добавить день — заменится последний`, holiday: 'государственный праздник', holidaysThisMonth: 'Праздничные дни (занятий нет)', none: 'Нет дней занятий, и у группы нет недельного расписания.',
       save: 'Сохранить', saving: 'Сохранение…', open: 'Открыть календарь', weekdays: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
     },
     plan: {
@@ -115,7 +115,7 @@ export const paymentStrings = {
       groupDays: 'Guruh kunlari', autoHint: "Avtomatik belgilangan. Kunni olib tashlash uchun bosing (bayram, dam olish); qaytarish uchun yana bosing.", noGroupDays: "Guruhda hali haftalik kunlar yo'q. Ularni «Guruhlar» sahifasida (Haftalik darslar) belgilang — shu yerda avtomatik belgilanadi, yoki kunlarni pastda qo'lda belgilang.",
       removedTip: "Olib tashlangan — qaytarish uchun bosing", removedCount: (n) => `${n} ta odatiy kun olib tashlandi`, extraCount: (n) => `${n} ta qo'shimcha kun`,
       fromSchedule: 'Haftalik jadval bo\'yicha', marked: "Qo'lda belgilangan", useSchedule: "Haftalik jadvalga qaytish", fillSchedule: "Jadval bo'yicha to'ldirish", clear: 'Hammasini olib tashlash',
-      count: (n) => `shu oyda ${n} ta dars`, capReached: (n) => `Oyiga ko'pi bilan ${n} ta dars — boshqa kun tanlash uchun birini olib tashlang`, none: "Dars kunlari yo'q va guruhda haftalik jadval ham yo'q.",
+      count: (n) => `shu oyda ${n} ta dars`, capReached: (n) => `Oyda ${n} ta dars: kunni o'chirsangiz keyingi dars kuni qo'shiladi; kun qo'shsangiz oxirgisi almashadi`, holiday: 'davlat bayrami', holidaysThisMonth: "Bayram kunlari (dars yo'q)", none: "Dars kunlari yo'q va guruhda haftalik jadval ham yo'q.",
       save: 'Saqlash', saving: 'Saqlanmoqda…', open: 'Kalendarni ochish', weekdays: ['Dush', 'Sesh', 'Chor', 'Pay', 'Jum', 'Shan', 'Yak'],
     },
     plan: {

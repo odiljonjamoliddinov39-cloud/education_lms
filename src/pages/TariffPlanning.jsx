@@ -3,6 +3,7 @@ import { api, ApiError } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Tag from '../components/Tag.jsx';
+import HolidaysModal from '../components/HolidaysModal.jsx';
 import Modal from '../components/Modal.jsx';
 import CalendarModal from '../components/CalendarModal.jsx';
 import { IconPlus, IconEdit, IconTrash, IconCalendar } from '../components/icons.jsx';
@@ -22,6 +23,7 @@ export default function TariffPlanning() {
   const groups = groupsList.items;
   const [settings, setSettings] = useState(null);
   const [editing, setEditing] = useState(null);
+  const [showHolidays, setShowHolidays] = useState(false);
   const [form, setForm] = useState({ name: '', price: '', trialPrice: '', lessonsPerPayment: '', currency: 'UZS', effectiveFrom: thisMonth(), levelFrom: '', levelTo: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -98,8 +100,10 @@ export default function TariffPlanning() {
     <div className="content">
       <div className="section__head">
         <span className="section__title">{p.planTitle}</span>
+        <button className="btn btn--ghost btn--sm" data-testid="open-holidays" onClick={() => setShowHolidays(true)}>{tr.holidays.button}</button>
         <button className="btn btn--primary btn--sm" onClick={() => open(null)}><IconPlus /> {pl.add}</button>
       </div>
+      {showHolidays && <HolidaysModal canEdit onClose={() => setShowHolidays(false)} onSaved={loadExtras} />}
       <div className="section__note" style={{ marginBottom: 8 }}>{pl.tariffHint}</div>
       <div className="table-wrap" style={{ marginBottom: 24 }}>
         <table className="table-cards">

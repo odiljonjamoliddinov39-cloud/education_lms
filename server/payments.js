@@ -1,5 +1,6 @@
 import { createCollection } from './collection.js';
 import { getSetting, setSetting } from './settings.js';
+import { isHoliday, holidayName, holidaysOfYear, validateOverrides, saveOverrides, getOverrides } from './holidays.js';
 import { requireAuth } from './auth.js';
 import { hasPermission } from './roles.js';
 import { findById } from './store.js';
@@ -68,9 +69,15 @@ export function groupWeekdays(group) {
 // A month never counts more than MAX_LESSONS_PER_MONTH lessons: a Mon/Wed/Fri group has 13
 // or 14 such days in some months, but only the first 12 are lessons for billing.
 export const MAX_LESSONS_PER_MONTH = 12;
-export function scheduleDays(group, month) {
+// Every weekday of the group's schedule in the month that is not a public holiday.
+export function candidateDays(group, month) {
   const wd = groupWeekdays(group);
-  return monthDates(month).filter((d) => wd.has(weekdayOf(d))).slice(0, MAX_LESSONS_PER_MONTH);
+  return monthDates(month).filter((d) => wd.has(weekdayOf(d)) && !isHoliday(d));
+}
+// The lesson days that follow the schedule: the first 12 candidates. A holiday (or a
+// day switched off) is skipped, so the next weekday of the group takes its place.
+export function scheduleDays(group, month) {
+  return candidateDays(group, month).slice(0, MAX_LESSONS_PER_MONTH);
 }
 export function lessonDays(group, month) {
   const marked = group?.calendar?.[month];
@@ -378,9 +385,25 @@ export function registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupI
   });
 
   // ----- group calendar: lesson days per month -----
+
+  // ----- public holidays (Uzbekistan) -----
+  const holidayReader = (req) => perm(req) || hasPermission(req.auth.role, 'students') || hasPermission(req.auth.role, 'groups');
+  app.get('/api/payments/holidays', requireAuth, (req, res, next) => (holidayReader(req) ? next() : deny(res)), (req, res) => {
+    const year = Number(req.query.year) || Number(todayIso().slice(0, 4));
+    if (!Number.isInteger(year) || year < 2000 || year > 2100) return res.status(400).json({ error: 'year must be between 2000 and 2100' });
+    res.json({ year, items: holidaysOfYear(year), overrides: getOverrides() });
+  });
+  app.put('/api/payments/holidays', requireAuth, writeGuard, (req, res) => {
+    const v = validateOverrides(req.body?.overrides);
+    if (v.error) return res.status(400).json({ error: v.error });
+    saveOverrides(v.overrides);
+    const year = Number(req.body?.year) || Number(todayIso().slice(0, 4));
+    res.json({ year, items: holidaysOfYear(year), overrides: getOverrides() });
+  });
+
   function calendarOf(group, month) {
     const { days, source } = lessonDays(group, month);
-    return { month, days, source, scheduleDays: [...groupWeekdays(group)], usualDays: groupWeekdays(group).size ? scheduleDays(group, month) : [], cap: MAX_LESSONS_PER_MONTH };
+    return { month, days, source, scheduleDays: [...groupWeekdays(group)], usualDays: groupWeekdays(group).size ? scheduleDays(group, month) : [], candidateDays: groupWeekdays(group).size ? candidateDays(group, month) : [], holidays: Object.fromEntries(monthDates(month).filter(isHoliday).map((d) => [d, holidayName(d)])), cap: MAX_LESSONS_PER_MONTH };
   }
   app.get('/api/payments/groups/:id/calendar', requireAuth, readGuard, (req, res) => {
     const group = groups.get(req.params.id);
