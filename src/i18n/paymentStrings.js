@@ -33,8 +33,9 @@ export const paymentStrings = {
       save: 'Save', saving: 'Saving…', open: 'Open calendar', weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
     },
     plan: {
-      tariffs: 'Tariffs', tariffHint: 'The price is for a month. Months already billed keep the price they had.',
+      tariffs: 'Tariffs', tariffHint: 'One payment of the price buys 12 lessons (change it per tariff). Months already billed keep the price they had.',
       name: 'Tariff name', price: 'Monthly price', trialPrice: 'Probniy monthly price', trialHint: 'Probniy (testing) students pay this instead. Leave empty if there is none.',
+      lessonsPerPayment: 'Lessons per payment', lessonsHint: 'How many lessons one payment of the price buys. Empty = 12, 0 = the whole month.', perLessons: (n) => `per ${n} lessons`, perMonth: 'per month',
       currency: 'Currency', effectiveFrom: 'New price counts from', add: 'Add tariff', edit: 'Edit tariff', usedBy: (n) => `${n} group${n === 1 ? '' : 's'}`,
       none: 'No tariffs yet. Add one, then give it to groups below.', confirmDelete: (n) => `Delete the tariff "${n}"?`, history: 'Price changes', trialNone: '—',
       groups: 'Group tariffs', group: 'Group', groupTariff: 'Tariff', lessons: 'Lesson days (this month)', selectAll: 'Select all',
@@ -75,8 +76,9 @@ export const paymentStrings = {
       save: 'Сохранить', saving: 'Сохранение…', open: 'Открыть календарь', weekdays: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
     },
     plan: {
-      tariffs: 'Тарифы', tariffHint: 'Цена указана за месяц. Уже начисленные месяцы сохраняют прежнюю цену.',
+      tariffs: 'Тарифы', tariffHint: 'Одна оплата по цене покрывает 12 занятий (можно изменить в тарифе). Уже начисленные месяцы сохраняют прежнюю цену.',
       name: 'Название тарифа', price: 'Цена за месяц', trialPrice: 'Цена за месяц для пробных', trialHint: 'Пробные (probniy) студенты платят её. Оставьте пустым, если её нет.',
+      lessonsPerPayment: 'Занятий за одну оплату', lessonsHint: 'Сколько занятий покрывает одна оплата по цене. Пусто = 12, 0 = весь месяц.', perLessons: (n) => `за ${n} занятий`, perMonth: 'за месяц',
       currency: 'Валюта', effectiveFrom: 'Новая цена действует с', add: 'Добавить тариф', edit: 'Изменить тариф', usedBy: (n) => `групп: ${n}`,
       none: 'Тарифов пока нет. Добавьте и назначьте группам ниже.', confirmDelete: (n) => `Удалить тариф «${n}»?`, history: 'Изменения цены', trialNone: '—',
       groups: 'Тарифы групп', group: 'Группа', groupTariff: 'Тариф', lessons: 'Дни занятий (этот месяц)', selectAll: 'Выбрать все',
@@ -117,8 +119,9 @@ export const paymentStrings = {
       save: 'Saqlash', saving: 'Saqlanmoqda…', open: 'Kalendarni ochish', weekdays: ['Dush', 'Sesh', 'Chor', 'Pay', 'Jum', 'Shan', 'Yak'],
     },
     plan: {
-      tariffs: 'Tariflar', tariffHint: "Narx oylik. Allaqachon hisoblangan oylar eski narxda qoladi.",
-      name: 'Tarif nomi', price: 'Oylik narx', trialPrice: 'Probniy uchun oylik narx', trialHint: "Probniy o'quvchilar shuni to'laydi. Bo'lmasa bo'sh qoldiring.",
+      tariffs: 'Tariflar', tariffHint: "Narxdagi bitta to'lov 12 ta darsni qoplaydi (tarifda o'zgartirish mumkin). Allaqachon hisoblangan oylar eski narxda qoladi.",
+      name: 'Tarif nomi', price: 'Narx (bir to\'lov)', trialPrice: 'Probniy uchun narx (bir to\'lov)', trialHint: "Probniy o'quvchilar shuni to'laydi. Bo'lmasa bo'sh qoldiring.",
+      lessonsPerPayment: "Bir to'lovga darslar soni", lessonsHint: "Narxdagi bitta to'lov nechta darsni qoplaydi. Bo'sh = 12, 0 = butun oy.", perLessons: (n) => `${n} ta dars uchun`, perMonth: 'oy uchun',
       currency: 'Valyuta', effectiveFrom: 'Yangi narx qaysi oydan', add: "Tarif qo'shish", edit: 'Tarifni tahrirlash', usedBy: (n) => `${n} ta guruh`,
       none: "Hali tarif yo'q. Qo'shing va pastda guruhlarga bering.", confirmDelete: (n) => `"${n}" tarifini o'chirasizmi?`, history: "Narx o'zgarishlari", trialNone: '—',
       groups: 'Guruh tariflari', group: 'Guruh', groupTariff: 'Tarif', lessons: 'Dars kunlari (shu oy)', selectAll: 'Hammasini tanlash',

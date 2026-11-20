@@ -29,6 +29,10 @@ const ISO_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const MAX_MONEY = 1_000_000_000;
 const MAX_BACK_MONTHS = 24;
 const MAX_AHEAD_MONTHS = 36;
+// One payment (the tariff price) buys this many lessons, not "the whole month": a month with
+// 13 or 14 lessons costs more than one with 12. A tariff can set its own number, or 0 for
+// the old way (the price covers every lesson of the month).
+export const LESSONS_PER_PAYMENT = 12;
 const DAY_INDEX = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 
 // ---------- dates (the academy runs on Tashkent time, UTC+5) ----------
@@ -88,6 +92,12 @@ const netOf = (price, discount) => Math.max(0, price - Math.min(Math.max(0, disc
 // Cost of the first j of L lessons. Always taken as a running total so
 // that paying the shown amount settles it to the last sum.
 const cum = (net, j, L) => Math.round((net * j) / L);
+// How many lessons one payment of the price buys, for a month with L lessons.
+export function lessonsPerPayment(tariff, L) {
+  const n = tariff?.lessonsPerPayment;
+  if (n === 0) return Math.max(1, L);
+  return Number.isInteger(n) && n >= 1 && n <= 31 ? n : LESSONS_PER_PAYMENT;
+}
 
 // ---------- probniy (trial) money ----------
 // What a trial student has paid so far, in the tariff's currency (voided
@@ -149,7 +159,8 @@ export function computeAccount(student, ctx) {
     const L = days.length;
     if (L === 0) continue;
     const covered = days.filter((d) => d <= due).length;
-    const remaining = cost(m) - cum(cost(m), covered, L);
+    const N = lessonsPerPayment(tariff, L);
+    const remaining = cum(cost(m), L, N) - cum(cost(m), covered, N);
     if (m < month) previousDebt += remaining;
     else currentRemaining += remaining;
   }
@@ -158,13 +169,13 @@ export function computeAccount(student, ctx) {
     const m = monthFromIndex(i);
     const { days, source } = lessonDays(group, m);
     if (source === 'none') return { ...withMoney, status: 'undetermined', reason: 'no_calendar', reasonMonth: m };
-    if (days.length) advance += cum(cost(m), days.filter((d) => d <= due).length, days.length);
+    if (days.length) advance += cum(cost(m), days.filter((d) => d <= due).length, lessonsPerPayment(tariff, days.length));
   }
   const cur = lessonDays(group, month);
   const status = previousDebt > 0 ? 'overdue' : currentRemaining > 0 ? 'pending' : advance > 0 ? 'advance' : 'paid';
   return {
     ...withMoney, status, previousDebt, currentRemaining, advance, owed: previousDebt + currentRemaining,
-    lessonsThisMonth: cur.days.length, calendarSource: cur.source,
+    lessonsThisMonth: cur.days.length, calendarSource: cur.source, lessonsPerPayment: lessonsPerPayment(tariff, cur.days.length),
   };
 }
 
@@ -191,8 +202,9 @@ export function planPayment(student, amount, ctx) {
     if (L === 0) continue;
     if (net === 0) return { newDue: due, credit: money, lessons: 0 };
     let j = days.filter((d) => d <= newDue).length;
+    const N = lessonsPerPayment(tariff, L);
     while (j < L) {
-      const step = cum(net, j + 1, L) - cum(net, j, L);
+      const step = cum(net, j + 1, N) - cum(net, j, N);
       if (step > money) return { newDue, credit: money, lessons };
       money -= step;
       j += 1;
@@ -289,9 +301,18 @@ export function registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupI
     }
     const currency = body.currency || existing?.currency || 'UZS';
     if (!CURRENCIES.includes(currency)) return { error: `currency must be one of: ${CURRENCIES.join(', ')}` };
+    // Lessons one payment buys: blank = the standard 12, 0 = the whole month.
+    let lessonsPerPay = existing?.lessonsPerPayment ?? null;
+    if (body.lessonsPerPayment !== undefined) {
+      if (body.lessonsPerPayment === null || body.lessonsPerPayment === '') lessonsPerPay = null;
+      else {
+        lessonsPerPay = Number(body.lessonsPerPayment);
+        if (!Number.isInteger(lessonsPerPay) || lessonsPerPay < 0 || lessonsPerPay > 31) return { error: 'Lessons per payment must be a whole number from 1 to 31 (0 = the whole month)' };
+      }
+    }
     const lv = validLevels(body, existing);
     if (lv.error) return { error: lv.error };
-    return { name, price, trialPrice, currency, levelFrom: lv.levelFrom, levelTo: lv.levelTo };
+    return { name, price, trialPrice, currency, lessonsPerPayment: lessonsPerPay, levelFrom: lv.levelFrom, levelTo: lv.levelTo };
   }
   app.post('/api/payments/tariffs', requireAuth, writeGuard, (req, res) => {
     const v = validTariff(req.body || {});
@@ -304,7 +325,7 @@ export function registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupI
     const body = req.body || {};
     const v = validTariff(body, existing);
     if (v.error) return res.status(400).json({ error: v.error });
-    const patch = { name: v.name, currency: v.currency, trialPrice: v.trialPrice, levelFrom: v.levelFrom, levelTo: v.levelTo };
+    const patch = { name: v.name, currency: v.currency, trialPrice: v.trialPrice, lessonsPerPayment: v.lessonsPerPayment, levelFrom: v.levelFrom, levelTo: v.levelTo };
     if (v.price !== existing.price) {
       // A price change says from which month it counts, so months already
       // billed keep the price they had.
