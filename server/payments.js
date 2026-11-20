@@ -65,12 +65,19 @@ export function groupWeekdays(group) {
 // Days someone marked for that month win; otherwise the group's weekly
 // schedule is used as the starting point; no schedule and nothing marked
 // means the month is unknown.
+// A month never counts more than MAX_LESSONS_PER_MONTH lessons: a Mon/Wed/Fri group has 13
+// or 14 such days in some months, but only the first 12 are lessons for billing.
+export const MAX_LESSONS_PER_MONTH = 12;
+export function scheduleDays(group, month) {
+  const wd = groupWeekdays(group);
+  return monthDates(month).filter((d) => wd.has(weekdayOf(d))).slice(0, MAX_LESSONS_PER_MONTH);
+}
 export function lessonDays(group, month) {
   const marked = group?.calendar?.[month];
-  if (Array.isArray(marked)) return { days: [...marked].sort(), source: 'marked' };
+  if (Array.isArray(marked)) return { days: [...marked].sort().slice(0, MAX_LESSONS_PER_MONTH), source: 'marked' };
   const wd = groupWeekdays(group);
   if (wd.size === 0) return { days: [], source: 'none' };
-  return { days: monthDates(month).filter((d) => wd.has(weekdayOf(d))), source: 'schedule' };
+  return { days: scheduleDays(group, month), source: 'schedule' };
 }
 
 // ---------- prices ----------
@@ -373,7 +380,7 @@ export function registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupI
   // ----- group calendar: lesson days per month -----
   function calendarOf(group, month) {
     const { days, source } = lessonDays(group, month);
-    return { month, days, source, scheduleDays: [...groupWeekdays(group)] };
+    return { month, days, source, scheduleDays: [...groupWeekdays(group)], usualDays: groupWeekdays(group).size ? scheduleDays(group, month) : [], cap: MAX_LESSONS_PER_MONTH };
   }
   app.get('/api/payments/groups/:id/calendar', requireAuth, readGuard, (req, res) => {
     const group = groups.get(req.params.id);
@@ -389,6 +396,7 @@ export function registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupI
     if (!ISO_MONTH.test(month || '')) return res.status(400).json({ error: 'month must look like 2026-11' });
     if (!Array.isArray(days) || days.length > 31) return res.status(400).json({ error: 'days must be a list of dates' });
     const unique = [...new Set(days)];
+    if (unique.length > MAX_LESSONS_PER_MONTH) return res.status(400).json({ error: `A month has at most ${MAX_LESSONS_PER_MONTH} lesson days` });
     if (unique.some((d) => !validDate(d) || monthOf(d) !== month)) return res.status(400).json({ error: `Every day must be a valid date inside ${month}` });
     const calendar = { ...(group.calendar || {}), [month]: unique.sort() };
     groups.update(group.id, { calendar });
