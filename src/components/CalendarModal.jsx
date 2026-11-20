@@ -31,16 +31,27 @@ export default function CalendarModal({ group, month: startMonth, canEdit, onClo
   const dates = Array.from({ length: total }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
   const lead = mondayIndex(dates[0]);
   const cap = cal?.cap || 12;
-  const candidates = cal?.candidateDays || [];
   const holidays = cal?.holidays || {};
-  // A month always has its lessons: switching a day off brings in the group's next weekday,
-  // and adding a day replaces the month's last lesson once the month is full.
+  // A month always has its lessons: switching a day off brings in the next lesson day, and
+  // adding a day replaces the month's last lesson once the month is full.
+  // "Next" follows the pattern of the days picked now (the weekdays that repeat, e.g. Tue/Thu/Sat),
+  // falling back to the group's weekly days, and continues after the last lesson of the month, so a
+  // day taken off earlier never comes back by itself. Holidays are skipped.
+  const wday = (x) => new Date(`${x}T00:00:00Z`).getUTCDay();
+  const nextLessonDay = (before, removedDay, after) => {
+    const seen = {};
+    for (const x of before) seen[wday(x)] = (seen[wday(x)] || 0) + 1;
+    let pattern = new Set(Object.keys(seen).filter((w) => seen[w] >= 2).map(Number));
+    if (!pattern.size) pattern = new Set(cal?.scheduleDays || []);
+    const last = [...after].sort().pop() || '';
+    return dates.find((x) => x > last && x !== removedDay && !after.has(x) && pattern.has(wday(x)) && !holidays[x]);
+  };
   const toggle = (d) => canEdit && setPicked((s) => {
     const n = new Set(s);
     if (n.has(d)) {
       n.delete(d);
-      if (candidates.includes(d) && n.size < cap) {
-        const next = candidates.find((c) => !n.has(c) && c !== d);
+      if (n.size < cap) {
+        const next = nextLessonDay(s, d, n);
         if (next) n.add(next);
       }
     } else {
@@ -52,7 +63,7 @@ export default function CalendarModal({ group, month: startMonth, canEdit, onClo
   // The group's usual teaching days in this month, to show which ones were removed.
   const usual = new Set(cal?.usualDays || []);
   const removed = [...usual].filter((d) => !picked.has(d));
-  const extra = [...picked].filter((d) => !usual.has(d) && !candidates.includes(d));
+  const extra = [...picked].filter((d) => !usual.has(d) && !(cal?.candidateDays || []).includes(d));
   const dayNames = cal ? [...new Set(cal.scheduleDays.map((d) => (d + 6) % 7))].sort().map((i) => k.weekdays[i]).join(' · ') : '';
   const fromSchedule = () => cal && setPicked(new Set(cal.usualDays));
 
