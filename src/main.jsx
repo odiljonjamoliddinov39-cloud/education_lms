@@ -5,6 +5,7 @@ import { AuthProvider } from './auth/AuthContext.jsx';
 import { LanguageProvider } from './i18n/LanguageContext.jsx';
 import { ThemeProvider } from './theme/ThemeContext.jsx';
 import './styles.css';
+import './report.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

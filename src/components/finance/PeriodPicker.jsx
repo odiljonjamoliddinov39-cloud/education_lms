@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useLanguage } from '../../i18n/LanguageContext.jsx';
 import { monthName, daysInMonth, mondayIndex, thisDate, shiftMonth } from '../../lib/money.js';
 import { periodFor, monthEnd } from '../../lib/financeUtil.js';
-import { IconCalendar } from '../icons.jsx';
 
 // "This month / Last month / Pick months / Calendar": a button that opens a small popover.
 export default function PeriodPicker({ period, onChange }) {
@@ -31,56 +30,54 @@ export default function PeriodPicker({ period, onChange }) {
   const inRange = (d) => start && end && d > start && d < end;
 
   return (
-    <div className="fin-date" data-testid="period-picker">
-      <button type="button" className="btn btn--ghost btn--sm" aria-expanded={open} aria-label={p.label} data-testid="period-button" onClick={() => { setOpen(!open); setMode('choices'); reset(); }}>
-        {label} <IconCalendar />
+    <div className="date-control" data-testid="period-picker">
+      <button type="button" className="rbtn" aria-expanded={open} aria-label={p.label} data-testid="period-button" onClick={() => { setOpen(!open); setMode('choices'); reset(); }}>
+        {label} <span style={{ marginLeft: 12 }}>▦ ▾</span>
       </button>
-      {open && (
-        <div className="fin-date__pop" role="dialog" aria-label={p.label}>
-          {mode === 'choices' && (
-            <div className="fin-date__choices">
-              <button type="button" data-testid="period-current" onClick={() => choose('current')}>{p.current}</button>
-              <button type="button" data-testid="period-previous" onClick={() => choose('previous')}>{p.previous}</button>
-              <button type="button" data-testid="period-months" onClick={() => { setMode('months'); reset(); }}>{p.pickMonths}</button>
-              <button type="button" data-testid="period-days" onClick={() => { setMode('days'); reset(); }}>{p.calendar}</button>
-            </div>
-          )}
+      {open && mode === 'choices' && (
+        <div className="date-pop date-choice" role="dialog" aria-label={p.label}>
+          <button type="button" data-testid="period-current" onClick={() => choose('current')}>{p.current}</button>
+          <button type="button" data-testid="period-previous" onClick={() => choose('previous')}>{p.previous}</button>
+          <button type="button" data-testid="period-months" onClick={() => { setMode('months'); reset(); }}>{p.pickMonths}</button>
+          <button type="button" data-testid="period-days" onClick={() => { setMode('days'); reset(); }}>▦ {p.calendar}</button>
+        </div>
+      )}
+      {open && mode !== 'choices' && (
+        <div className="date-pop" role="dialog" aria-label={p.label}>
           {mode === 'months' && (
             <>
-              <div className="fin-date__nav">
-                <button type="button" className="btn btn--ghost btn--sm" aria-label={p.prev} onClick={() => setYear(year - 1)}>‹</button>
+              <div className="cal-head">
+                <button type="button" className="rbtn" aria-label={p.prev} onClick={() => setYear(year - 1)}>‹</button>
                 <b>{year}</b>
-                <button type="button" className="btn btn--ghost btn--sm" aria-label={p.next} onClick={() => setYear(year + 1)}>›</button>
+                <button type="button" className="rbtn" aria-label={p.next} onClick={() => setYear(year + 1)}>›</button>
               </div>
-              <div className="fin-date__months">
+              <div className="month-grid">
                 {Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`).map((m) => (
-                  <button key={m} type="button" className="filter" data-active={m === start || m === end} data-inrange={inRange(m)} data-month={m} onClick={() => pick(m)}>{monthName(m, lang)}</button>
+                  <button key={m} type="button" className={`cal-day ${m === start || m === end ? 'chosen' : inRange(m) ? 'inrange' : ''}`} data-month={m} onClick={() => pick(m)}>{monthName(m, lang)}</button>
                 ))}
               </div>
             </>
           )}
           {mode === 'days' && (
             <>
-              <div className="fin-date__nav">
-                <button type="button" className="btn btn--ghost btn--sm" aria-label={p.prev} onClick={() => setCal(shiftMonth(cal, -1))}>‹</button>
+              <div className="cal-head">
+                <button type="button" className="rbtn" aria-label={p.prev} onClick={() => setCal(shiftMonth(cal, -1))}>‹</button>
                 <b>{monthName(cal, lang)} {cal.slice(0, 4)}</b>
-                <button type="button" className="btn btn--ghost btn--sm" aria-label={p.next} onClick={() => setCal(shiftMonth(cal, 1))}>›</button>
+                <button type="button" className="rbtn" aria-label={p.next} onClick={() => setCal(shiftMonth(cal, 1))}>›</button>
               </div>
-              <div className="fin-date__days">
+              <div className="day-grid">
                 {tr.payments.calendar.weekdays.map((w) => <small key={w}>{w}</small>)}
                 {Array.from({ length: mondayIndex(`${cal}-01`) }, (_, i) => <span key={`g${i}`} />)}
                 {Array.from({ length: daysInMonth(cal) }, (_, i) => `${cal}-${String(i + 1).padStart(2, '0')}`).map((d) => (
-                  <button key={d} type="button" className="filter" data-active={d === start || d === end} data-inrange={inRange(d)} data-day={d} onClick={() => pick(d)}>{Number(d.slice(8))}</button>
+                  <button key={d} type="button" className={`cal-day ${d === start || d === end ? 'chosen' : inRange(d) ? 'inrange' : ''}`} data-day={d} onClick={() => pick(d)}>{Number(d.slice(8))}</button>
                 ))}
               </div>
             </>
           )}
-          {mode !== 'choices' && (
-            <div className="fin-date__actions">
-              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setOpen(false)}>{p.cancel}</button>
-              <button type="button" className="btn btn--primary btn--sm" data-testid="period-save" disabled={!start} onClick={apply}>{p.save}</button>
-            </div>
-          )}
+          <div className="date-actions">
+            <button type="button" className="rbtn" onClick={() => setOpen(false)}>{p.cancel}</button>
+            <button type="button" className="rbtn rprimary" data-testid="period-save" disabled={!start} onClick={apply}>{p.save}</button>
+          </div>
         </div>
       )}
     </div>

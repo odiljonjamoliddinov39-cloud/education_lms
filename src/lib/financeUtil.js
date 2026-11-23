@@ -14,25 +14,32 @@ export function periodFor(kind, range) {
 export const periodQuery = (p) => `from=${p.from}&to=${p.to}`;
 
 // 1 234 567 so'm
-export const money = (n, unit = '') => `${Math.round(Number(n) || 0).toLocaleString('en-US').replace(/,/g, ' ')}${unit ? ` ${unit}` : ''}`;
+export const money = (n, unit = '') => `${Math.round(Number(n) || 0).toLocaleString('en-US')}${unit ? ` ${unit}` : ''}`;
 
 // Short date for tables: 12-noyabr style is language specific, so keep it plain: 2026-11-12.
 export const niceDate = (d) => d || '';
 
-// "fixed 4 000 000 · 2 rules · 20% per lesson · loyalty bonus" — what a person's KPI settings say, in words.
-export function kpiSummary(kpi, f) {
+// What a person's KPI settings say, in words (as in the report prototype):
+// "Fiksa: 2,000,000 so‘m. Har bir o‘tilgan darsdan · sodiqlik bonusi yoqilgan. Offline, Online A0 tariflari · A0 → 20%."
+// `ctx` = { tariffs: [{id, name}], levels: [...] } to name what a rule covers.
+export function kpiSummary(kpi, f, ctx = {}) {
   if (!kpi) return f.cat.noKpi;
   const s = f.kpi.summary;
+  const tName = (id) => (ctx.tariffs || []).find((t) => t.id === id)?.name || id;
+  const allLevels = ctx.levels || [];
   const parts = [];
-  if (kpi.mode === 'lesson' || kpi.mode === 'payment') {
-    const pcts = (kpi.rules || []).filter((r) => r.unit !== 'amount').map((r) => r.percent);
-    if (kpi.mode === 'payment') parts.push(s.payment((kpi.rules || []).length));
-    else if (pcts.length) parts.push(s.lesson((kpi.rules || []).length, Math.min(...pcts), Math.max(...pcts)));
-    else if ((kpi.rules || []).length) parts.push(`${kpi.rules.length} × ${money(kpi.rules[0].amount, f.money)} / ${f.member.perLesson('').replace(/^.*\/ /, '')}`);
-    if (kpi.mode === 'lesson' && kpi.loyaltyEnabled) parts.push(s.loyalty);
-  } else if (kpi.mode === 'creation') parts.push(s.creation(money(kpi.perStudent, f.money)));
-  if (kpi.fixedActive) parts.push(s.fixed(money(kpi.fixed, f.money)));
-  return parts.length ? parts.join(' · ') : s.none;
+  const rules = (list) => (list || []).filter((r) => (r.tariffs || []).length).map((r) => {
+    const ls = r.levels || [];
+    const all = allLevels.length > 0 && allLevels.every((l) => ls.includes(l));
+    return s.kRule((r.tariffs || []).map(tName).join(', '), all ? s.kAllLevels : ls.join(', '), r.unit === 'amount' ? money(r.amount, f.money) : `${r.percent}%`);
+  });
+  if (kpi.assistantEnabled) for (const r of (kpi.assistantRules || [])) if ((r.tariffs || []).length) parts.push(s.kAssistant((r.tariffs || []).map(tName).join(', '), (r.levels || []).join(', '), r.unit === 'amount' ? money(r.amount, f.money) : `${r.percent}%`));
+  if (kpi.fixedActive) parts.push(s.kFixed(money(kpi.fixed, f.money)));
+  if (kpi.mode === 'creation') parts.push(kpi.creationUnit === 'percent' ? s.kCreationPercent(kpi.creationPercent || 0) : Number(kpi.perStudent) > 0 ? s.kCreationAmount(money(kpi.perStudent, f.money)) : s.kCreationNone);
+  if (kpi.mode === 'lesson') parts.push(kpi.loyaltyEnabled ? s.kLessonLoyalty : s.kLesson);
+  if (kpi.mode === 'lesson') parts.push(...rules(kpi.rules));
+  if (kpi.mode === 'sales') { const v = (kpi.salesHistory || []).slice().sort((a, b) => a.from.localeCompare(b.from)).pop(); if (v) parts.push(`${partShort(v.trial)} / ${partShort(v.sale)}`); }
+  return parts.length ? `${parts.join('. ')}.` : s.none;
 }
 export const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || '?';
 

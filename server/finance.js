@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createCollection } from './collection.js';
 import { requireAuth } from './auth.js';
-import { hasPermission } from './roles.js';
+import { hasPermission, getRole } from './roles.js';
 import { getSetting, setSetting, clearSetting } from './settings.js';
 import { listUsers, findById } from './store.js';
 import { groups, students, lessons, inactiveGroupIds, isOnBreak } from './entities.js';
@@ -480,7 +480,7 @@ export function memberReport(userId, period, cfg = loadConfig(), opts = {}) {
   const balance = e.earned - paid - advance;
   const monthPast = period.wholeMonth && monthEnd(period.month) < todayIso();
   return {
-    userId, name: u?.name || '—', email: u?.email || '', cat: cfg.assignments[userId] || '', member: userId in cfg.assignments,
+    userId, name: u?.name || '—', email: u?.email || '', roleName: getRole(u?.role)?.name || '', cat: cfg.assignments[userId] || '', member: userId in cfg.assignments,
     start: cfg.starts[userId] || '', end: cfg.ends[userId] || '', kpi: cfg.kpi[userId] || null,
     period: { from: period.from, to: period.to, wholeMonth: period.wholeMonth },
     sales: cfg.kpi[userId]?.mode === 'sales' ? sellerCard(cfg.kpi[userId], userId, period.wholeMonth ? period.month : period.to.slice(0, 7), { withConversion: Boolean(opts.withConversion) }) : null,

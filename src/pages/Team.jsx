@@ -1,6 +1,7 @@
 import { useLiveRefresh } from '../lib/dataSync.js';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api.js';
+import ReportSettingsBoxes from '../components/finance/ReportSettingsBoxes.jsx';
 import { useApiList } from '../hooks/useApiList.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
@@ -373,7 +374,7 @@ function TelegramAccessPanel({ tm }) {
   );
 }
 
-export default function Team() {
+function TeamInner() {
   const { user: me } = useAuth();
   const { t, tr } = useLanguage();
   const tm = tr.team;
@@ -718,5 +719,14 @@ export default function Team() {
       <UtelPanel tm={tm} />
       <TelegramAccessPanel tm={tm} />
     </div>
+  );
+}
+
+export default function Team() {
+  return (
+    <>
+      <ReportSettingsBoxes />
+      <TeamInner />
+    </>
   );
 }

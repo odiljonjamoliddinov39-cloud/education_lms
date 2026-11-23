@@ -2,6 +2,7 @@
 
 export const assistantStrings = {
   en: {
+    button2: 'Assistant teacher', loyaltyLine: 'Loyalty bonus: if a student stays with this assistant 2 months, +1% from the 3rd month (up to +5%). It starts over when the assistant changes or the student leaves.',
     button: 'Assistant', title: (g) => `Assistant · ${g}`, hint: 'An assistant works with the group on their own days and hours. These sessions are not taken from the students\' 12-lesson packages.',
     assistant: 'Assistant', none: 'No assistant', since: 'Works with the group from', addBlock: '+ Add days and hours', removeBlock: 'Remove', save: 'Save', cancel: 'Cancel',
     notFromPackage: 'Sessions are not taken from the 12-lesson packages. The assistant\'s pay is added from the centre; the teacher\'s KPI is not reduced.',
@@ -16,6 +17,7 @@ export const assistantStrings = {
     rules: 'Rates by tariff and level', member: { name: 'Student', sessions: 'Sessions', percent: 'Percent', amount: 'Amount', total: 'Total', empty: 'No assistant sessions in this period.', kpi: 'Assistant KPI' },
   },
   ru: {
+    button2: 'Ассистент', loyaltyLine: 'Бонус за лояльность: если ученик остаётся с этим ассистентом 2 месяца, +1% с 3-го месяца (до +5%). Начинается заново при смене ассистента или отказе ученика.',
     button: 'Ассистент', title: (g) => `Ассистент · ${g}`, hint: 'Ассистент работает с группой в свои дни и часы. Эти занятия не вычитаются из 12-урочных пакетов учеников.',
     assistant: 'Ассистент', none: 'Без ассистента', since: 'Работает с группой с', addBlock: '+ Добавить дни и часы', removeBlock: 'Убрать', save: 'Сохранить', cancel: 'Отмена',
     notFromPackage: 'Занятия не вычитаются из 12-урочных пакетов. Оплата ассистента идёт из центра; KPI учителя не уменьшается.',
@@ -30,6 +32,7 @@ export const assistantStrings = {
     rules: 'Ставки по тарифу и уровню', member: { name: 'Ученик', sessions: 'Занятия', percent: 'Процент', amount: 'Сумма', total: 'Итого', empty: 'За период нет занятий ассистента.', kpi: 'KPI ассистента' },
   },
   uz: {
+    button2: 'Yordamchi ustoz', loyaltyLine: 'Sodiqlik bonusi: o‘quvchi shu yordamchida 2 oy qolsa, 3-oydan +1% (ko‘pi +5%). Yordamchi almashsa yoki o‘quvchi rad etsa — qaytadan',
     button: 'Yordamchi', title: (g) => `Yordamchi ustoz · ${g}`, hint: 'Yordamchi ustoz guruh bilan o‘z kunlari va soatlarida ishlaydi. Bu mashg‘ulotlar o‘quvchilarning 12 darslik paketidan ayirilmaydi.',
     assistant: 'Yordamchi ustoz', none: 'Yordamchisiz', since: 'Guruh bilan ishlaydi (sanadan)', addBlock: '+ Kun va soat qo‘shish', removeBlock: 'O‘chirish', save: 'Saqlash', cancel: 'Bekor qilish',
     notFromPackage: 'Mashg‘ulotlar 12 darslik paketdan ayirilmaydi. Yordamchining KPI’si markaz hisobidan beriladi; asosiy ustozniki kamaymaydi.',

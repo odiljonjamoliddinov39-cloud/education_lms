@@ -22,38 +22,38 @@ export default function SalesPart({ id, title, part, onChange, showBasis = false
   const set = (patch) => onChange({ ...part, ...patch });
   const setTier = (i, patch) => set({ tiers: part.tiers.map((t, j) => (j === i ? { ...t, ...patch } : t)) });
   const unitSel = (unit, onPick, testId) => (
-    <select data-testid={testId} value={noPct ? 'amount' : unit} onChange={(e) => onPick(e.target.value)} aria-label={k.unit}>
+    <select className="rinput" data-testid={testId} value={noPct ? 'amount' : unit} onChange={(e) => onPick(e.target.value)} aria-label={k.unit}>
       <option value="amount">{k.unitAmount}</option>{!noPct && <option value="percent">{k.unitPercent}</option>}
     </select>
   );
-  const num = (value, unit, onInput, testId) => <input type="number" min="0" step={unit === 'percent' ? '0.1' : '1'} max={unit === 'percent' ? 100 : undefined} data-testid={testId} value={value} placeholder={unit === 'percent' ? '%' : k.sum} onChange={(e) => onInput(e.target.value)} />;
+  const num = (value, unit, onInput, testId) => <input className="rinput" type="number" min="0" step={unit === 'percent' ? '0.1' : '1'} max={unit === 'percent' ? 100 : undefined} data-testid={testId} value={value} placeholder={unit === 'percent' ? '%' : k.sum} onChange={(e) => onInput(e.target.value)} />;
   return (
-    <div className="fin-part" data-testid={`part-${id}`}>
-      <div className="fin-part__head"><b>{title}</b>
-        <div className="fin-seg" role="radiogroup"><button type="button" className={part.mode === 'fixed' ? 'on' : ''} data-testid={`${id}-fixed`} onClick={() => set({ mode: 'fixed' })}>{k.fixedMode}</button><button type="button" className={part.mode === 'tiered' ? 'on' : ''} data-testid={`${id}-tiered`} onClick={() => set({ mode: 'tiered' })}>{k.tieredMode}</button></div>
+    <div className="compact-field lk-part" data-testid={`part-${id}`}>
+      <div className="lk-part__head"><label>{title}</label>
+        <div className="lk-seg" role="radiogroup"><button type="button" className={part.mode === 'fixed' ? 'on' : ''} data-testid={`${id}-fixed`} onClick={() => set({ mode: 'fixed' })}>{k.fixedMode}</button><button type="button" className={part.mode === 'tiered' ? 'on' : ''} data-testid={`${id}-tiered`} onClick={() => set({ mode: 'tiered' })}>{k.tieredMode}</button></div>
       </div>
       {showBasis && (
-        <label className="field"><span>{k.basis}</span>
-          <select data-testid={`${id}-basis`} value={part.basis} onChange={(e) => { const basis = e.target.value; set({ basis, ...(basis === 'registration' ? { unit: 'amount', tiers: part.tiers.map((t) => ({ ...t, unit: 'amount' })) } : {}) }); }}>
+        <label className="lk-apply">{k.basis}
+          <select className="rinput" data-testid={`${id}-basis`} value={part.basis} onChange={(e) => { const basis = e.target.value; set({ basis, ...(basis === 'registration' ? { unit: 'amount', tiers: part.tiers.map((t) => ({ ...t, unit: 'amount' })) } : {}) }); }}>
             <option value="payment">{k.basisPayment}</option><option value="registration">{k.basisRegistration}</option></select></label>
       )}
       {part.mode === 'fixed' ? (
-        <><div className="fin-part__row">{num(part.value, noPct ? 'amount' : part.unit, (v) => set({ value: v }), `${id}-value`)}{unitSel(part.unit, (u) => set({ unit: u }), `${id}-unit`)}</div><small className="section__note">{hintFixed(part.unit, part.basis)}</small></>
+        <><div className="lk-rule">{num(part.value, noPct ? 'amount' : part.unit, (v) => set({ value: v }), `${id}-value`)}{unitSel(part.unit, (u) => set({ unit: u }), `${id}-unit`)}</div><small className="rmuted">{hintFixed(part.unit, part.basis)}</small></>
       ) : (
         <>
-          <label className="field"><span>{k.apply}</span><select data-testid={`${id}-apply`} value={part.apply} onChange={(e) => set({ apply: e.target.value })}><option value="marginal">{k.marginal}</option><option value="all">{k.applyAll}</option></select></label>
-          <div className="fin-tiers">
+          <label className="lk-apply">{k.apply} <select className="rinput" data-testid={`${id}-apply`} value={part.apply} onChange={(e) => set({ apply: e.target.value })}><option value="marginal">{k.marginal}</option><option value="all">{k.applyAll}</option></select></label>
+          <div className="lk-tiers">
             {part.tiers.map((t, i) => (
-              <div key={i} className="fin-tier" data-testid={`${id}-tier`}>
-                <span className="fin-tier__from">{i === 0 ? k.fromZero : <><input type="number" min="1" step="1" data-testid={`${id}-from`} value={t.from} onChange={(e) => setTier(i, { from: e.target.value })} /> {k.after}</>}</span>
+              <div key={i} className="lk-tier" data-testid={`${id}-tier`}>
+                <span className="lk-tier__from">{i === 0 ? k.fromZero : <><input className="rinput" type="number" min="1" step="1" data-testid={`${id}-from`} value={t.from} onChange={(e) => setTier(i, { from: e.target.value })} /> {k.after}</>}</span>
                 {num(t.value, noPct ? 'amount' : t.unit, (v) => setTier(i, { value: v }), `${id}-tier-value`)}
                 {unitSel(t.unit, (u) => setTier(i, { unit: u }), `${id}-tier-unit`)}
-                {i === 0 ? <span /> : <button type="button" className="btn btn--ghost btn--sm" aria-label={k.removeStep} onClick={() => set({ tiers: part.tiers.filter((_, j) => j !== i) })}>✕</button>}
+                {i === 0 ? <span /> : <button type="button" className="rbtn" aria-label={k.removeStep} onClick={() => set({ tiers: part.tiers.filter((_, j) => j !== i) })}>✕</button>}
               </div>
             ))}
-            <button type="button" className="btn btn--ghost btn--sm" data-testid={`${id}-add-tier`} onClick={() => { const last = part.tiers[part.tiers.length - 1]; const prev = part.tiers[part.tiers.length - 2]; set({ tiers: [...part.tiers, { from: (Number(last.from) || 0) + (prev ? (Number(last.from) - Number(prev.from)) || 1 : 1), unit: last.unit, value: '' }] }); }}>{k.addStep}</button>
+            <button type="button" className="radd" data-testid={`${id}-add-tier`} onClick={() => { const last = part.tiers[part.tiers.length - 1]; const prev = part.tiers[part.tiers.length - 2]; set({ tiers: [...part.tiers, { from: (Number(last.from) || 0) + (prev ? (Number(last.from) - Number(prev.from)) || 1 : 1), unit: last.unit, value: '' }] }); }}>{k.addStep}</button>
           </div>
-          <small className="section__note">{hintTier}</small>
+          <small className="rmuted">{hintTier}</small>
         </>
       )}
     </div>

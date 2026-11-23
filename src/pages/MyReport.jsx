@@ -18,6 +18,8 @@ export default function MyReport() {
   const [error, setError] = useState('');
   const [studentId, setStudentId] = useState(null);
   const [salesCtx, setSalesCtx] = useState(null);
+  const [kpiCtx, setKpiCtx] = useState({ tariffs: [], levels: [] });
+  useEffect(() => { api('/payments/tariffs').then((r) => setKpiCtx((c) => ({ ...c, tariffs: (r.items || []).map((t) => ({ id: t.id, name: t.name })) }))).catch(() => {}); }, []);
   const [mine, setMine] = useState(null);
   const loadMine = useCallback(async () => { try { setMine(await api('/assistant/mine')); } catch { setMine(null); } }, []);
   useEffect(() => { loadMine(); }, [loadMine]);
@@ -28,18 +30,18 @@ export default function MyReport() {
   useEffect(() => { load(); }, [load]);
   useLiveRefresh(load);
   return (
-    <div className="content fin-page" data-testid="my-report">
-      <div className="fin-tools"><div className="fin-tools__right"><PeriodPicker period={period} onChange={setPeriod} /></div></div>
-      {error && <div className="login__error">{error}</div>}
+    <div className="report-wrap" data-testid="my-report">
+      <div className="report-tools" style={{ justifyContent: 'flex-end' }}><PeriodPicker period={period} onChange={setPeriod} /></div>
+      {error && <div className="report-error">{error}</div>}
       {data && data.member === false && (
-        <div className="fin-member" data-testid="my-report-none"><b>{f.member.undetermined}</b><div className="section__note">{f.member.reasonLine(f.member.noSettings)}</div></div>
+        <div className="rbox employee-table" data-testid="my-report-none"><div className="rempty"><b>{f.member.undetermined}</b><br />{f.member.reasonLine(f.member.noSettings)}</div></div>
       )}
-      {data && data.member !== false && <MemberCard data={data} canEdit={false} onStudent={setStudentId} salesCtx={salesCtx} onChanged={load} />}
+      {data && data.member !== false && <div className="rbox employee-table"><MemberCard data={data} canEdit={false} onStudent={setStudentId} salesCtx={salesCtx} onChanged={load} kpiCtx={kpiCtx} /></div>}
       {mine && mine.sessions.length > 0 && (
-        <section className="fin-member" data-testid="my-assistant"><b>{tr.assistant.mine}</b><AssistantSessions sessions={mine.sessions} showGroup onMarked={async () => { await loadMine(); await load(); }} /></section>
+        <div className="rbox" data-testid="my-assistant"><div className="lk-card"><b>{tr.assistant.mine}</b><AssistantSessions sessions={mine.sessions} showGroup onMarked={async () => { await loadMine(); await load(); }} /></div></div>
       )}
       {salesCtx && (salesCtx.adminOnline || salesCtx.adminOffline) && (
-        <section className="fin-member" data-testid="my-trials"><LeadsPanel ctx={salesCtx} admin showSeller onChanged={load} /></section>
+        <div className="rbox" data-testid="my-trials"><div className="lk-card"><LeadsPanel ctx={salesCtx} admin showSeller onChanged={load} /></div></div>
       )}
       {studentId && <StudentCardModal studentId={studentId} onClose={() => setStudentId(null)} />}
     </div>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, ApiError } from '../../api.js';
 import { useLanguage } from '../../i18n/LanguageContext.jsx';
 import Modal from '../Modal.jsx';
+import RModal from './RModal.jsx';
 import Tag from '../Tag.jsx';
 import { money, initials } from '../../lib/financeUtil.js';
 import { thisDate } from '../../lib/money.js';
@@ -17,24 +18,26 @@ export function RecurringModal({ category, kind = 'cat', current, onClose, onSav
     try { await api(`/finance/${kind === 'expense' ? 'expense-cats' : 'cats'}/${encodeURIComponent(category)}/recurring`, { method: 'PUT', body: { amount: Number(form.amount) || 0, unit: form.unit, rate: Number(form.rate) || 0 } }); await onSaved?.(); onClose(); }
     catch (err) { setError(err instanceof ApiError ? err.message : f.errorGeneric); setBusy(false); }
   }
+  useEffect(() => { const k = (e) => { if (e.key === 'Escape') onClose(); }; document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, [onClose]);
   return (
-    <Modal title={r.title(category)} onClose={onClose}>
-      <form className="panel-form" onSubmit={submit} data-testid="recurring-form">
-        <div className="panel-form__grid">
-          <label className="field"><span>{r.amount}</span><input type="number" min="0" step="0.01" required data-testid="recurring-amount" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></label>
-          <label className="field"><span>{r.unit}</span><select data-testid="recurring-unit" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })}><option value="UZS">{r.uzs}</option><option value="USD">{r.usd}</option></select></label>
-          {form.unit === 'USD' && <label className="field" style={{ gridColumn: 'span 2' }}><span>{r.rate}</span><input type="number" min="1" step="any" data-testid="recurring-rate" value={form.rate} onChange={(e) => setForm({ ...form, rate: e.target.value })} /></label>}
-        </div>
-        <div className="section__note">{r.hint}</div>
-        {error && <div className="login__error">{error}</div>}
-        <div className="panel-form__actions"><button type="button" className="btn btn--ghost btn--sm" onClick={onClose}>{r.cancel}</button><button type="submit" className="btn btn--primary btn--sm" data-testid="recurring-save" disabled={busy}>{r.save}</button></div>
-      </form>
-    </Modal>
+    <div className="rmodal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }} data-testid="rmodal">
+      <div className="rmodal" role="dialog" aria-modal="true" aria-label={r.title(category)}>
+        <h3>{r.title(category)}</h3>
+        <form className="rform" onSubmit={submit} data-testid="recurring-form">
+          <label>{r.amount}<input className="rinput" type="number" min="0" step="0.01" required data-testid="recurring-amount" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></label>
+          <label>{r.unit}<select className="rinput" data-testid="recurring-unit" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })}><option value="UZS">{r.uzs}</option><option value="USD">{r.usd}</option></select></label>
+          {form.unit === 'USD' && <label>{r.rate}<input className="rinput" type="number" min="1" step="any" data-testid="recurring-rate" value={form.rate} onChange={(e) => setForm({ ...form, rate: e.target.value })} /></label>}
+          <p className="rmuted">{r.hint}</p>
+          {error && <p className="report-error">{error}</p>}
+          <div className="date-actions"><button type="button" className="rbtn" onClick={onClose}>{r.cancel}</button><button type="submit" className="rbtn rprimary" data-testid="recurring-save" disabled={busy}>{r.save}</button></div>
+        </form>
+      </div>
+    </div>
   );
 }
 
 // ---- a name: a new category / expense, or editing one
-export function NameModal({ title, initial = '', saveLabel, onSubmit, onClose }) {
+export function NameModal({ title, initial = '', saveLabel, placeholder, onSubmit, onClose }) {
   const { tr } = useLanguage();
   const f = tr.finance; const n = f.name;
   const [name, setName] = useState(initial);
@@ -44,13 +47,13 @@ export function NameModal({ title, initial = '', saveLabel, onSubmit, onClose })
     try { await onSubmit(name.trim()); onClose(); } catch (err) { setError(err instanceof ApiError ? err.message : f.errorGeneric); setBusy(false); }
   }
   return (
-    <Modal title={title} onClose={onClose}>
-      <form className="panel-form" onSubmit={submit} data-testid="name-form">
-        <label className="field"><span>{n.label}</span><input required maxLength={40} data-testid="name-input" value={name} onChange={(e) => setName(e.target.value)} autoFocus /></label>
-        {error && <div className="login__error" data-testid="name-error">{error}</div>}
-        <div className="panel-form__actions"><button type="button" className="btn btn--ghost btn--sm" onClick={onClose}>{n.cancel}</button><button type="submit" className="btn btn--primary btn--sm" data-testid="name-save" disabled={busy}>{saveLabel || n.save}</button></div>
+    <RModal title={title} onClose={onClose}>
+      <form onSubmit={submit} data-testid="name-form">
+        <input className="rinput" required maxLength={40} data-testid="name-input" placeholder={placeholder || n.label} style={{ width: '100%' }} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+        {error && <p className="report-error" data-testid="name-error">{error}</p>}
+        <div className="date-actions"><button type="button" className="rbtn" onClick={onClose}>{n.cancel}</button><button type="submit" className="rbtn rprimary" data-testid="name-save" disabled={busy}>{saveLabel || n.save}</button></div>
       </form>
-    </Modal>
+    </RModal>
   );
 }
 

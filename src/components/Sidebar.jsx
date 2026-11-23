@@ -6,8 +6,6 @@ const ALL_NAV_ITEMS = [
   { key: 'overview', navKey: 'overview', Icon: IconGrid },
   { key: 'students', navKey: 'students', Icon: IconUsers },
   { key: 'tariffs', navKey: 'tariffs', Icon: IconWallet },
-  { key: 'finance', navKey: 'finance', Icon: IconCoins },
-  { key: 'myreport', navKey: 'myreport', Icon: IconSheet },
   { key: 'groups', navKey: 'groups', Icon: IconCalendar },
   { key: 'lessons', navKey: 'lessons', Icon: IconBook },
   { key: 'topics', navKey: 'topics', Icon: IconTag },
@@ -17,6 +15,8 @@ const ALL_NAV_ITEMS = [
   { key: 'messages', navKey: 'messages', Icon: IconMessage },
   { key: 'team', navKey: 'team', Icon: IconShield },
   { key: 'logs', navKey: 'logs', Icon: IconTerminal },
+  { key: 'myreport', navKey: 'myreport', Icon: IconSheet },
+  { key: 'finance', navKey: 'finance', Icon: IconSheet },
 ];
 
 function initialsFor(name) {

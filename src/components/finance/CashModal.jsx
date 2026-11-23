@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../../api.js';
 import { useLanguage } from '../../i18n/LanguageContext.jsx';
-import Modal from '../Modal.jsx';
 import { thisDate, thisMonth } from '../../lib/money.js';
 import { money } from '../../lib/financeUtil.js';
 
@@ -26,7 +25,7 @@ export default function CashModal({ type, report, onClose, onSaved }) {
   useEffect(() => { setConfirmed(false); }, [form.amount]);
   // Paying a salary: the amount still due for that month is suggested (and can be changed).
   const [suggest, setSuggest] = useState(null);
-  const [auto, setAuto] = useState(true);
+  const autoRef = useRef(true); // true until the person types an amount themselves
   useEffect(() => {
     if (type !== 'salary' || !form.staffId) { setSuggest(null); return undefined; }
     const m = form.salaryMonth || thisMonth();
@@ -37,7 +36,7 @@ export default function CashModal({ type, report, onClose, onSaved }) {
       if (!live) return;
       const due = r.incomplete ? 0 : Math.max(0, Math.round(r.balance));
       setSuggest({ month: m, due, paid: r.paid, advance: r.advance, incomplete: r.incomplete });
-      setForm((x) => (auto || !x.amount ? { ...x, amount: due ? String(due) : '' } : x));
+      setForm((x) => (autoRef.current || !x.amount ? { ...x, amount: due ? String(due) : '' } : x));
     }).catch(() => {});
     return () => { live = false; };
   }, [type, form.staffId, form.salaryMonth]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -64,50 +63,50 @@ export default function CashModal({ type, report, onClose, onSaved }) {
     }
   }
 
+  useEffect(() => { const k = (e) => { if (e.key === 'Escape') onClose(); }; document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, [onClose]);
+  const ph = f.cash.ph;
   return (
-    <Modal title={f.types[type]} onClose={onClose}>
-      <form className="panel-form" onSubmit={submit} data-testid="cash-form">
-        {type === 'withdraw' && (
-          <div className="section__note" data-testid="withdraw-limit" style={{ fontWeight: 600 }}>
-            {limit ? <>{c.limit(money(Math.max(0, limit.limit), f.money))}{limit.free !== null && limit.free < limit.left ? ` · ${c.freeNote}` : ''}</> : c.limitUnknown}
+    <div className="rmodal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }} data-testid="rmodal">
+      <div className="rmodal" role="dialog" aria-modal="true" aria-label={f.types[type]}>
+        <button type="button" className="rmodal-close" aria-label="×" onClick={onClose}>×</button>
+        <form className="rform" onSubmit={submit} data-testid="cash-form">
+          {type === 'withdraw' && (
+            <p className="lk-limit" data-testid="withdraw-limit">
+              {limit ? <>{c.limit(money(Math.max(0, limit.limit), f.money))}{limit.free !== null && limit.free < limit.left ? ` · ${c.freeNote}` : ''}</> : c.limitUnknown}
+            </p>
+          )}
+          <strong style={{ width: '100%' }}>{f.types[type]}</strong>
+          {type !== 'salary' && <input className="rinput" type="date" required aria-label={c.date} value={form.date} onChange={(e) => set('date', e.target.value)} />}
+          <div className="cash-amount">
+            <input className="rinput" type="number" min="1" step="1" required data-testid="cash-amount" placeholder={ph.amount} value={form.amount} onChange={(e) => { autoRef.current = false; set('amount', e.target.value); }} autoFocus />
+            {type === 'salary' && suggest && <small className="salary-balance" data-testid="salary-suggest" aria-live="polite">{suggest.incomplete ? c.suggestUnknown(suggest.month) : c.suggest(suggest.month, money(suggest.due, f.money), suggest.paid ? money(suggest.paid, f.money) : '', suggest.advance ? money(suggest.advance, f.money) : '')}</small>}
           </div>
-        )}
-        <div className="panel-form__grid">
-          {type !== 'salary' && <label className="field"><span>{c.date}</span><input type="date" required value={form.date} onChange={(e) => set('date', e.target.value)} /></label>}
-          <label className="field"><span>{c.amount}</span><input type="number" min="1" step="1" required data-testid="cash-amount" value={form.amount} onChange={(e) => { setAuto(false); set('amount', e.target.value); }} autoFocus /></label>
           {type === 'salary' && (
             <>
-              <label className="field" style={{ gridColumn: 'span 2' }}><span>{c.staff}</span>
-                <select required data-testid="cash-staff" value={form.staffId} onChange={(e) => set('staffId', e.target.value)}>
-                  <option value="">{c.pickStaff}</option>
-                  {members.map((m) => <option key={m.userId} value={m.userId}>{m.name} · {m.cat}</option>)}
-                </select>
-                {suggest && <span className="section__note" data-testid="salary-suggest">{suggest.incomplete ? c.suggestUnknown(suggest.month) : c.suggest(suggest.month, money(suggest.due, f.money), suggest.paid ? money(suggest.paid, f.money) : '', suggest.advance ? money(suggest.advance, f.money) : '')}</span>}
-              </label>
-              <label className="field" style={{ gridColumn: 'span 2' }}><span>{c.salaryMonth}</span><input type="month" value={form.salaryMonth} placeholder={thisMonth()} onChange={(e) => set('salaryMonth', e.target.value)} /><span className="section__note">{c.salaryMonthHint}</span></label>
+              <select className="rinput" required data-testid="cash-staff" value={form.staffId} onChange={(e) => set('staffId', e.target.value)}>
+                <option value="">{ph.pickStaff}</option>
+                {members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
+              </select>
+              <label>{c.salaryMonth}<input className="rinput" type="month" value={form.salaryMonth} aria-label={c.salaryMonthAria} onChange={(e) => set('salaryMonth', e.target.value)} /><small>{c.salaryMonthHint}</small></label>
             </>
           )}
           {type === 'category' && (
-            <label className="field" style={{ gridColumn: 'span 2' }}><span>{c.category}</span>
-              <select required value={form.category} onChange={(e) => set('category', e.target.value)}><option value="">{c.pickCategory}</option>{(report?.salaries?.cats || []).map((x) => <option key={x.name} value={x.name}>{x.name}</option>)}</select></label>
+            <select className="rinput" required value={form.category} onChange={(e) => set('category', e.target.value)}><option value="">{c.pickCategory}</option>{(report?.salaries?.cats || []).map((x) => <option key={x.name} value={x.name}>{x.name}</option>)}</select>
           )}
           {type === 'expense' && (
-            <label className="field" style={{ gridColumn: 'span 2' }}><span>{c.expense}</span>
-              <select required data-testid="cash-expense" value={form.category} onChange={(e) => set('category', e.target.value)}><option value="">{c.pickCategory}</option>{expenseNames.map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+            <select className="rinput" required data-testid="cash-expense" value={form.category} onChange={(e) => set('category', e.target.value)}><option value="">{c.pickCategory}</option>{expenseNames.map((n) => <option key={n} value={n}>{n}</option>)}</select>
           )}
-          {['withdraw', 'cashin'].includes(type) && (
-            <label className="field" style={{ gridColumn: 'span 2' }}><span>{type === 'withdraw' ? c.toWhom : c.source}</span><input required value={form.payee} onChange={(e) => set('payee', e.target.value)} /></label>
+          {['withdraw', 'cashin', 'transfer'].includes(type) && (
+            <input className="rinput" required value={form.payee} placeholder={type === 'withdraw' ? ph.toWhom : ph.source} onChange={(e) => set('payee', e.target.value)} />
           )}
-          <label className="field"><span>{c.account}</span><select value={form.from} onChange={(e) => set('from', e.target.value)}>{ACCOUNTS.map((a) => <option key={a} value={a}>{f.accounts[a]}</option>)}</select></label>
-          {type === 'transfer' && <label className="field"><span>{c.toAccount}</span><select value={form.to} onChange={(e) => set('to', e.target.value)}>{ACCOUNTS.map((a) => <option key={a} value={a}>{f.accounts[a]}</option>)}</select></label>}
-          <label className="field" style={{ gridColumn: 'span 2' }}><span>{c.note}</span><input maxLength={200} value={form.note} onChange={(e) => set('note', e.target.value)} /></label>
-        </div>
-        {error && <div className="login__error" data-testid="cash-error">{error}</div>}
-        <div className="panel-form__actions">
-          <button type="button" className="btn btn--ghost btn--sm" onClick={onClose}>{c.cancel}</button>
-          <button type="submit" className="btn btn--primary btn--sm" data-testid="cash-save" disabled={busy}>{busy ? c.saving : c.save}</button>
-        </div>
-      </form>
-    </Modal>
+          <select className="rinput" aria-label={c.account} value={form.from} onChange={(e) => set('from', e.target.value)}>{ACCOUNTS.map((a) => <option key={a} value={a}>{f.accounts[a]}</option>)}</select>
+          {type === 'transfer' && <select className="rinput" aria-label={c.toAccount} value={form.to} onChange={(e) => set('to', e.target.value)}>{ACCOUNTS.map((a) => <option key={a} value={a}>{f.accounts[a]}</option>)}</select>}
+          <input className="rinput" maxLength={200} placeholder={ph.note} value={form.note} onChange={(e) => set('note', e.target.value)} />
+          <button type="button" className="rbtn" onClick={onClose}>{c.cancel}</button>
+          <button type="submit" className="rbtn rprimary" data-testid="cash-save" disabled={busy}>{busy ? c.saving : c.save}</button>
+          <span id="cashError" data-testid="cash-error" style={{ color: '#ee9090' }}>{error}</span>
+        </form>
+      </div>
+    </div>
   );
 }

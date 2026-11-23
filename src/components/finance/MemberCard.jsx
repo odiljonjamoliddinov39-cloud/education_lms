@@ -1,105 +1,117 @@
 import { useState } from 'react';
 import { useLanguage } from '../../i18n/LanguageContext.jsx';
-import Tag from '../Tag.jsx';
 import { money, kpiSummary, initials } from '../../lib/financeUtil.js';
-import { IconEye, IconEyeOff } from '../icons.jsx';
 import SalesCard from './SalesCard.jsx';
 
-// One person's salary: fixed part, KPI, total and what was paid, then the students behind the KPI.
-// `canEdit` adds the menu (salary/KPI settings, remove from the report).
-export default function MemberCard({ data, canEdit, onKpi, onRemove, onStudent, salesCtx, onChanged }) {
+const Eye = ({ open }) => (open
+  ? <svg className="staff-eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="2.5" /></svg>
+  : <svg className="staff-eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M9 6.5a10 10 0 0 1 3-.5c6 0 10 6 10 6a16 16 0 0 1-2.6 2.8M6 8a17 17 0 0 0-4 4s4 6 10 6a10 10 0 0 0 4-.8" /></svg>);
+
+// One person's salary, as in the report prototype: who and how the KPI works, the fixed part / KPI / total (and what was paid),
+// then the students behind the KPI. `canEdit` adds the ⋮ menu (salary/KPI settings, remove from the report).
+export default function MemberCard({ data, canEdit, onKpi, onRemove, onStudent, salesCtx, onChanged, kpiCtx }) {
   const { tr } = useLanguage();
-  const f = tr.finance;
-  const m = f.member;
+  const f = tr.finance; const m = f.member;
   const [menu, setMenu] = useState(false);
   const r = data;
   const periodWords = r.period.wholeMonth ? m.periodWords.month : m.periodWords.range;
+  // The 4th column: paid, given in advance, what is left (or closed / paid ahead)
   const status = [];
-  if (r.paid) status.push(<div key="paid" className="fin-status__line">{m.paid} · {money(r.paid, f.money)}</div>);
-  if (r.advance) status.push(<div key="adv" className="fin-status__line">{m.advance} · {money(r.advance, f.money)}</div>);
+  if (r.paid) status.push(<div key="paid" className="payroll-paid">{m.paid} · {money(r.paid, f.money)}</div>);
+  if (r.advance) status.push(<small key="adv" className="payroll-advance">{m.advance} · {money(r.advance, f.money)}</small>);
   if (r.paid || r.advance) {
     if (r.incomplete) status.push(<small key="b">{m.kpiWaiting}</small>);
     else if (r.balance > 0) status.push(<small key="b">{m.balance(money(r.balance, f.money))}</small>);
-    else if (r.balance < 0 && r.carryOut) { status.push(<small key="b" className="fin-good">{m.closed}</small>); status.push(<small key="c" data-testid="carry-out">{m.carryOut(money(r.carryOut, f.money))}</small>); }
-    else if (r.balance < 0) status.push(<small key="b" className="fin-bad" data-testid="overpaid">{m.overpaid(money(-r.balance, f.money))}</small>);
-    else if (r.closed) status.push(<small key="b" className="fin-good">{m.closed}</small>);
+    else if (r.balance === 0 || (r.balance < 0 && r.carryOut)) {
+      status.push(<small key="b" className="payroll-closed">{r.period.wholeMonth ? m.closed : m.fullyPaid}</small>);
+      if (r.carryOut) status.push(<small key="c" className="payroll-carry" data-testid="carry-out">{m.carryOut(money(r.carryOut, f.money))}</small>);
+    } else status.push(<small key="b" className="payroll-overpaid" data-testid="overpaid"><b>−{money(-r.balance, f.money)}</b> · {m.overpaidNext}</small>);
   }
+  const hasStatus = status.length > 0;
   return (
-    <section className="fin-member" data-testid="member-card" data-user-id={r.userId}>
-      <div className="fin-member__head">
-        <span className="fin-av">{initials(r.name)}</span>
-        <div className="fin-member__who">
-          <b>{r.name}</b>
-          <small>{r.email}</small>
-          {r.start && <small>{f.cat.since(r.start)}</small>}
-        </div>
-        <span className="fin-member__cat">{r.cat}</span>
-        <span className="fin-member__kpi">{kpiSummary(r.kpi, f)}</span>
-        {canEdit && (
-          <div className="fin-menu">
-            <button type="button" className="btn btn--ghost btn--sm" aria-label="⋮" data-testid="member-menu" onClick={() => setMenu(!menu)}>⋮</button>
-            {menu && (
-              <div className="fin-menu__list" role="menu">
-                <button type="button" data-testid="member-kpi" onClick={() => { setMenu(false); onKpi?.(r); }}>{m.menuKpi}</button>
-                <button type="button" data-testid="member-remove" onClick={() => { setMenu(false); onRemove?.(r); }}>{m.menuRemove}</button>
+    <section className="staff-report-entry" data-testid="member-card" data-user-id={r.userId}>
+      <section className="staff-pay-report">
+        <div className="staff-pay-card">
+          <div className="employee-row assigned-employee">
+            <span className="rav">{initials(r.name)}</span>
+            <div className="employee-name"><b>{r.name}</b><small>{r.email}</small>{r.start && <small>{f.cat.since(r.start)}</small>}</div>
+            <span className="employee-role">{r.roleName || r.cat}</span>
+            <span className="employee-kpi" data-testid="member-kpi-text">{r.missing ? m.noSettings2 : kpiSummary(r.kpi, f, kpiCtx)}</span>
+            {canEdit && (
+              <div className="item-actions">
+                <button type="button" className="rbtn dots" aria-label="⋮" data-testid="member-menu" onClick={() => setMenu(!menu)}>⋮</button>
+                {menu && (
+                  <div className="item-menu" role="menu">
+                    <button type="button" data-testid="member-kpi" onClick={() => { setMenu(false); onKpi?.(r); }}>{m.menuKpi}</button>
+                    <button type="button" data-testid="member-remove" onClick={() => { setMenu(false); onRemove?.(r); }}>{m.menuRemove}</button>
+                  </div>
+                )}
               </div>
             )}
           </div>
+          <table className="staff-pay-summary" aria-label={m.title}>
+            <thead><tr><th scope="col">{m.fixed}</th><th scope="col">{m.kpiSum}</th>{r.assistant && <th scope="col">{tr.assistant.member.kpi}</th>}<th scope="col">{m.total}</th>{hasStatus && <th scope="col">{m.status}</th>}</tr></thead>
+            <tbody><tr>
+              <td data-testid="member-fixed">{money(r.fixed, f.money)}</td>
+              <td data-testid="member-kpi-sum">{r.missing ? m.undetermined : money(r.kpiTotal, f.money)}{r.missing && <small>{m.reasonLine(m.noSettings)}</small>}{r.incomplete && !r.missing && <small>{m.someNoRate}</small>}</td>
+              {r.assistant && <td data-testid="member-assistant-sum">{money(r.assistant.total, f.money)}</td>}
+              <td data-testid="member-total"><b>{money(r.total, f.money)}</b></td>
+              {hasStatus && <td className="payroll-status">{status}</td>}
+            </tr></tbody>
+          </table>
+        </div>
+
+        {r.mode === 'lesson' && (
+          <details className="staff-student-details" data-testid="member-students">
+            <summary><span>{m.students(r.rows.length, r.lessonsHeld, periodWords)}</span><Eye open /><Eye /></summary>
+            {r.rows.length ? (
+              <div className="lk-scroll staff-student-scroll">
+                <table className="lk-table">
+                  <thead><tr><th>{m.name}</th><th className="num">{m.held}</th><th className="num">{m.percent}</th><th className="num">{m.kpi}</th></tr></thead>
+                  <tbody>
+                    {r.rows.map((s) => (
+                      <tr key={s.student.id} data-testid="member-student-row">
+                        <td><button type="button" className="lk-link" data-testid="student-link" onClick={() => onStudent?.(s.student.id)}>{s.student.name}</button></td>
+                        <td className="num"><b>{s.lessons}</b> {m.lessonUnit}{s.debtLessons > 0 && <div><span className="lk-tag lk-tag--debt">{m.onCredit(s.debtLessons)}</span></div>}{s.trialLessons > 0 && <div><span className="lk-tag">{m.trial(s.trialLessons)}</span></div>}</td>
+                        <td className="num">{s.ruleMissing ? <span className="lk-warn">{m.noRate}</span> : s.fixedPerLesson != null ? m.perLesson(money(s.fixedPerLesson, f.money)) : <>{s.basePercent}%{s.bonusPercent ? <> <span className="lk-bonus">+{s.bonusPercent}%</span></> : null}</>}</td>
+                        <td className="num"><b>{money(s.amount, f.money)}</b></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot><tr><td>{m.total2}</td><td className="num">{r.rows.reduce((n, s) => n + s.lessons, 0)} {m.lessonUnit}</td><td /><td className="num"><b>{money(r.kpiTotal, f.money)}</b></td></tr></tfoot>
+                </table>
+              </div>
+            ) : <div className="rempty">{m.empty}</div>}
+          </details>
         )}
-      </div>
-      <div className="fin-summary table-cards-wrap">
-        <div><span>{m.fixed}</span><b data-testid="member-fixed">{money(r.fixed, f.money)}</b></div>
-        <div><span>{m.kpiSum}</span><b data-testid="member-kpi-sum">{r.missing ? m.undetermined : money(r.kpiTotal, f.money)}</b>{r.missing && <small>{m.reasonLine(m.noSettings)}</small>}{r.incomplete && !r.missing && <small>{m.someNoRate}</small>}</div>
-        <div><span>{m.total}</span><b data-testid="member-total">{money(r.total, f.money)}</b></div>
-        {status.length > 0 && <div className="fin-status"><span>{m.status}</span>{status}</div>}
-      </div>
-      {r.assistant && (
-        <details className="fin-details" data-testid="member-assistant">
-          <summary><span>{tr.assistant.summary(r.assistant.sessionsHeld, r.assistant.rows.length)} · <b data-testid="member-assistant-sum">{money(r.assistant.total, f.money)}</b></span><IconEye className="fin-eye fin-eye--open" /><IconEyeOff className="fin-eye fin-eye--closed" /></summary>
-          {r.assistant.rows.length ? (
-            <div className="table-wrap" style={{ boxShadow: 'none' }}>
-              <table className="table-cards">
-                <thead><tr><th>{tr.assistant.member.name}</th><th>{tr.assistant.member.sessions}</th><th>{tr.assistant.member.percent}</th><th>{tr.assistant.member.amount}</th></tr></thead>
-                <tbody>{r.assistant.rows.map((x) => (
-                  <tr key={x.id}><td data-label={tr.assistant.member.name}><button type="button" className="fin-linkbtn" onClick={() => onStudent?.(x.id)}>{x.name}</button><small>{x.group}</small></td><td data-label={tr.assistant.member.sessions}>{x.sessions}</td>
-                    <td data-label={tr.assistant.member.percent}>{x.ruleMissing ? m.noRate : x.percent != null ? `${x.percent}%${x.bonusPercent ? ` +${x.bonusPercent}%` : ''}` : m.perLesson(money(x.fixedPerLesson, f.money))}</td><td data-label={tr.assistant.member.amount}>{money(x.amount, f.money)}</td></tr>
-                ))}</tbody>
-                <tfoot><tr><td>{tr.assistant.member.total}</td><td>{r.assistant.rows.reduce((t, x) => t + x.sessions, 0)}</td><td /><td>{money(r.assistant.total, f.money)}</td></tr></tfoot>
-              </table>
-            </div>
-          ) : <div className="section__note">{tr.assistant.member.empty}</div>}
-        </details>
-      )}
-      {r.sales && salesCtx && <SalesCard data={r} sales={r.sales} ctx={salesCtx} manager={canEdit} onChanged={onChanged} />}
-      {r.mode === 'lesson' && (
-        <details className="fin-details" data-testid="member-students">
-          <summary><span>{m.students(r.rows.length, r.lessonsHeld, periodWords)}</span><IconEye className="fin-eye fin-eye--open" /><IconEyeOff className="fin-eye fin-eye--closed" /></summary>
-          {r.rows.length ? (
-            <div className="table-wrap" style={{ boxShadow: 'none' }}>
-              <table className="table-cards">
-                <thead><tr><th>{m.name}</th><th>{m.held}</th><th>{m.percent}</th><th>{m.kpi}</th></tr></thead>
-                <tbody>
-                  {r.rows.map((s) => (
-                    <tr key={s.student.id} data-testid="member-student-row">
-                      <td className="cell--full"><button type="button" className="fin-linkbtn" data-testid="student-link" onClick={() => onStudent?.(s.student.id)}>{s.student.name}</button></td>
-                      <td data-label={m.held}><b>{s.lessons}</b>{s.debtLessons > 0 && <Tag scheme="warn">{m.onCredit(s.debtLessons)}</Tag>}{s.trialLessons > 0 && <Tag scheme="neutral">{m.trial(s.trialLessons)}</Tag>}</td>
-                      <td data-label={m.percent}>{s.ruleMissing ? <span className="fin-bad">{m.noRate}</span> : s.fixedPerLesson != null ? m.perLesson(money(s.fixedPerLesson, f.money)) : `${s.basePercent}%${s.bonusPercent ? ` +${s.bonusPercent}%` : ''}`}</td>
-                      <td className="amt" data-label={m.kpi}><b>{money(s.amount, f.money)}</b></td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot><tr><td>{m.total2}</td><td>{r.rows.reduce((n, s) => n + s.lessons, 0)}</td><td /><td className="amt"><b>{money(r.kpiTotal, f.money)}</b></td></tr></tfoot>
-              </table>
-            </div>
-          ) : <div className="section__note" style={{ padding: 12 }}>{m.empty}</div>}
-        </details>
-      )}
-      {(r.mode === 'payment' || r.mode === 'creation') && r.lines.length > 0 && (
-        <details className="fin-details">
-          <summary>{m.payments} ({r.lines.length})</summary>
-          <ul className="fin-lines">{r.lines.map((l, i) => <li key={i}><span>{l.date}</span><span>{l.student}</span><b>{money(l.earned, f.money)}</b></li>)}</ul>
-        </details>
-      )}
+
+        {r.assistant && (
+          <details className="staff-student-details" data-testid="member-assistant">
+            <summary><span>{tr.assistant.summary(r.assistant.sessionsHeld, r.assistant.rows.length)}</span><Eye open /><Eye /></summary>
+            {r.assistant.rows.length ? (
+              <div className="lk-scroll staff-student-scroll">
+                <table className="lk-table">
+                  <thead><tr><th>{tr.assistant.member.name}</th><th className="num">{tr.assistant.member.sessions}</th><th className="num">{tr.assistant.member.percent}</th><th className="num">{tr.assistant.member.amount}</th></tr></thead>
+                  <tbody>{r.assistant.rows.map((x) => (
+                    <tr key={x.id}><td><button type="button" className="lk-link" onClick={() => onStudent?.(x.id)}>{x.name}</button><small>{x.group}</small></td><td className="num">{x.sessions}</td>
+                      <td className="num">{x.ruleMissing ? m.noRate : x.percent != null ? <>{x.percent}%{x.bonusPercent ? <> <span className="lk-bonus">+{x.bonusPercent}%</span></> : null}</> : m.perLesson(money(x.fixedPerLesson, f.money))}</td><td className="num"><b>{money(x.amount, f.money)}</b></td></tr>
+                  ))}</tbody>
+                  <tfoot><tr><td>{tr.assistant.member.total}</td><td className="num">{r.assistant.rows.reduce((t, x) => t + x.sessions, 0)}</td><td /><td className="num"><b>{money(r.assistant.total, f.money)}</b></td></tr></tfoot>
+                </table>
+              </div>
+            ) : <div className="rempty">{tr.assistant.member.empty}</div>}
+          </details>
+        )}
+
+        {r.mode === 'creation' && r.lines.length > 0 && (
+          <details className="staff-student-details">
+            <summary><span>{m.payments} ({r.lines.length})</span><Eye open /><Eye /></summary>
+            <div className="lk-scroll staff-student-scroll"><table className="lk-table"><tbody>{r.lines.map((l, i) => <tr key={i}><td>{l.date}</td><td>{l.student}</td><td className="num"><b>{money(l.earned, f.money)}</b></td></tr>)}</tbody></table></div>
+          </details>
+        )}
+
+        {r.sales && salesCtx && <SalesCard data={r} sales={r.sales} ctx={salesCtx} manager={canEdit} onChanged={onChanged} />}
+      </section>
     </section>
   );
 }
