@@ -10,6 +10,7 @@ import { LEVELS, levelOf } from '../lib/levels.js';
 import Switch from '../components/Switch.jsx';
 import DatePicker, { formatDay } from '../components/DatePicker.jsx';
 import AttendanceModal from '../components/AttendanceModal.jsx';
+import AssistantModal from '../components/AssistantModal.jsx';
 
 const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // A lesson can sit on one day (placed from the timetable board) up to every day.
@@ -46,6 +47,7 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
   const [baseBusyId, setBaseBusyId] = useState(null);
 
   const [attGroup, setAttGroup] = useState(null);
+  const [asstGroup, setAsstGroup] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm());
@@ -307,6 +309,7 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
         ))}
       </div>
 
+      {asstGroup && <AssistantModal group={asstGroup} canAssign={canEdit} onClose={() => setAsstGroup(null)} onChanged={refresh} />}
       {attGroup && <AttendanceModal group={attGroup} onClose={() => setAttGroup(null)} onChanged={refresh} />}
 
       {showForm && (
@@ -520,6 +523,7 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
                   <button type="button" className="btn btn--ghost btn--sm" data-testid="group-attendance" onClick={() => setAttGroup(g)}>
                     {tr.attendance.button}{g.missedDays > 0 && <span className="att-badge" data-testid="att-badge">{g.missedDays}</span>}
                   </button>
+                  {(canEdit || g.assistant) && <button type="button" className="btn btn--ghost btn--sm" data-testid="group-assistant" onClick={() => setAsstGroup(g)}>{tr.assistant.button}{g.assistantName ? ` · ${g.assistantName}` : ''}{g.assistantMissed > 0 && <span className="att-badge" data-testid="asst-badge">{g.assistantMissed}</span>}</button>}
                 </div>
               )}
               <ul className="timetable">

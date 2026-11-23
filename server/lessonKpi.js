@@ -208,3 +208,60 @@ export function studentSummary(item, date) {
     trialLessons: item.entries.filter((e) => e.kind === 'trial').length, loyalty, teacherSince: item.currentTeacherSince,
   };
 }
+
+// ---- assistant teacher: extra sessions on separate days, not taken from the 12-lesson package
+export function declinedOn(student, date) {
+  return (student.assistantDeclines || []).some(d => d.from <= date && (!d.to || date <= d.to));
+}
+
+/** O'quvchining shu sanadagi 1 dars narxi: o'sha kungacha o'tgan asosiy darsdagi narx, bo'lmasa birinchi paket, bo'lmasa tarif ÷ 12. */
+export function lessonPriceOn(item, date) {
+  let price = null;
+  for (const e of item.entries) { if (e.kind === 'trial') continue; if (e.date > date) break; price = e.price; }
+  if (price != null) return price;
+  if (item.packages.length) return item.packages[0].lessonPrice;
+  return (Number(item.student.tariffPrice) || 0) / PACKAGE_LESSONS;
+}
+
+/** Yordamchi ustoz KPI'si. sessions — yordamchi mashg'ulotlari (barcha yordamchilarniki bo'lishi mumkin). */
+export function assistantReport({ ledger, sessions, assistantId, config, inPeriod }) {
+  const mode = (config && config.assistantMode) || 'all';
+  const held = sessions.filter(s => s.status === 'held').sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)));
+  const rows = new Map();
+  const sessionIds = new Set();
+  let total = 0, pending = false;
+  for (const item of ledger.values()) {
+    const student = item.student;
+    let key = null, since = null;
+    for (const s of held) {
+      if (!membershipOn(student, s.groupId, s.date)) continue;
+      if (student.trialUntil && s.date <= student.trialUntil) continue;
+      const declined = declinedOn(student, s.date);
+      // Sodiqlik: yordamchi almashsa yoki o'quvchi rad etsa — qaytadan.
+      if (declined) { key = null; since = null; }
+      else if (s.assistantId !== key) { key = s.assistantId; since = s.date; }
+      if (s.assistantId !== assistantId || !inPeriod(s.date)) continue;
+      sessionIds.add(s.id);
+      if (mode === 'accepted' && declined) continue;
+      if (mode === 'present' && !(s.present || []).includes(student.id)) continue;
+      const rule = matchRule(config && config.assistantRules, student);
+      let row = rows.get(student.id);
+      if (!row) { row = { student, sessions: 0, amount: 0, ruleMissing: !rule, lines: [] }; rows.set(student.id, row); }
+      row.sessions++;
+      if (!rule) { pending = true; continue; }
+      const loyalty = config.assistantLoyalty && rule.unit !== 'amount' && !declined ? loyaltyFor(since, s.date, student.pauses) : { level: 0, bonusPercent: 0 };
+      const price = lessonPriceOn(item, s.date);
+      const percent = rule.unit === 'amount' ? null : Number(rule.percent) + loyalty.bonusPercent;
+      const value = rule.unit === 'amount' ? Number(rule.amount) : price * percent / 100;
+      row.amount += value;
+      row.basePercent = rule.unit === 'amount' ? null : Number(rule.percent);
+      row.fixedPerLesson = rule.unit === 'amount' ? Number(rule.amount) : null;
+      row.lines.push({ date: s.date, price, percent, bonusPercent: loyalty.bonusPercent, amount: value });
+    }
+  }
+  const list = [...rows.values()].map(r => ({ ...r, amount: Math.round(r.amount),
+    bonusPercent: r.lines.length ? Math.max(...r.lines.map(l => l.bonusPercent)) : 0 }))
+    .sort((a, b) => a.student.name.localeCompare(b.student.name));
+  for (const r of list) total += r.amount;
+  return { sessionsHeld: sessionIds.size, rows: list, total, pending, mode };
+}

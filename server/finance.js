@@ -7,6 +7,7 @@ import { listUsers, findById } from './store.js';
 import { groups, students, lessons, inactiveGroupIds, isOnBreak } from './entities.js';
 import { LEVELS } from './levels.js';
 import { lessonDays } from './payments.js';
+import { heldAssistantSessions } from './assistants.js';
 import { sellerEarnings, sellerCard, SELLER_CAT, conversionViewerIds, loadSales } from './sales.js';
 import * as K from './lessonKpi.js';
 import { sendXlsx } from './exportXlsx.js';
@@ -165,7 +166,7 @@ export function readData() {
     const tc = s.trialCredit;
     ledgerStudents.push({
       id: s.id, name: s.name, level: g.level || '', tariff: g.tariffId || '', tariffPrice: t && (t.currency || 'UZS') === 'UZS' ? t.price : 0,
-      memberships: [{ groupId: g.id, from: joined, to: s.status === 'archived' ? (s.archivedAt || todayIso()) : null }],
+      memberships: [{ groupId: g.id, from: joined, to: s.status === 'archived' ? (s.archivedAt || todayIso()) : null }], assistantDeclines: s.assistantDeclines || [],
       trialUntil: tc?.at ? addDays(tc.at, -1) : null, pauses,
     });
     if (tc?.amount > 0 && tc.lessons > 0) {
@@ -180,7 +181,7 @@ export function readData() {
   const trialIncome = income.filter((t) => sById.get(t.studentId)?.isTrial);
   return {
     off, gById, tById, sById, groupList, studentList, income, trialIncome,
-    lessons: [...heldMap.values()], ledgerStudents, packages,
+    lessons: [...heldMap.values()], ledgerStudents, packages, assistantSessions: heldAssistantSessions(),
     users: new Map(listUsers().map((u) => [u.id, u])),
   };
 }
@@ -222,9 +223,21 @@ function recurringPlanned(cfg, cat, period) {
   return Math.round(sum(period.months, (m) => Math.round(r.amount * (r.unit === 'USD' ? r.rate || 0 : 1) * m.share)));
 }
 
+// A person's pay: the main KPI plus, when switched on, the assistant sessions (paid from the centre, the teacher's KPI is not reduced).
 function memberEarnings(cfg, data, ledger, userId, period) {
+  const base = mainEarnings(cfg, data, ledger, userId, period);
+  const kpi = cfg.kpi[userId];
+  if (base.kept || base.missing || !kpi?.assistantEnabled) return base;
+  const r = K.assistantReport({ ledger, sessions: data.assistantSessions, assistantId: userId, config: { assistantMode: kpi.assistantMode, assistantRules: toRules(kpi.assistantRules), assistantLoyalty: kpi.assistantLoyalty }, inPeriod: period.has });
+  const assistant = {
+    total: r.total, sessionsHeld: r.sessionsHeld, mode: r.mode, pending: r.pending,
+    rows: r.rows.map((x) => ({ id: x.student.id, name: x.student.name, group: data.gById.get(data.sById.get(x.student.id)?.groupId)?.name || '', sessions: x.sessions, percent: x.basePercent, bonusPercent: x.bonusPercent, fixedPerLesson: x.fixedPerLesson, amount: x.amount, ruleMissing: x.ruleMissing })),
+  };
+  return { ...base, assistant, earned: base.earned + r.total, incomplete: base.incomplete || r.pending };
+}
+function mainEarnings(cfg, data, ledger, userId, period) {
   const kept = period.wholeMonth ? cfg.closed?.[period.month]?.members?.[userId] : null;
-  if (kept) return { ...kept, missing: false };
+  if (kept) return { ...kept, missing: false, kept: true };
   const kpi = cfg.kpi[userId];
   if (!kpi) return { fixed: 0, kpi: 0, earned: 0, incomplete: true, missing: true, mode: 'none', rows: [], lessonsHeld: 0 };
   const fixed = kpi.fixedActive ? Math.round((Number(kpi.fixed) || 0) * workShares(period, cfg.starts[userId], cfg.ends[userId])) : 0;
@@ -254,7 +267,7 @@ function memberEarnings(cfg, data, ledger, userId, period) {
     const first = (kpi.salesHistory || []).map((v) => v.from).sort()[0] || '';
     // before the operator's first rule: what they were paid by before (e.g. as a teacher), else nothing yet
     if (first && period.to < `${first}-01`) {
-      if (kpi.prev && kpi.prev.mode !== 'sales') return memberEarnings({ ...cfg, kpi: { ...cfg.kpi, [userId]: { ...kpi, ...kpi.prev, prev: null } } }, data, ledger, userId, period);
+      if (kpi.prev && kpi.prev.mode !== 'sales') return mainEarnings({ ...cfg, kpi: { ...cfg.kpi, [userId]: { ...kpi, ...kpi.prev, prev: null } } }, data, ledger, userId, period);
       return { fixed: 0, kpi: 0, earned: 0, incomplete: false, missing: false, mode: 'sales', rows: [], lessonsHeld: 0 };
     }
     const r = sellerEarnings(kpi, userId, period, (m) => workShares({ from: period.from, to: period.to, months: [m] }, cfg.starts[userId], cfg.ends[userId]));
@@ -437,6 +450,7 @@ export function memberReport(userId, period, cfg = loadConfig(), opts = {}) {
     start: cfg.starts[userId] || '', end: cfg.ends[userId] || '', kpi: cfg.kpi[userId] || null,
     period: { from: period.from, to: period.to, wholeMonth: period.wholeMonth },
     sales: cfg.kpi[userId]?.mode === 'sales' ? sellerCard(cfg.kpi[userId], userId, period.wholeMonth ? period.month : period.to.slice(0, 7), { withConversion: Boolean(opts.withConversion) }) : null,
+    assistant: e.assistant || null,
     fixed: e.fixed, kpiTotal: e.kpi, total: e.earned, incomplete: e.incomplete, missing: e.missing, mode: e.mode, lessonsHeld: e.lessonsHeld, rows: e.rows, lines: e.lines || [],
     payments: paidRows.map((t) => ({ id: t.id, date: t.date, amount: t.amount, salaryMonth: salaryMonthOf(t) })).sort((a, b) => a.date.localeCompare(b.date)),
     paid, advance, balance, closed: period.wholeMonth && !e.incomplete && balance === 0 && paid + advance > 0,
@@ -499,6 +513,38 @@ function salesPart(d, name, { noPercent = false } = {}) {
   return { part: { mode: 'fixed', basis, ...r } };
 }
 
+// The rules of a lesson-based KPI (also used for the assistant's): a rate for each tariff + level pair.
+function checkRules(list, label = 'A person') {
+  const tariffIds = new Set(tariffs.list().map((t) => t.id));
+  const rules = [];
+  if (!Array.isArray(list) || list.length > 30) return { error: `${label} can have at most 30 rules` };
+  for (const r of list) {
+    const unit = r?.unit === 'amount' ? 'amount' : 'percent';
+    const percent = Number(r?.percent ?? 0);
+    const amount = Number(r?.amount ?? 0);
+    if (unit === 'percent' && (!Number.isFinite(percent) || percent < 0 || percent > 100)) return { error: 'A percent must be a number from 0 to 100' };
+    if (unit === 'amount' && (!Number.isSafeInteger(amount) || amount < 0 || amount > MAX_MONEY)) return { error: 'An amount per lesson must be a whole number' };
+    const levels = [...new Set((Array.isArray(r.levels) ? r.levels : []).map(String))];
+    if (!levels.length || levels.some((l) => !LEVELS.includes(l))) return { error: `Every rule needs at least one level from: ${LEVELS.join(', ')}` };
+    const ids = [...new Set((Array.isArray(r.tariffs) ? r.tariffs : Array.isArray(r.tariffIds) ? r.tariffIds : []).map(String))];
+    if (!ids.length || ids.some((id) => !tariffIds.has(id))) return { error: 'Every rule needs at least one existing tariff' };
+    rules.push({ unit, percent: unit === 'percent' ? Math.round(percent * 100) / 100 : 0, amount: unit === 'amount' ? amount : 0, tariffs: ids, levels });
+  }
+  // One tariff + level pair has one rate only.
+  const seen = new Map();
+  for (const [i, r] of rules.entries()) {
+    for (const t of r.tariffs) for (const l of r.levels) {
+      const key = `${t}|${l}`;
+      if (seen.has(key) && seen.get(key) !== i) {
+        const tn = tariffs.get(t)?.name || t;
+        return { error: `Rules ${seen.get(key) + 1} and ${i + 1} both cover ${tn} · ${l}: one tariff and level can have only one rate` };
+      }
+      seen.set(key, i);
+    }
+  }
+  return { rules };
+}
+
 export function validateKpi(raw, prev = null) {
   const k = raw && typeof raw === 'object' ? raw : {};
   const mode = MODES.includes(k.mode) ? k.mode : 'none';
@@ -506,34 +552,13 @@ export function validateKpi(raw, prev = null) {
   if (fixed.error) return { error: fixed.error };
   const perStudent = wholeMoney(k.perStudent ?? 0, 'The amount per student');
   if (perStudent.error) return { error: perStudent.error };
-  const tariffIds = new Set(tariffs.list().map((t) => t.id));
-  const rules = [];
-  if (mode === 'lesson' || mode === 'payment') {
-    if (!Array.isArray(k.rules) || k.rules.length > 30) return { error: 'A person can have at most 30 rules' };
-    for (const r of k.rules) {
-      const unit = r?.unit === 'amount' ? 'amount' : 'percent';
-      const percent = Number(r?.percent ?? 0);
-      const amount = Number(r?.amount ?? 0);
-      if (unit === 'percent' && (!Number.isFinite(percent) || percent < 0 || percent > 100)) return { error: 'A percent must be a number from 0 to 100' };
-      if (unit === 'amount' && (!Number.isSafeInteger(amount) || amount < 0 || amount > MAX_MONEY)) return { error: 'An amount per lesson must be a whole number' };
-      const levels = [...new Set((Array.isArray(r.levels) ? r.levels : []).map(String))];
-      if (!levels.length || levels.some((l) => !LEVELS.includes(l))) return { error: `Every rule needs at least one level from: ${LEVELS.join(', ')}` };
-      const ids = [...new Set((Array.isArray(r.tariffs) ? r.tariffs : Array.isArray(r.tariffIds) ? r.tariffIds : []).map(String))];
-      if (!ids.length || ids.some((id) => !tariffIds.has(id))) return { error: 'Every rule needs at least one existing tariff' };
-      rules.push({ unit, percent: unit === 'percent' ? Math.round(percent * 100) / 100 : 0, amount: unit === 'amount' ? amount : 0, tariffs: ids, levels });
-    }
-    // One tariff + level pair has one rate only.
-    const seen = new Map();
-    for (const [i, r] of rules.entries()) {
-      for (const t of r.tariffs) for (const l of r.levels) {
-        const key = `${t}|${l}`;
-        if (seen.has(key) && seen.get(key) !== i) {
-          const tn = tariffs.get(t)?.name || t;
-          return { error: `Rules ${seen.get(key) + 1} and ${i + 1} both cover ${tn} · ${l}: one tariff and level can have only one rate` };
-        }
-        seen.set(key, i);
-      }
-    }
+  let rules = [];
+  if (mode === 'lesson' || mode === 'payment') { const r = checkRules(k.rules); if (r.error) return { error: r.error }; rules = r.rules; }
+  // The assistant's pay (extra to the main KPI): which sessions count, loyalty bonus, rates by tariff and level.
+  let assistant = {};
+  if (k.assistantEnabled) {
+    const r = checkRules(k.assistantRules, 'The assistant KPI'); if (r.error) return { error: r.error };
+    assistant = { assistantEnabled: true, assistantMode: ['all', 'present', 'accepted'].includes(k.assistantMode) ? k.assistantMode : 'all', assistantLoyalty: Boolean(k.assistantLoyalty), assistantRules: r.rules };
   }
   let sales = {};
   if (mode === 'sales') {
@@ -551,7 +576,7 @@ export function validateKpi(raw, prev = null) {
   const creationUnit = k.creationUnit === 'percent' ? 'percent' : 'amount';
   const creationPercent = Number(k.creationPercent ?? 0);
   if (creationUnit === 'percent' && (!Number.isFinite(creationPercent) || creationPercent < 0 || creationPercent > 100)) return { error: 'A percent must be a number from 0 to 100' };
-  return { kpi: { mode, fixed: fixed.value, fixedActive: Boolean(k.fixedActive), perStudent: perStudent.value, creationUnit, creationPercent: creationUnit === 'percent' ? Math.round(creationPercent * 100) / 100 : 0, rules, loyaltyEnabled: mode === 'lesson' && Boolean(k.loyaltyEnabled), ...sales } };
+  return { kpi: { mode, fixed: fixed.value, fixedActive: Boolean(k.fixedActive), perStudent: perStudent.value, creationUnit, creationPercent: creationUnit === 'percent' ? Math.round(creationPercent * 100) / 100 : 0, rules, loyaltyEnabled: mode === 'lesson' && Boolean(k.loyaltyEnabled), ...assistant, ...sales } };
 }
 
 // ============================================================ importing the old KPI sheet

@@ -1,0 +1,43 @@
+// Strings for the assistant teacher: group assignment, sessions and attendance, pay.
+
+export const assistantStrings = {
+  en: {
+    button: 'Assistant', title: (g) => `Assistant · ${g}`, hint: 'An assistant works with the group on their own days and hours. These sessions are not taken from the students\' 12-lesson packages.',
+    assistant: 'Assistant', none: 'No assistant', since: 'Works with the group from', addBlock: '+ Add days and hours', removeBlock: 'Remove', save: 'Save', cancel: 'Cancel',
+    notFromPackage: 'Sessions are not taken from the 12-lesson packages. The assistant\'s pay is added from the centre; the teacher\'s KPI is not reduced.',
+    noAssistant: 'This group has no assistant yet.', sinceTag: (d) => `from ${d}`, prev: 'Previous month', next: 'Next month', students: 'Students', decline: 'Left the assistant', comeBack: 'Back to the assistant', declined: 'Left the assistant',
+    days: { 0: 'Sun', 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat' }, status: { held: 'Held', missing: 'Not marked', today: 'Today', pending: 'Upcoming' },
+    cameCount: (n, t) => `${n} / ${t} came`, mark: 'Mark attendance', edit: 'Edit', noSessions: 'No sessions this month.', noStudents: 'No students in the session.', declinedNote: 'Students who left the assistant are not listed.',
+    mine: 'My assistant sessions', summary: (n, s) => `Assistant · ${n} sessions · ${s} students`, kpiTitle: 'Assistant KPI', kpiSwitch: 'Pays for assistant sessions', kpiHint: 'Paid from the centre in addition to the main KPI; the teacher\'s KPI is not reduced.',
+    kpiMode: 'Which sessions are paid', modes: { all: 'Every student of the group', present: 'Only those marked present', accepted: 'Without those who left the assistant' },
+    modeNotes: { all: 'Each session is paid for every student of the group.', present: 'Only students marked present in the session.', accepted: 'Students who left the assistant are not paid for.' },
+    loyalty: 'Loyalty bonus', loyaltyHint: 'If a student stays with this assistant, +1% from the 3rd month up to +5%. It starts over when the assistant changes or the student leaves.',
+    rules: 'Rates by tariff and level', member: { name: 'Student', sessions: 'Sessions', percent: 'Percent', amount: 'Amount', total: 'Total', empty: 'No assistant sessions in this period.', kpi: 'Assistant KPI' },
+  },
+  ru: {
+    button: 'Ассистент', title: (g) => `Ассистент · ${g}`, hint: 'Ассистент работает с группой в свои дни и часы. Эти занятия не вычитаются из 12-урочных пакетов учеников.',
+    assistant: 'Ассистент', none: 'Без ассистента', since: 'Работает с группой с', addBlock: '+ Добавить дни и часы', removeBlock: 'Убрать', save: 'Сохранить', cancel: 'Отмена',
+    notFromPackage: 'Занятия не вычитаются из 12-урочных пакетов. Оплата ассистента идёт из центра; KPI учителя не уменьшается.',
+    noAssistant: 'У этой группы пока нет ассистента.', sinceTag: (d) => `с ${d}`, prev: 'Прошлый месяц', next: 'Следующий месяц', students: 'Ученики', decline: 'Отказался от ассистента', comeBack: 'Вернуть к ассистенту', declined: 'Отказался от ассистента',
+    days: { 0: 'Вс', 1: 'Пн', 2: 'Вт', 3: 'Ср', 4: 'Чт', 5: 'Пт', 6: 'Сб' }, status: { held: 'Проведено', missing: 'Не отмечено', today: 'Сегодня', pending: 'Впереди' },
+    cameCount: (n, t) => `пришли ${n} / ${t}`, mark: 'Отметить посещаемость', edit: 'Изменить', noSessions: 'В этом месяце занятий нет.', noStudents: 'В занятии нет учеников.', declinedNote: 'Отказавшиеся от ассистента в списке не показаны.',
+    mine: 'Мои занятия ассистента', summary: (n, s) => `Ассистент · занятий: ${n} · учеников: ${s}`, kpiTitle: 'KPI ассистента', kpiSwitch: 'Оплата за занятия ассистента', kpiHint: 'Платится из центра сверх основного KPI; KPI учителя не уменьшается.',
+    kpiMode: 'Какие занятия оплачиваются', modes: { all: 'Все ученики группы', present: 'Только отмеченные присутствующими', accepted: 'Без отказавшихся от ассистента' },
+    modeNotes: { all: 'За каждое занятие платится по каждому ученику группы.', present: 'Только за учеников, отмеченных на занятии.', accepted: 'За отказавшихся от ассистента не платится.' },
+    loyalty: 'Бонус за лояльность', loyaltyHint: 'Если ученик остаётся с этим ассистентом, +1% с 3-го месяца до +5%. Сбрасывается при смене ассистента или отказе ученика.',
+    rules: 'Ставки по тарифу и уровню', member: { name: 'Ученик', sessions: 'Занятия', percent: 'Процент', amount: 'Сумма', total: 'Итого', empty: 'За период нет занятий ассистента.', kpi: 'KPI ассистента' },
+  },
+  uz: {
+    button: 'Yordamchi', title: (g) => `Yordamchi ustoz · ${g}`, hint: 'Yordamchi ustoz guruh bilan o‘z kunlari va soatlarida ishlaydi. Bu mashg‘ulotlar o‘quvchilarning 12 darslik paketidan ayirilmaydi.',
+    assistant: 'Yordamchi ustoz', none: 'Yordamchisiz', since: 'Guruh bilan ishlaydi (sanadan)', addBlock: '+ Kun va soat qo‘shish', removeBlock: 'O‘chirish', save: 'Saqlash', cancel: 'Bekor qilish',
+    notFromPackage: 'Mashg‘ulotlar 12 darslik paketdan ayirilmaydi. Yordamchining KPI’si markaz hisobidan beriladi; asosiy ustozniki kamaymaydi.',
+    noAssistant: 'Bu guruhda hali yordamchi ustoz yo‘q.', sinceTag: (d) => `${d} dan`, prev: 'Oldingi oy', next: 'Keyingi oy', students: 'O‘quvchilar', decline: 'Yordamchidan voz kechdi', comeBack: 'Yordamchiga qaytarish', declined: 'Yordamchidan voz kechgan',
+    days: { 0: 'Yak', 1: 'Dush', 2: 'Sesh', 3: 'Chor', 4: 'Pay', 5: 'Juma', 6: 'Shan' }, status: { held: 'O‘tgan', missing: 'Davomat qilinmagan', today: 'Bugun', pending: 'Kutilmoqda' },
+    cameCount: (n, t) => `${n} / ${t} keldi`, mark: 'Davomat qilish', edit: 'Tahrirlash', noSessions: 'Bu oy mashg‘ulot yo‘q.', noStudents: 'Mashg‘ulotda o‘quvchi yo‘q.', declinedNote: 'Yordamchidan voz kechganlar ro‘yxatda chiqmaydi.',
+    mine: 'Yordamchi sifatidagi mashg‘ulotlarim', summary: (n, s) => `Yordamchi ustoz · ${n} ta mashg‘ulot · ${s} o‘quvchi`, kpiTitle: 'Yordamchi KPI', kpiSwitch: 'Yordamchi mashg‘ulotlari uchun to‘lanadi', kpiHint: 'Asosiy KPI’dan tashqari markaz hisobidan beriladi; asosiy ustozniki kamaymaydi.',
+    kpiMode: 'Qaysi mashg‘ulotlar hisoblanadi', modes: { all: 'Dars soni · hamma o‘quvchi', present: 'Dars soni · kelganlar', accepted: 'Dars soni · rad etganlarsiz' },
+    modeNotes: { all: 'Har mashg‘ulot guruhdagi barcha o‘quvchiga hisoblanadi.', present: 'Faqat mashg‘ulot davomatida «bor» deb belgilanganlar.', accepted: 'Y.U.ni rad etgan o‘quvchilar hisoblanmaydi.' },
+    loyalty: 'Sodiqlik bonusi', loyaltyHint: 'O‘quvchi shu yordamchida qolsa, 3-oydan +1% dan +5% gacha. Yordamchi almashsa yoki o‘quvchi rad etsa — qaytadan boshlanadi.',
+    rules: 'Tarif va daraja bo‘yicha stavkalar', member: { name: 'O‘quvchi', sessions: 'Mashg‘ulotlar', percent: 'Foiz', amount: 'Summa', total: 'Jami', empty: 'Bu davrda yordamchi mashg‘ulotlari yo‘q.', kpi: 'Yordamchi KPI' },
+  },
+};

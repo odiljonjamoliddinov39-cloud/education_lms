@@ -5,6 +5,7 @@ import Modal from '../Modal.jsx';
 import Switch from '../Switch.jsx';
 import { money } from '../../lib/financeUtil.js';
 import SalesPart, { draftPart, partBody } from './SalesPart.jsx';
+import AssistantKpi, { assistantRulesBody, assistantRulesForm } from './AssistantKpi.jsx';
 
 const blankRule = () => ({ unit: 'percent', percent: '', amount: '', tariffs: [], levels: [] });
 
@@ -25,6 +26,7 @@ export default function KpiModal({ userId, name, member, cfg, tariffs, levels, o
   const [salesTrial, setSalesTrial] = useState(() => draftPart(ver?.trial, 'amount'));
   const [salesSale, setSalesSale] = useState(() => draftPart(ver?.sale, 'percent'));
   const [salesSource, setSalesSource] = useState(saved.salesSource || 'internal');
+  const [asst, setAsst] = useState({ enabled: Boolean(saved.assistantEnabled), mode: saved.assistantMode || 'all', loyalty: Boolean(saved.assistantLoyalty), rules: assistantRulesForm(saved.assistantRules) });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const set = (patch) => setForm((x) => ({ ...x, ...patch }));
@@ -39,6 +41,7 @@ export default function KpiModal({ userId, name, member, cfg, tariffs, levels, o
     try {
       const body = {
         mode: form.mode, fixed: Number(form.fixed) || 0, fixedActive: form.fixedActive, perStudent: Number(form.perStudent) || 0, creationUnit: form.creationUnit, creationPercent: Number(form.creationPercent) || 0, loyaltyEnabled: form.loyaltyEnabled,
+        ...(asst.enabled ? { assistantEnabled: true, assistantMode: asst.mode, assistantLoyalty: asst.loyalty, assistantRules: assistantRulesBody(asst.rules) } : {}),
         ...(form.mode === 'sales' ? { salesSource, salesTrial: partBody(salesTrial), salesSale: partBody(salesSale) } : {}),
         rules: ['lesson', 'payment'].includes(form.mode) ? form.rules.map((r) => ({ unit: r.unit, percent: Number(r.percent) || 0, amount: Number(r.amount) || 0, tariffs: r.tariffs, levels: r.levels })) : [],
       };
@@ -119,6 +122,7 @@ export default function KpiModal({ userId, name, member, cfg, tariffs, levels, o
             <span><b>{k.loyalty}</b><br /><span className="section__note">{k.loyaltyHint}</span></span>
           </div>
         )}
+        <AssistantKpi value={asst} onChange={setAsst} tariffs={tariffs} levels={levels} />
         {error && <div className="login__error" data-testid="kpi-error">{error}</div>}
         <div className="panel-form__actions">
           <button type="button" className="btn btn--ghost btn--sm" onClick={onClose}>{k.cancel}</button>

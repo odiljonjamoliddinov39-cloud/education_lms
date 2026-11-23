@@ -52,6 +52,23 @@ export default function MemberCard({ data, canEdit, onKpi, onRemove, onStudent, 
         <div><span>{m.total}</span><b data-testid="member-total">{money(r.total, f.money)}</b></div>
         {status.length > 0 && <div className="fin-status"><span>{m.status}</span>{status}</div>}
       </div>
+      {r.assistant && (
+        <details className="fin-details" data-testid="member-assistant">
+          <summary><span>{tr.assistant.summary(r.assistant.sessionsHeld, r.assistant.rows.length)} · <b data-testid="member-assistant-sum">{money(r.assistant.total, f.money)}</b></span><IconEye className="fin-eye fin-eye--open" /><IconEyeOff className="fin-eye fin-eye--closed" /></summary>
+          {r.assistant.rows.length ? (
+            <div className="table-wrap" style={{ boxShadow: 'none' }}>
+              <table className="table-cards">
+                <thead><tr><th>{tr.assistant.member.name}</th><th>{tr.assistant.member.sessions}</th><th>{tr.assistant.member.percent}</th><th>{tr.assistant.member.amount}</th></tr></thead>
+                <tbody>{r.assistant.rows.map((x) => (
+                  <tr key={x.id}><td data-label={tr.assistant.member.name}><button type="button" className="fin-linkbtn" onClick={() => onStudent?.(x.id)}>{x.name}</button><small>{x.group}</small></td><td data-label={tr.assistant.member.sessions}>{x.sessions}</td>
+                    <td data-label={tr.assistant.member.percent}>{x.ruleMissing ? m.noRate : x.percent != null ? `${x.percent}%${x.bonusPercent ? ` +${x.bonusPercent}%` : ''}` : m.perLesson(money(x.fixedPerLesson, f.money))}</td><td data-label={tr.assistant.member.amount}>{money(x.amount, f.money)}</td></tr>
+                ))}</tbody>
+                <tfoot><tr><td>{tr.assistant.member.total}</td><td>{r.assistant.rows.reduce((t, x) => t + x.sessions, 0)}</td><td /><td>{money(r.assistant.total, f.money)}</td></tr></tfoot>
+              </table>
+            </div>
+          ) : <div className="section__note">{tr.assistant.member.empty}</div>}
+        </details>
+      )}
       {r.sales && salesCtx && <SalesCard data={r} sales={r.sales} ctx={salesCtx} manager={canEdit} onChanged={onChanged} />}
       {r.mode === 'lesson' && (
         <details className="fin-details" data-testid="member-students">

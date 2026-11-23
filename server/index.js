@@ -2,6 +2,7 @@ import { registerPlanBookRoutes } from './planBooks.js';
 import { registerPlanRoutes } from './planCollections.js';
 import { registerPaymentRoutes, todayIso } from './payments.js';
 import { registerArchiveRoutes } from './archive.js';
+import { registerAssistantRoutes, assistantMissed } from './assistants.js';
 import { registerSalesRoutes, startSalesSync } from './salesRoutes.js';
 import { registerAttendanceRoutes, attendanceBlock, missedDays } from './attendance.js';
 import { registerFinanceRoutes, loadConfig as loadFinanceConfig, accessIds as financeAccessIds } from './finance.js';
@@ -416,6 +417,8 @@ function withStudentCount(group) {
     isActive: status.active, inactiveReason: status.reason,
     // past lesson days still waiting for attendance (shown red on the group card)
     missedDays: status.active ? missedDays(group) : 0,
+    assistantMissed: status.active && group.assistant ? assistantMissed(group.id) : 0,
+    assistantName: group.assistant ? findById(group.assistant.staffId)?.name || '' : '',
   };
 }
 
@@ -493,6 +496,7 @@ registerLessonBaseRoutes(app, { canManageGroup });
 registerFinanceRoutes(app);
 registerSalesRoutes(app);
 registerAttendanceRoutes(app, { canManageGroup, sendMessage });
+registerAssistantRoutes(app, { canManageGroup, isManager: (req) => financeAccessIds().includes(req.auth.sub) });
 buildBasesOnceAtStartup();
 registerScheduleRoutes(app, { isScopedToOwnGroups, assignedGroupIds, canManageGroup });
 
