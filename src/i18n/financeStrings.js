@@ -37,7 +37,7 @@ export const financeStrings = {
       periodWords: { month: 'In the month', range: 'In the period' }, payments: 'Payments',
     },
     kpi: {
-      title: (n) => `Salary / KPI · ${n}`, mode: 'KPI type', modes: { lesson: 'Per lesson taught', payment: 'Percent of payments', creation: 'Per student added', none: 'Fixed salary only' },
+      title: (n) => `Salary / KPI · ${n}`, mode: 'KPI type', modes: { lesson: 'Per lesson taught', payment: 'Percent of payments', creation: 'Per student added', sales: 'Operator (leads → trial → stayed)', none: 'Fixed salary only' },
       fixed: 'Fixed salary (per month)', fixedOn: 'Pay the fixed salary', perStudent: 'Amount per student added', loyalty: 'Loyalty bonus', loyaltyHint: 'A student who stays 2 full months with the same teacher: +1% KPI, then +1% each month, at most +5%.',
       rules: 'Rules', addRule: '+ Add a rule', unit: 'Pay as', percent: 'Percent of the lesson price', amount: 'Fixed amount per lesson', value: 'Value', tariffs: 'Tariffs', levels: 'Levels', all: 'All', remove: 'Remove', start: 'First day of work', end: 'Last day of work (empty: still working)',
       save: 'Save', cancel: 'Cancel', saving: 'Saving…', summary: { none: 'Fixed salary only', fixed: (a) => `fixed ${a}`, lesson: (n, lo, hi) => `${n} rule(s) · ${lo === hi ? `${lo}%` : `${lo}–${hi}%`} per lesson`, payment: (n) => `${n} percent rule(s) on payments`, creation: (a) => `${a} per student added`, loyalty: 'loyalty bonus' },
@@ -87,7 +87,7 @@ export const financeStrings = {
       periodWords: { month: 'В этом месяце', range: 'За период' }, payments: 'Выплаты',
     },
     kpi: {
-      title: (n) => `Зарплата / KPI · ${n}`, mode: 'Тип KPI', modes: { lesson: 'За проведённые занятия', payment: 'Процент от оплат', creation: 'За каждого добавленного студента', none: 'Только фиксированная зарплата' },
+      title: (n) => `Зарплата / KPI · ${n}`, mode: 'Тип KPI', modes: { lesson: 'За проведённые занятия', payment: 'Процент от оплат', creation: 'За каждого добавленного студента', sales: 'Оператор (лид → пробное → остался)', none: 'Только фиксированная зарплата' },
       fixed: 'Фиксированная зарплата (в месяц)', fixedOn: 'Выплачивать фиксированную зарплату', perStudent: 'Сумма за добавленного студента', loyalty: 'Бонус за удержание', loyaltyHint: 'Студент учится 2 полных месяца у одного учителя: +1% к KPI, дальше +1% каждый месяц, максимум +5%.',
       rules: 'Правила', addRule: '+ Добавить правило', unit: 'Платить', percent: 'Процент от цены занятия', amount: 'Фиксированная сумма за занятие', value: 'Значение', tariffs: 'Тарифы', levels: 'Уровни', all: 'Все', remove: 'Убрать', start: 'Первый рабочий день', end: 'Последний рабочий день (пусто: работает)',
       save: 'Сохранить', cancel: 'Отмена', saving: 'Сохраняем…', summary: { none: 'Только фиксированная зарплата', fixed: (a) => `фикс ${a}`, lesson: (n, lo, hi) => `правил: ${n} · ${lo === hi ? `${lo}%` : `${lo}–${hi}%`} за занятие`, payment: (n) => `процентных правил от оплат: ${n}`, creation: (a) => `${a} за студента`, loyalty: 'бонус за удержание' },
@@ -137,7 +137,7 @@ export const financeStrings = {
       periodWords: { month: 'Oyida', range: 'Oraliqda' }, payments: 'To‘lovlar',
     },
     kpi: {
-      title: (n) => `Maosh / KPI · ${n}`, mode: 'KPI turi', modes: { lesson: 'O‘tilgan dars bo‘yicha', payment: 'To‘lovdan foiz', creation: 'Qo‘shgan o‘quvchi uchun', none: 'Faqat fiksa oylik' },
+      title: (n) => `Maosh / KPI · ${n}`, mode: 'KPI turi', modes: { lesson: 'O‘tilgan dars bo‘yicha', payment: 'To‘lovdan foiz', creation: 'Qo‘shgan o‘quvchi uchun', sales: 'Operator (lid → probnik → qoldi)', none: 'Faqat fiksa oylik' },
       fixed: 'Fiksa oylik (oyiga)', fixedOn: 'Fiksa oylik beriladi', perStudent: 'Qo‘shilgan o‘quvchi uchun summa', loyalty: 'Sodiqlik bonusi', loyaltyHint: 'O‘quvchi bir ustozda 2 oy to‘liq o‘qisa: KPI ga +1%, keyin har oy +1%, ko‘pi bilan +5%.',
       rules: 'Qoidalar', addRule: '+ Qoida qo‘shish', unit: 'To‘lov turi', percent: 'Dars narxidan foiz', amount: 'Har dars uchun aniq summa', value: 'Qiymat', tariffs: 'Tariflar', levels: 'Darajalar', all: 'Hammasi', remove: 'Olib tashlash', start: 'Ish boshlagan kun', end: 'Oxirgi ish kuni (bo‘sh: ishlayapti)',
       save: 'Saqlash', cancel: 'Bekor qilish', saving: 'Saqlanmoqda…', summary: { none: 'Faqat fiksa oylik', fixed: (a) => `fiksa ${a}`, lesson: (n, lo, hi) => `${n} ta qoida · har dars uchun ${lo === hi ? `${lo}%` : `${lo}–${hi}%`}`, payment: (n) => `to‘lovdan ${n} ta foiz qoidasi`, creation: (a) => `har o‘quvchi uchun ${a}`, loyalty: 'sodiqlik bonusi' },

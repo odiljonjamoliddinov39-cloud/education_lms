@@ -7,7 +7,7 @@ import { listUsers, findById } from './store.js';
 import { groups, students, lessons, inactiveGroupIds, isOnBreak } from './entities.js';
 import { LEVELS } from './levels.js';
 import { lessonDays } from './payments.js';
-import { sellerEarnings, sellerCard, SELLER_CAT } from './sales.js';
+import { sellerEarnings, sellerCard, SELLER_CAT, conversionViewerIds, loadSales } from './sales.js';
 import * as K from './lessonKpi.js';
 import { sendXlsx } from './exportXlsx.js';
 
@@ -638,12 +638,12 @@ export function registerFinanceRoutes(app) {
   app.get('/api/finance/me', requireAuth, (req, res) => {
     const cfg = loadConfig();
     if (!(req.auth.sub in cfg.assignments)) return res.json({ member: false });
-    res.json(memberReport(req.auth.sub, periodOf(req), cfg));
+    res.json(memberReport(req.auth.sub, periodOf(req), cfg, { withConversion: conversionViewerIds(accessIds(cfg), loadSales()).includes(req.auth.sub) }));
   });
   app.get('/api/finance/member/:userId', ...general, (req, res) => {
     const cfg = loadConfig();
     if (!(req.params.userId in cfg.assignments) && !listUsers().some((u) => u.id === req.params.userId)) return res.status(404).json({ error: 'Person not found' });
-    res.json(memberReport(req.params.userId, periodOf(req), cfg));
+    res.json(memberReport(req.params.userId, periodOf(req), cfg, { withConversion: conversionViewerIds(accessIds(cfg), loadSales()).includes(req.auth.sub) }));
   });
   app.get('/api/finance/student/:id', requireAuth, (req, res) => {
     const cfg = loadConfig();

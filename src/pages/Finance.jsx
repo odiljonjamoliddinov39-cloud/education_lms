@@ -12,6 +12,7 @@ import MemberCard from '../components/finance/MemberCard.jsx';
 import Tip from '../components/Tip.jsx';
 import FinanceHistory from '../components/finance/FinanceHistory.jsx';
 import { RecurringModal, NameModal, AccessModal, OpeningModal, StudentCardModal, ImportModal } from '../components/finance/FinanceModals.jsx';
+import { SalesSettingsModal, IntegrationsModal } from '../components/finance/SalesModals.jsx';
 import { IconSheet } from '../components/icons.jsx';
 
 // The general report ("Umumiy hisobot"): money in, salaries and expenses, the result, and the cash.
@@ -92,6 +93,8 @@ export default function Finance() {
         <div className="fin-tools__right">
           <button type="button" className="btn btn--ghost btn--sm" data-testid="import-open" onClick={() => setModal({ kind: 'import' })}>{f.importer.button}</button>
           <button type="button" className="btn btn--ghost btn--sm" data-testid="export-xlsx" disabled={exporting} onClick={exportXlsx}><IconSheet /> {f.exportXlsx}</button>
+          <button type="button" className="btn btn--ghost btn--sm" data-testid="open-connections" onClick={() => setModal({ kind: 'connections' })}>⇄ {tr.sales.connections}</button>
+          <button type="button" className="btn btn--ghost btn--sm" data-testid="open-sales-settings" onClick={() => setModal({ kind: 'salesSettings' })}>{tr.sales.salesSettings}</button>
           <button type="button" className="btn btn--ghost btn--sm" data-testid="open-access" onClick={() => setModal({ kind: 'access' })}>⚿ {f.permissions(accessCount)}</button>
           <div className="fin-menu">
             <button type="button" className="btn btn--ghost btn--sm" aria-label={f.manageCash} data-testid="cash-menu" onClick={() => setCashMenu(!cashMenu)}>▣ {f.manageCash}</button>
@@ -181,6 +184,8 @@ export default function Finance() {
       {modal?.kind === 'recurring' && <RecurringModal category={modal.name} current={cfgData?.cfg?.recurring?.[modal.name]} onClose={() => setModal(null)} onSaved={refreshAll} />}
       {modal?.kind === 'access' && <AccessModal meId={user?.id} onClose={() => setModal(null)} onSaved={refreshAll} />}
       {modal?.kind === 'opening' && <OpeningModal current={cfgData?.cfg?.cashOpening} startMonth={cfgData?.cfg?.startMonth} onClose={() => setModal(null)} onSaved={refreshAll} />}
+      {modal?.kind === 'connections' && <IntegrationsModal onClose={() => setModal(null)} />}
+      {modal?.kind === 'salesSettings' && <SalesSettingsModal onClose={() => setModal(null)} onSaved={refreshAll} />}
       {modal?.kind === 'import' && <ImportModal onClose={() => setModal(null)} onSaved={refreshAll} />}
     </div>
   );
@@ -194,6 +199,8 @@ function CategoryView({ name, period, onPeriod, onBack, cfgData, onConfig }) {
   const [kpiFor, setKpiFor] = useState(null);
   const [studentId, setStudentId] = useState(null);
   const [removeFor, setRemoveFor] = useState(null);
+  const [salesCtx, setSalesCtx] = useState(null);
+  useEffect(() => { api('/sales/context').then(setSalesCtx).catch(() => {}); }, []);
   const ids = Object.entries(cfgData?.cfg?.assignments || {}).filter(([, c]) => c === name).map(([id]) => id);
   const key = ids.join(',');
   const load = useCallback(async () => {
@@ -217,7 +224,7 @@ function CategoryView({ name, period, onPeriod, onBack, cfgData, onConfig }) {
       {!members && <div className="section__note">{f.loading}</div>}
       {members && members.length === 0 && <div className="section__note" data-testid="cat-empty">{f.cat.none}</div>}
       {members?.map((m) => (
-        <MemberCard key={m.userId} data={m} canEdit onKpi={() => setKpiFor(m)} onRemove={() => setRemoveFor(m)} onStudent={setStudentId} />
+        <MemberCard key={m.userId} data={m} canEdit onKpi={() => setKpiFor(m)} onRemove={() => setRemoveFor(m)} onStudent={setStudentId} salesCtx={salesCtx} onChanged={load} />
       ))}
       {removeFor && (
         <div className="fin-confirm" data-testid="remove-member-confirm">{f.menu.confirmRemove} <b>{removeFor.name}</b>

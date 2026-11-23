@@ -1,6 +1,7 @@
 import { createCollection } from './collection.js';
 import { getSetting, setSetting } from './settings.js';
 import { students } from './entities.js';
+import { listUsers } from './store.js';
 import { todayIso } from './payments.js';
 import * as S from './salesKpi.js';
 
@@ -128,4 +129,12 @@ export function sellerCard(kpi, sellerId, month, { withConversion = false } = {}
 // Who may see which lead.
 export function seesLead(lead, { manager, sellerId, adminOnline, adminOffline }) {
   return manager || sellerId === lead.sellerId || (adminOnline && lead.format === 'online') || (adminOffline && lead.format === 'offline');
+}
+
+// Who sees an operator's conversion numbers: the administrators and the people with the general report, until the manager picks.
+export function conversionViewerIds(accessList, sales = loadSales()) {
+  const active = listUsers().filter((u) => u.active !== false);
+  const valid = new Set(active.map((u) => u.id));
+  if (Array.isArray(sales.reportViewers)) return sales.reportViewers.filter((id) => valid.has(id));
+  return [...new Set([...active.filter((u) => u.role === 'administrator').map((u) => u.id), ...accessList])];
 }

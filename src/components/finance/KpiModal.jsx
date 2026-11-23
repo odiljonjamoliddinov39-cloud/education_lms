@@ -4,6 +4,7 @@ import { useLanguage } from '../../i18n/LanguageContext.jsx';
 import Modal from '../Modal.jsx';
 import Switch from '../Switch.jsx';
 import { money } from '../../lib/financeUtil.js';
+import SalesPart, { draftPart, partBody } from './SalesPart.jsx';
 
 const blankRule = () => ({ unit: 'percent', percent: '', amount: '', tariffs: [], levels: [] });
 
@@ -18,6 +19,12 @@ export default function KpiModal({ userId, name, member, cfg, tariffs, levels, o
     rules: (saved.rules || []).map((r) => ({ unit: r.unit || 'percent', percent: String(r.percent || ''), amount: String(r.amount || ''), tariffs: [...(r.tariffs || [])], levels: [...(r.levels || [])] })),
     start: cfg.starts[userId] || '', end: cfg.ends[userId] || '',
   });
+  // the operator rates in force this month (a change applies from this month, earlier months keep theirs)
+  const month = new Date().toISOString().slice(0, 7);
+  const ver = (saved.salesHistory || []).filter((v) => v.from <= month).sort((a, b) => a.from.localeCompare(b.from)).pop();
+  const [salesTrial, setSalesTrial] = useState(() => draftPart(ver?.trial, 'amount'));
+  const [salesSale, setSalesSale] = useState(() => draftPart(ver?.sale, 'percent'));
+  const [salesSource, setSalesSource] = useState(saved.salesSource || 'internal');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const set = (patch) => setForm((x) => ({ ...x, ...patch }));
@@ -32,6 +39,7 @@ export default function KpiModal({ userId, name, member, cfg, tariffs, levels, o
     try {
       const body = {
         mode: form.mode, fixed: Number(form.fixed) || 0, fixedActive: form.fixedActive, perStudent: Number(form.perStudent) || 0, creationUnit: form.creationUnit, creationPercent: Number(form.creationPercent) || 0, loyaltyEnabled: form.loyaltyEnabled,
+        ...(form.mode === 'sales' ? { salesSource, salesTrial: partBody(salesTrial), salesSale: partBody(salesSale) } : {}),
         rules: ['lesson', 'payment'].includes(form.mode) ? form.rules.map((r) => ({ unit: r.unit, percent: Number(r.percent) || 0, amount: Number(r.amount) || 0, tariffs: r.tariffs, levels: r.levels })) : [],
       };
       await api(`/finance/kpi/${userId}`, { method: 'PUT', body });
@@ -63,6 +71,19 @@ export default function KpiModal({ userId, name, member, cfg, tariffs, levels, o
           <label className="field"><span>{k.start}</span><input type="date" value={form.start} onChange={(e) => set({ start: e.target.value })} /></label>
           <label className="field"><span>{k.end}</span><input type="date" value={form.end} onChange={(e) => set({ end: e.target.value })} /></label>
         </div>
+        {form.mode === 'sales' && (
+          <div className="fin-sales-kpi" data-testid="sales-kpi">
+            <label className="field"><span>{tr.sales.kpi.source}</span>
+              <select data-testid="sales-source" value={salesSource} onChange={(e) => setSalesSource(e.target.value)}><option value="internal">{tr.sales.kpi.internal}</option><option value="bitrix24">{tr.sales.kpi.external}</option></select></label>
+            <SalesPart id="trial" title={tr.sales.kpi.trialTitle} part={salesTrial} onChange={setSalesTrial} hintFixed={(u) => tr.sales.kpi.hintTrialFixed(u)} hintTier={tr.sales.kpi.hintTrialTier} />
+            <SalesPart id="sale" title={tr.sales.kpi.saleTitle} part={salesSale} onChange={setSalesSale} showBasis hintFixed={(u, b) => tr.sales.kpi.hintSaleFixed(u, b)} hintTier={tr.sales.kpi.hintSaleTier} />
+            <div className="section__note">{tr.sales.kpi.note(month)}</div>
+            {(saved.salesHistory || []).length > 0 && (
+              <details className="fin-details"><summary><span>{tr.sales.kpi.history(saved.salesHistory.length)}</span></summary>
+                {[...saved.salesHistory].sort((a, b) => b.from.localeCompare(a.from)).map((v) => <p key={v.from} className="section__note"><b>{v.from}</b> · {tr.sales.kpi.historyRow(v)}</p>)}</details>
+            )}
+          </div>
+        )}
         {form.mode === 'creation' && (
           <div className="panel-form__grid">
             <label className="field"><span>{k.creationUnit}</span>

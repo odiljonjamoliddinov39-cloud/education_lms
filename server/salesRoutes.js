@@ -6,7 +6,7 @@ import { createCollection } from './collection.js';
 import { todayIso } from './payments.js';
 import { loadConfig, saveConfig, accessIds } from './finance.js';
 import * as S from './salesKpi.js';
-import { leads, loadSales, saveSales, effectiveLeads, sellerCard, validDate, SELLER_CAT } from './sales.js';
+import { leads, loadSales, saveSales, effectiveLeads, sellerCard, validDate, SELLER_CAT, conversionViewerIds } from './sales.js';
 import { getSetting, setSetting } from './settings.js';
 
 // Leads, trials and the operator's own report, plus the connections that bring leads in from other systems.
@@ -42,12 +42,7 @@ export function trialAdminIds(sales = loadSales()) {
   const online = valid.has(sales.trialAdmins?.online) ? sales.trialAdmins.online : offline;
   return { online, offline };
 }
-// Who sees an operator's conversion numbers: the administrators and the people with the general report, until the manager picks.
-export function conversionViewerIds(cfg = loadConfig(), sales = loadSales()) {
-  const valid = new Set(activeUsers().map((u) => u.id));
-  if (Array.isArray(sales.reportViewers)) return sales.reportViewers.filter((id) => valid.has(id));
-  return [...new Set([...activeUsers().filter((u) => u.role === 'administrator').map((u) => u.id), ...accessIds(cfg)])];
-}
+export const conversionViewers = (cfg = loadConfig(), sales = loadSales()) => conversionViewerIds(accessIds(cfg), sales);
 function viewer(req) {
   const cfg = loadConfig(); const sales = loadSales(); const id = req.auth.sub;
   const admins = trialAdminIds(sales);
@@ -56,7 +51,7 @@ function viewer(req) {
     manager: accessIds(cfg).includes(id),
     seller: cfg.kpi[id]?.mode === 'sales' || cfg.assignments[id] === SELLER_CAT,
     adminOnline: admins.online === id, adminOffline: admins.offline === id,
-    conversion: conversionViewerIds(cfg, sales).includes(id),
+    conversion: conversionViewers(cfg, sales).includes(id),
   };
 }
 const canMark = (v, lead) => v.manager || (lead.format === 'online' ? v.adminOnline : v.adminOffline);
@@ -229,7 +224,7 @@ export function registerSalesRoutes(app) {
     const cfg = v.cfg;
     res.json({
       manager: v.manager, seller: v.seller, adminOnline: v.adminOnline, adminOffline: v.adminOffline, conversion: v.conversion,
-      trialAdmins: trialAdminIds(v.sales), viewers: conversionViewerIds(cfg, v.sales),
+      trialAdmins: trialAdminIds(v.sales), viewers: conversionViewers(cfg, v.sales),
       sellers: Object.entries(cfg.assignments).filter(([id, c]) => c === SELLER_CAT || cfg.kpi[id]?.mode === 'sales').map(([id]) => ({ id, name: findById(id)?.name || '' })),
       courses: tariffs.list().map((t) => ({ id: t.id, name: t.name, price: t.price, currency: t.currency || 'UZS' })),
       users: activeUsers().map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role })),
@@ -340,7 +335,7 @@ export function registerSalesRoutes(app) {
     const valid = new Set(activeUsers().map((u) => u.id));
     if (!Array.isArray(req.body?.ids) || req.body.ids.some((id) => !valid.has(id))) return bad(res, 'Pick people from the list');
     const s = loadSales(); s.reportViewers = [...new Set(req.body.ids)]; saveSales(s);
-    res.json({ viewers: conversionViewerIds(loadConfig(), s) });
+    res.json({ viewers: conversionViewers(loadConfig(), s) });
   });
   app.put('/api/sales/goal/:id', ...gate, (req, res) => {
     const cfg = loadConfig(); const k = cfg.kpi[req.params.id];

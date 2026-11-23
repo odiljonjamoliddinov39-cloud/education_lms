@@ -1460,3 +1460,59 @@ tbody tr.lesson-section, tbody tr.lesson-section:hover { background: var(--surfa
 .att-students li { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .att-students__tags { display: flex; gap: 6px; flex-wrap: wrap; }
 .att-badge { display: inline-flex; min-width: 18px; height: 18px; padding: 0 5px; align-items: center; justify-content: center; border-radius: 999px; background: var(--bad); color: #fff; font: 600 11px/1 'IBM Plex Sans', sans-serif; margin-left: 6px; }
+
+/* ---- operators: leads, rates, connections */
+.fin-sales, .fin-leads { display: grid; gap: 10px; margin-top: 10px; }
+.fin-leads__head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fin-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.fin-stats > div { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); display: grid; gap: 2px; }
+.fin-stats span { color: var(--muted); font-size: 12px; }
+.fin-chek { color: var(--ink); display: block; }
+.fin-tip-line { margin: 0; font-size: 13px; color: var(--ink); }
+.fin-tip-line--ok { color: var(--good); }
+.fin-tip-line--off { color: var(--muted); }
+.fin-goal { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+.fin-goal label { display: inline-flex; align-items: center; gap: 6px; }
+.fin-goal input { width: 72px; }
+.fin-paycheck { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.fin-paycheck li { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.fin-paycheck__h { font-weight: 600; margin-top: 6px; }
+.fin-paycheck__t { border-top: 1px solid var(--line); padding-top: 6px; font-weight: 700; }
+.fin-leadform { padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.fin-part { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.fin-part__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fin-part__row, .fin-tier { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fin-tier input[type=number] { width: 96px; }
+.fin-tier__from { min-width: 110px; font-size: 13px; color: var(--muted); }
+.fin-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.fin-seg button { padding: 5px 12px; border: 0; background: transparent; color: var(--ink); cursor: pointer; font: inherit; font-size: 13px; }
+.fin-seg button.on { background: var(--accent); color: var(--accent-ink, #fff); }
+.fin-sales-kpi { display: grid; gap: 10px; }
+.fin-int { display: grid; gap: 12px; }
+.fin-int-top { display: flex; justify-content: space-between; align-items: center; }
+.fin-int-list { display: grid; gap: 8px; }
+.fin-int-card { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
+.fin-int-card small { display: block; color: var(--muted); }
+.fin-int-chip { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.fin-int-chip.on { color: var(--good); border-color: var(--good); }
+.fin-int-step { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.fin-int-step h4 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.fin-int-step h4 span { display: inline-flex; width: 22px; height: 22px; align-items: center; justify-content: center; border-radius: 50%; background: var(--accent); color: var(--accent-ink, #fff); font-size: 12px; }
+.fin-int-ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 13px; color: var(--ink); }
+.fin-int-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.fin-int-row input { flex: 1 1 220px; }
+.fin-int-map { display: grid; gap: 8px; }
+.fin-int-map label { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(120px, 1fr); gap: 8px; align-items: center; font-size: 13px; }
+.fin-int-copy { display: grid; gap: 4px; }
+.fin-int-copy label { font-size: 12px; color: var(--muted); }
+.fin-int-copy > div { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.fin-int-copy code { flex: 1 1 240px; padding: 6px 8px; border-radius: 8px; background: var(--bg-soft, rgba(127,127,127,.12)); color: var(--ink); overflow-wrap: anywhere; font-size: 12px; }
+.fin-int-copy small { color: var(--muted); }
+.fin-int-msg { margin: 0; padding: 8px 10px; border-radius: 8px; font-size: 13px; }
+.fin-int-msg.ok { color: var(--good); border: 1px solid var(--good); }
+.fin-int-msg.err { color: var(--bad); border: 1px solid var(--bad); }
+.fin-int-pre { margin: 0; padding: 10px; border-radius: 8px; background: var(--bg-soft, rgba(127,127,127,.12)); color: var(--ink); overflow: auto; font-size: 12px; }
+@media (max-width: 560px) { .fin-int-map label { grid-template-columns: 1fr; } }
+
+.fin-leads td small, .fin-leads td .fin-good { display: block; }
+.fin-leads td .row-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

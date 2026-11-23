@@ -35,3 +35,11 @@ export function kpiSummary(kpi, f) {
   return parts.length ? parts.join(' · ') : s.none;
 }
 export const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || '?';
+
+// "20 000" / "5%" / "5% → 10% (after 2)": one part of an operator's rate in a few characters.
+export function partShort(part) {
+  if (!part) return '—';
+  const r = (x) => (x.unit === 'percent' ? `${x.value}%` : money(x.value));
+  if (part.mode === 'tiered') return part.tiers.map((t, i) => (i === 0 ? r(t) : `${r(t)} (>${t.from})`)).join(' → ');
+  return r(part);
+}
