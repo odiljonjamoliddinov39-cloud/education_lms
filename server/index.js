@@ -2,6 +2,7 @@ import { registerPlanBookRoutes } from './planBooks.js';
 import { registerPlanRoutes } from './planCollections.js';
 import { registerPaymentRoutes, todayIso } from './payments.js';
 import { registerArchiveRoutes } from './archive.js';
+import { registerSalesRoutes, startSalesSync } from './salesRoutes.js';
 import { registerAttendanceRoutes, attendanceBlock, missedDays } from './attendance.js';
 import { registerFinanceRoutes, loadConfig as loadFinanceConfig, accessIds as financeAccessIds } from './finance.js';
 import { LEVELS } from './levels.js';
@@ -93,6 +94,7 @@ const app = express();
 const allowedOrigins = (process.env.CORS_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean);
 app.use(cors(allowedOrigins.length ? { origin: allowedOrigins } : {}));
 app.use(express.json());
+app.use(express.urlencoded({ extended: true, limit: '200kb' })); // Bitrix24 / amoCRM webhooks
 
 // Every request, logged after it finishes (by then req.auth is set if the
 // route required it, so the actor is attributed) — this is what makes the
@@ -489,6 +491,7 @@ registerPaymentRoutes(app, {
 registerArchiveRoutes(app, { canManageGroup });
 registerLessonBaseRoutes(app, { canManageGroup });
 registerFinanceRoutes(app);
+registerSalesRoutes(app);
 registerAttendanceRoutes(app, { canManageGroup, sendMessage });
 buildBasesOnceAtStartup();
 registerScheduleRoutes(app, { isScopedToOwnGroups, assignedGroupIds, canManageGroup });
@@ -1754,5 +1757,6 @@ if (process.env.TELEGRAM_BOT_TOKEN) {
 }
 
 app.listen(PORT, () => {
+  startSalesSync();
   console.log(`Toshqondiy Academy API listening on http://localhost:${PORT}`);
 });

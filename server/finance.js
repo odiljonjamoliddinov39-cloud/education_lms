@@ -7,6 +7,7 @@ import { listUsers, findById } from './store.js';
 import { groups, students, lessons, inactiveGroupIds, isOnBreak } from './entities.js';
 import { LEVELS } from './levels.js';
 import { lessonDays } from './payments.js';
+import { sellerEarnings, sellerCard, SELLER_CAT } from './sales.js';
 import * as K from './lessonKpi.js';
 import { sendXlsx } from './exportXlsx.js';
 
@@ -26,7 +27,7 @@ const bookTx = createCollection('financeTx');
 const KEY = 'financeV2';
 export const ACCOUNTS = ['cash', 'card', 'terminal'];
 export const TX_TYPES = ['salary', 'expense', 'cashin', 'withdraw', 'transfer', 'category'];
-export const MODES = ['lesson', 'payment', 'creation', 'none'];
+export const MODES = ['lesson', 'payment', 'creation', 'sales', 'none'];
 const MAX_MONEY = 10_000_000_000;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -47,7 +48,7 @@ const sum = (list, f = (x) => x) => list.reduce((n, x) => n + f(x), 0);
 
 // ============================================================ settings
 const DEFAULTS = () => ({
-  cats: ['Ustozlar', 'Menejer', 'Administratsiya', 'Ijara'],
+  cats: ['Ustozlar', 'Menejer', 'Administratsiya', 'Operator', 'Ijara'],
   expenseCats: ['Kommunal', 'Soliq'],
   assignments: {}, // userId -> category name; the keys are the people in the report
   kpi: {}, // userId -> { mode, fixed, fixedActive, perStudent, rules, loyaltyEnabled }
@@ -84,9 +85,15 @@ export function accessIds(cfg = loadConfig()) {
 
 export function loadConfig() {
   const s = getSetting(KEY);
-  return { ...DEFAULTS(), ...(s && typeof s === 'object' ? s : {}) };
+  const cfg = { ...DEFAULTS(), ...(s && typeof s === 'object' ? s : {}) };
+  // The Operator category (people paid for leads and trials) is always there, right after the administration.
+  if (!cfg.cats.includes(SELLER_CAT)) {
+    const at = cfg.cats.indexOf('Administratsiya');
+    cfg.cats = [...cfg.cats]; cfg.cats.splice(at >= 0 ? at + 1 : cfg.cats.length, 0, SELLER_CAT);
+  }
+  return cfg;
 }
-const saveConfig = (c) => setSetting(KEY, c);
+export const saveConfig = (c) => setSetting(KEY, c);
 
 // ============================================================ periods
 // A period is from..to (inclusive days). `months` lists every calendar month it touches with the
@@ -243,6 +250,15 @@ function memberEarnings(cfg, data, ledger, userId, period) {
       lines.push({ date: t.date, student: t.studentName || '', group: g.name, amount: t.amount, teachers: count, percent: rule && rule.unit === 'percent' ? rule.percent : null, fixed: rule && rule.unit === 'amount' ? rule.amount : null, earned });
     }
     incomplete = false; // a payment outside every rule is simply not paid on
+  } else if (kpi.mode === 'sales') {
+    const first = (kpi.salesHistory || []).map((v) => v.from).sort()[0] || '';
+    // before the operator's first rule: what they were paid by before (e.g. as a teacher), else nothing yet
+    if (first && period.to < `${first}-01`) {
+      if (kpi.prev && kpi.prev.mode !== 'sales') return memberEarnings({ ...cfg, kpi: { ...cfg.kpi, [userId]: { ...kpi, ...kpi.prev, prev: null } } }, data, ledger, userId, period);
+      return { fixed: 0, kpi: 0, earned: 0, incomplete: false, missing: false, mode: 'sales', rows: [], lessonsHeld: 0 };
+    }
+    const r = sellerEarnings(kpi, userId, period, (m) => workShares({ from: period.from, to: period.to, months: [m] }, cfg.starts[userId], cfg.ends[userId]));
+    return { fixed: r.fixed, kpi: r.kpi, earned: r.fixed + r.kpi, incomplete: r.incomplete, missing: false, mode: 'sales', rows: [], lessonsHeld: 0, lines: r.lines };
   } else if (kpi.mode === 'creation') {
     const made = data.studentList.filter((s) => s.createdBy === userId && s.createdAt && period.has(tashkentDay(s.createdAt)));
     for (const st of made) {
@@ -398,7 +414,7 @@ export function buildReport(period, cfg = loadConfig()) {
 }
 
 // ============================================================ a person's report
-export function memberReport(userId, period, cfg = loadConfig()) {
+export function memberReport(userId, period, cfg = loadConfig(), opts = {}) {
   const data = readData();
   const ledger = ledgerAt(data, period.asOf);
   const e = memberEarnings(cfg, data, ledger, userId, period);
@@ -420,6 +436,7 @@ export function memberReport(userId, period, cfg = loadConfig()) {
     userId, name: u?.name || '—', email: u?.email || '', cat: cfg.assignments[userId] || '', member: userId in cfg.assignments,
     start: cfg.starts[userId] || '', end: cfg.ends[userId] || '', kpi: cfg.kpi[userId] || null,
     period: { from: period.from, to: period.to, wholeMonth: period.wholeMonth },
+    sales: cfg.kpi[userId]?.mode === 'sales' ? sellerCard(cfg.kpi[userId], userId, period.wholeMonth ? period.month : period.to.slice(0, 7), { withConversion: Boolean(opts.withConversion) }) : null,
     fixed: e.fixed, kpiTotal: e.kpi, total: e.earned, incomplete: e.incomplete, missing: e.missing, mode: e.mode, lessonsHeld: e.lessonsHeld, rows: e.rows, lines: e.lines || [],
     payments: paidRows.map((t) => ({ id: t.id, date: t.date, amount: t.amount, salaryMonth: salaryMonthOf(t) })).sort((a, b) => a.date.localeCompare(b.date)),
     paid, advance, balance, closed: period.wholeMonth && !e.incomplete && balance === 0 && paid + advance > 0,
@@ -461,7 +478,28 @@ function wholeMoney(v, label, min = 0) {
   if (!Number.isSafeInteger(n) || n < min || n > MAX_MONEY) return { error: `${label} must be a whole number between ${min} and ${MAX_MONEY.toLocaleString('en-US')}` };
   return { value: n };
 }
-export function validateKpi(raw) {
+// A part of an operator's rate (trial or stay): one rate, or rates by how many the month has (a step starts "after N").
+function salesPart(d, name, { noPercent = false } = {}) {
+  if (d === null || d === undefined) return { part: null };
+  const rate = (r) => {
+    const unit = r?.unit === 'percent' && !noPercent ? 'percent' : 'amount';
+    const value = Number(r?.value ?? 0);
+    if (!Number.isFinite(value) || value < 0 || (unit === 'percent' && value > 100) || (unit === 'amount' && (!Number.isSafeInteger(value) || value > MAX_MONEY))) return { error: `${name}: check the rate (a percent is 0–100, an amount is a whole number)` };
+    return { unit, value: unit === 'percent' ? Math.round(value * 100) / 100 : value };
+  };
+  const basis = d.basis === 'registration' ? 'registration' : 'payment';
+  if (d.mode === 'tiered') {
+    if (!Array.isArray(d.tiers) || !d.tiers.length || d.tiers.length > 12) return { error: `${name}: add from 1 to 12 steps` };
+    const tiers = [];
+    for (const t of d.tiers) { const r = rate(t); if (r.error) return { error: r.error }; tiers.push({ from: Math.max(0, Math.round(Number(t.from) || 0)), ...r }); }
+    if (tiers[0].from !== 0 || tiers.slice(1).some((t, i) => !(t.from > tiers[i].from))) return { error: `${name}: the steps must grow (for example 60, 120, 180)` };
+    return { part: { mode: 'tiered', basis, apply: d.apply === 'all' ? 'all' : 'marginal', tiers } };
+  }
+  const r = rate(d); if (r.error) return { error: r.error };
+  return { part: { mode: 'fixed', basis, ...r } };
+}
+
+export function validateKpi(raw, prev = null) {
   const k = raw && typeof raw === 'object' ? raw : {};
   const mode = MODES.includes(k.mode) ? k.mode : 'none';
   const fixed = wholeMoney(k.fixed ?? 0, 'The fixed salary');
@@ -497,10 +535,23 @@ export function validateKpi(raw) {
       }
     }
   }
+  let sales = {};
+  if (mode === 'sales') {
+    const sale = salesPart(k.salesSale, 'Stay rate', { noPercent: k.salesSale?.basis === 'registration' });
+    const trial = salesPart(k.salesTrial, 'Trial rate');
+    if (trial.error || sale.error) return { error: trial.error || sale.error };
+    const version = { from: todayIso().slice(0, 7), fixed: k.fixedActive ? fixed.value : 0, trial: trial.part, sale: sale.part };
+    const keepPrev = prev && prev.mode !== 'sales' ? { mode: prev.mode, rules: prev.rules || [], loyaltyEnabled: Boolean(prev.loyaltyEnabled), perStudent: prev.perStudent || 0, creationUnit: prev.creationUnit, creationPercent: prev.creationPercent } : prev?.prev || null;
+    sales = {
+      salesSource: k.salesSource === 'bitrix24' ? 'bitrix24' : 'internal',
+      salesHistory: (prev?.salesHistory || []).filter((v) => v.from !== version.from).concat([version]).sort((a, b) => a.from.localeCompare(b.from)),
+      dailyGoal: prev?.dailyGoal || { enabled: false, trial: null, sale: null }, prev: keepPrev,
+    };
+  } else if (prev?.salesHistory?.length) sales = { salesHistory: prev.salesHistory }; // kept so the months worked as an operator stay readable
   const creationUnit = k.creationUnit === 'percent' ? 'percent' : 'amount';
   const creationPercent = Number(k.creationPercent ?? 0);
   if (creationUnit === 'percent' && (!Number.isFinite(creationPercent) || creationPercent < 0 || creationPercent > 100)) return { error: 'A percent must be a number from 0 to 100' };
-  return { kpi: { mode, fixed: fixed.value, fixedActive: Boolean(k.fixedActive), perStudent: perStudent.value, creationUnit, creationPercent: creationUnit === 'percent' ? Math.round(creationPercent * 100) / 100 : 0, rules, loyaltyEnabled: mode === 'lesson' && Boolean(k.loyaltyEnabled) } };
+  return { kpi: { mode, fixed: fixed.value, fixedActive: Boolean(k.fixedActive), perStudent: perStudent.value, creationUnit, creationPercent: creationUnit === 'percent' ? Math.round(creationPercent * 100) / 100 : 0, rules, loyaltyEnabled: mode === 'lesson' && Boolean(k.loyaltyEnabled), ...sales } };
 }
 
 // ============================================================ importing the old KPI sheet
@@ -675,6 +726,11 @@ export function registerFinanceRoutes(app) {
     if ((start && !validDate(start)) || (end && !validDate(end))) return bad(res, 'Enter valid dates');
     if (start && end && end < start) return bad(res, 'The last day of work cannot be before the first');
     cfg.assignments[id] = cat; cfg.starts[id] = start; cfg.ends[id] = end;
+    // A person moved into Operator gets the operator KPI (values empty until set); the old KPI stays for the months before.
+    if (cat === SELLER_CAT && cfg.kpi[id]?.mode !== 'sales') {
+      const old = cfg.kpi[id];
+      cfg.kpi[id] = { mode: 'sales', fixed: 0, fixedActive: false, perStudent: 0, rules: [], salesSource: 'internal', salesHistory: [], dailyGoal: { enabled: false, trial: null, sale: null }, prev: old && old.mode !== 'none' ? { mode: old.mode, rules: old.rules || [], loyaltyEnabled: Boolean(old.loyaltyEnabled), perStudent: old.perStudent || 0, creationUnit: old.creationUnit, creationPercent: old.creationPercent } : null };
+    }
     saveConfig(cfg); res.json({ assignments: cfg.assignments });
   });
   app.delete('/api/finance/members/:userId', ...general, (req, res) => {
@@ -684,7 +740,7 @@ export function registerFinanceRoutes(app) {
   app.put('/api/finance/kpi/:userId', ...general, (req, res) => {
     const cfg = loadConfig(); const id = req.params.userId;
     if (!listUsers().some((u) => u.id === id)) return res.status(404).json({ error: 'Account not found' });
-    const v = validateKpi(req.body);
+    const v = validateKpi(req.body, cfg.kpi[id]);
     if (v.error) return bad(res, v.error);
     cfg.kpi[id] = v.kpi; saveConfig(cfg); res.json({ kpi: v.kpi });
   });
