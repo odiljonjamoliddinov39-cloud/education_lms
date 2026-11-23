@@ -124,45 +124,49 @@ export function StudentCardModal({ studentId, onClose }) {
   const { tr } = useLanguage();
   const f = tr.finance; const s = f.student;
   const [card, setCard] = useState(null); const [error, setError] = useState('');
-  useEffect(() => { api(`/finance/student/${studentId}`).then(setCard).catch((e) => setError(e.message)); }, [studentId]);
+  const load = () => api(`/finance/student/${studentId}`).then(setCard).catch((e) => setError(e.message));
+  useEffect(() => { load(); }, [studentId]); // eslint-disable-line react-hooks/exhaustive-deps
   const sum = card?.summary;
   const cur = sum?.currentPackage;
-  const status = !card ? '' : cur ? `${cur.lessons - cur.remaining} / ${cur.lessons} ${s.taught} · ${sum.remainingLessons} ${s.lessonsLeft}` : sum?.debtLessons ? s.onCredit(sum.debtLessons) : s.ended;
   const l = sum?.loyalty;
+  async function toggleDecline() { try { await api(`/students/${studentId}/assistant-decline`, { method: 'POST', body: { decline: !card.assistant.declined } }); await load(); } catch (e) { setError(e.message); } }
   return (
-    <Modal title={s.title} onClose={onClose} wide>
-      <div className="fin-card" data-testid="student-card">
-        {!card && !error && <div className="section__note">{f.loading}</div>}
-        {error && <div className="login__error">{error}</div>}
-        {card?.noLedger && <><b>{card.name}</b><div className="section__note">{card.group} · {s.noLedger}</div></>}
+    <RModal title={s.title} onClose={onClose}>
+      <div data-testid="student-card">
+        {!card && !error && <p className="rmuted">{f.loading}</p>}
+        {error && <p className="report-error">{error}</p>}
+        {card?.noLedger && <div className="lk-card"><b>{card.name}</b><p className="rmuted">{card.group} · {s.noLedger}</p></div>}
         {card && !card.noLedger && (
-          <>
-            <div className="fin-card__head"><span className="fin-av">{initials(card.name)}</span><div><b>{card.name}</b><small>{card.group} · {card.teachers.join(', ') || '—'}</small></div>
-              <span className="fin-stars" title={`${s.retention}: ${l.level} / 5`}>{'★'.repeat(l.level)}<span>{'★'.repeat(5 - l.level)}</span></span></div>
-            <dl className="fin-facts">
+          <div className="lk-card">
+            <div className="lk-card__head"><span className="rav">{initials(card.name)}</span><div><b>{card.name}</b><small>{card.group} · {card.teachers.join(', ') || '—'}</small></div>
+              <span className="lk-stars" title={`${s.retention}: ${l.level} / 5`}>{'★'.repeat(l.level)}<span>{'★'.repeat(5 - l.level)}</span></span></div>
+            <dl className="lk-facts">
               <div><dt>{s.level}</dt><dd>{card.level}</dd></div><div><dt>{s.tariff}</dt><dd>{card.tariff}</dd></div>
               <div><dt>{s.price}</dt><dd>{money(card.tariffPrice, f.money)}</dd></div><div><dt>{s.joined}</dt><dd>{card.joinedOn}</dd></div>
               <div><dt>{s.pauses}</dt><dd>{card.pauses.length ? card.pauses.map((p) => `${p.from} — ${p.to || '…'}`).join(', ') : s.none}</dd></div>
               <div><dt>{s.trial}</dt><dd>{card.trialUntil ? `${card.trialUntil} · ${s.free}` : s.none}</dd></div>
               <div><dt>{s.totalHeld}</dt><dd>{sum.lessonsHeld} · {sum.packagesBought} {s.packages}</dd></div>
             </dl>
-            <div className="fin-line"><span>{s.currentPackage}</span><div>{status}</div></div>
-            <div className="fin-line"><span>{s.retention} · {l.level} / 5</span><div>{sum.teacherSince ? <>{s.monthWith(l.monthIndex, sum.teacherSince)}{l.level ? ` · ${s.bonus(l.bonusPercent)}` : ''}</> : s.noLessons}</div></div>
+            <div className="lk-status"><span>{s.currentPackage}</span><div>{cur ? <><b>{cur.lessons - cur.remaining} / {cur.lessons}</b> {s.taught} · <b>{sum.remainingLessons}</b> {s.lessonsLeft}</> : sum?.debtLessons ? s.onCredit(sum.debtLessons) : s.ended}</div></div>
+            {card.assistant && (
+              <div className="lk-status"><span>{tr.assistant.assistant}</span><div>{card.assistant.name}{card.assistant.declined ? <> · <span className="lk-warn">{tr.assistant.declined}</span></> : ''} <button type="button" className="lk-mini" data-testid="student-decline" onClick={toggleDecline}>{card.assistant.declined ? tr.assistant.comeBack : tr.assistant.decline}</button></div></div>
+            )}
+            <div className="lk-status"><span>{s.retention} · {l.level} / 5</span><div>{sum.teacherSince ? <>{s.monthWith(l.monthIndex, sum.teacherSince)}{l.level ? ` · ${s.bonus(l.bonusPercent)}` : ''}</> : s.noLessons}</div></div>
             <h4>{s.payTitle}</h4>
-            <div className="table-wrap" style={{ boxShadow: 'none' }}>
-              <table className="table-cards">
-                <thead><tr><th>{s.pkg}</th><th>{s.paidOn}</th><th>{s.sum}</th><th>{s.oneLesson}</th><th>{s.taught}</th></tr></thead>
+            <div className="lk-scroll">
+              <table className="lk-table">
+                <thead><tr><th>{s.pkg}</th><th>{s.paidOn}</th><th className="num">{s.sum}</th><th className="num">{s.oneLesson}</th><th className="num">{s.taught}</th></tr></thead>
                 <tbody>{card.packages.map((p, i) => (
-                  <tr key={p.id}><td data-label={s.pkg}>{i + 1}</td><td data-label={s.paidOn}>{p.paidAt}</td><td className="amt" data-label={s.sum}>{money(p.paidAmount, f.money)}</td><td className="amt" data-label={s.oneLesson}>{money(p.lessonPrice, f.money)}</td><td data-label={s.taught}>{p.remaining ? `${p.used} / ${p.lessons}` : <Tag scheme="good">{s.done}</Tag>}</td></tr>
+                  <tr key={p.id}><td>{i + 1}</td><td>{p.paidAt}</td><td className="num">{money(p.paidAmount, f.money)}</td><td className="num">{money(p.lessonPrice, f.money)}</td><td className="num">{p.remaining === 0 ? <span className="lk-ok">{s.done}</span> : `${p.used} / ${p.lessons}`}</td></tr>
                 ))}</tbody>
               </table>
             </div>
             <h4>{s.monthLessons(card.monthLessons.length)}</h4>
-            <div className="fin-chips">{card.monthLessons.length ? card.monthLessons.map((e) => <span key={e.date} className="fin-chip" data-kind={e.kind}>{e.date.slice(5)}</span>) : <span className="section__note">{s.noMonth}</span>}</div>
-          </>
+            <div className="lk-chips">{card.monthLessons.length ? card.monthLessons.map((e) => <span key={e.date} className={`lk-chip lk-chip--${e.kind === 'debt' ? 'debt' : e.kind === 'trial' ? 'trial' : 'paid'}`}>{e.date.slice(5)}</span>) : <span className="rmuted">{s.noMonth}</span>}</div>
+          </div>
         )}
       </div>
-    </Modal>
+    </RModal>
   );
 }
 

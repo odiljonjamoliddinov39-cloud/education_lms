@@ -4,7 +4,7 @@ import { useLanguage } from '../../i18n/LanguageContext.jsx';
 import { useLiveRefresh } from '../../lib/dataSync.js';
 import { periodQuery, money } from '../../lib/financeUtil.js';
 import PeriodPicker from './PeriodPicker.jsx';
-import Modal from '../Modal.jsx';
+import RModal from './RModal.jsx';
 
 // Every cash-book entry and student payment in the period, with cancelling.
 export default function FinanceHistory({ period, onPeriod, onBack }) {
@@ -29,21 +29,21 @@ export default function FinanceHistory({ period, onPeriod, onBack }) {
   const acct = (t) => (t.to ? `${f.accounts[t.from] || t.from} → ${f.accounts[t.to] || t.to}` : f.accounts[t.from] || t.from || '');
 
   return (
-    <div className="content fin-page" data-testid="history-page">
-      <div className="fin-tools">
-        <button type="button" className="btn btn--ghost btn--sm" data-testid="history-back" onClick={onBack}>{h.back}</button>
-        <div className="fin-tools__right">
+    <div className="report-wrap" data-testid="history-page">
+      <div className="report-tools">
+        <button type="button" className="rbtn" style={{ marginRight: 'auto' }} data-testid="history-back" onClick={onBack}>{h.back}</button>
+        <div style={{ display: 'contents' }}>
           <PeriodPicker period={period} onChange={onPeriod} />
-          <select className="fin-select" aria-label={h.all} data-testid="history-filter" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <select className="rinput" aria-label={h.all} data-testid="history-filter" value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option value="all">{h.all}</option>
             {['salary', 'expense', 'cashin', 'withdraw', 'transfer', 'category', 'income'].map((t) => <option key={t} value={t}>{f.types[t]}</option>)}
             <option value="cancelled">{h.cancelled}</option>
           </select>
         </div>
       </div>
-      {error && <div className="login__error">{error}</div>}
-      <div className="table-wrap">
-        <table className="table-cards" data-testid="history-table">
+      {error && <div className="report-error">{error}</div>}
+      <div className="rbox rscroll">
+        <table className="rtable" data-testid="history-table">
           <thead><tr><th>{h.time}</th><th>{h.type}</th><th>{h.who}</th><th>{h.amount}</th><th>{h.cash}</th><th>{h.actor}</th><th>{h.note}</th><th>{cancelled ? h.cancelledAt : h.actions}</th></tr></thead>
           <tbody>
             {(items || []).map((t) => (
@@ -51,23 +51,23 @@ export default function FinanceHistory({ period, onPeriod, onBack }) {
                 <td data-label={h.time}>{t.date}<br /><small>{t.time}</small></td>
                 <td data-label={h.type}>{f.types[t.type] || t.type}</td>
                 <td data-label={h.who}>{t.payee}</td>
-                <td className="amt" data-label={h.amount}>{money(t.amount, f.money)}</td>
+                <td data-label={h.amount}>{money(t.amount, f.money)}</td>
                 <td data-label={h.cash}>{acct(t)}</td>
                 <td data-label={h.actor}>{t.actor}</td>
                 <td data-label={h.note}>{t.note}{t.salaryMonth && <small style={{ display: 'block' }}>{h.salaryFor(t.salaryMonth)}</small>}{t.readonly && <small style={{ display: 'block' }}>{h.readonly}</small>}</td>
-                <td data-label={cancelled ? h.cancelledAt : h.actions}>{cancelled ? (t.cancelledAt ? new Date(Date.parse(t.cancelledAt) + 5 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ') : '') : t.readonly ? '' : <button type="button" className="btn btn--ghost btn--sm" data-testid="history-cancel" onClick={() => setAsk(t.id)}>{h.cancel}</button>}</td>
+                <td data-label={cancelled ? h.cancelledAt : h.actions}>{cancelled ? (t.cancelledAt ? new Date(Date.parse(t.cancelledAt) + 5 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ') : '') : t.readonly ? '' : <button type="button" className="rbtn" data-testid="history-cancel" onClick={() => setAsk(t.id)}>{h.cancel}</button>}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        {items && items.length === 0 && <div className="section__note" style={{ padding: 16 }} data-testid="history-empty">{h.none}</div>}
+        {items && items.length === 0 && <div className="rempty" data-testid="history-empty">{h.none}</div>}
       </div>
-      <p className="section__note">{h.shown}</p>
+      <p className="rnote">{h.shown}</p>
       {ask && (
-        <Modal title={h.cancel} onClose={() => setAsk(null)}>
-          <div className="panel-form"><div>{h.confirm}</div>
-            <div className="panel-form__actions"><button type="button" className="btn btn--ghost btn--sm" onClick={() => setAsk(null)}>{f.menu.no}</button><button type="button" className="btn btn--primary btn--sm" data-testid="history-cancel-yes" onClick={cancel}>{f.menu.yes}</button></div></div>
-        </Modal>
+        <RModal title={h.cancel} onClose={() => setAsk(null)}>
+          <div><p>{h.confirm}</p>
+            <div className="date-actions"><button type="button" className="rbtn" onClick={() => setAsk(null)}>{f.menu.no}</button><button type="button" className="rbtn rprimary" data-testid="history-cancel-yes" onClick={cancel}>{f.menu.yes}</button></div></div>
+        </RModal>
       )}
     </div>
   );

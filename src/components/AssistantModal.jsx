@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
-import Modal from './Modal.jsx';
-import Tag from './Tag.jsx';
+import RModal from './finance/RModal.jsx';
 import AssistantSessions from './AssistantSessions.jsx';
 import { monthName, shiftMonth } from '../lib/money.js';
 
@@ -39,46 +38,50 @@ export default function AssistantModal({ group, canAssign, onClose, onChanged })
   }
   const go = (n) => { setData(null); load(shiftMonth(month, n)); };
   return (
-    <Modal title={a.title(group.name)} onClose={onClose} wide>
-      <div className="panel-form" data-testid="assistant-modal">
-        <div className="section__note">{a.hint}</div>
-        {error && <div className="login__error" data-testid="assistant-error">{error}</div>}
-        {!data && !error && <div className="section__note">{tr.finance.loading}</div>}
+    <RModal title={a.title(group.name)} onClose={onClose} className="kpi-modal">
+      <div data-testid="assistant-modal">
+        <p className="rmuted" style={{ marginTop: 0 }}>{a.hint}</p>
+        {error && <p className="report-error" data-testid="assistant-error">{error}</p>}
+        {!data && !error && <p className="rmuted">{tr.finance.loading}</p>}
         {data && canAssign && form && (
-          <div className="fin-part" data-testid="assistant-form">
-            <label className="field"><span>{a.assistant}</span>
-              <select data-testid="assistant-staff" value={form.staffId} onChange={(e) => setForm({ ...form, staffId: e.target.value })}><option value="">{a.none}</option>{users.filter((u) => !(group.teacherIds || []).includes(u.id)).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
+          <div className="assistant-calendar" data-testid="assistant-form">
+            <div className="compact-field"><label>{a.assistant}</label>
+              <select className="rinput" data-testid="assistant-staff" value={form.staffId} onChange={(e) => setForm({ ...form, staffId: e.target.value })}><option value="">{a.none}</option>{users.filter((u) => !(group.teacherIds || []).includes(u.id)).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></div>
             {form.staffId && (
               <>
-                <label className="field"><span>{a.since}</span><input type="date" data-testid="assistant-since" value={form.since} onChange={(e) => setForm({ ...form, since: e.target.value })} /></label>
+                <div className="compact-field"><label>{a.since}</label><input className="rinput" type="date" data-testid="assistant-since" value={form.since} onChange={(e) => setForm({ ...form, since: e.target.value })} /></div>
                 {form.blocks.map((b, i) => (
-                  <div key={i} className="fin-tier" data-testid="assistant-block">
-                    <div className="fin-chips">{WEEK.map((d) => <button key={d} type="button" className="filter" data-testid={`asst-day-${d}`} data-active={b.days.includes(d)} onClick={() => toggleDay(i, d)}>{a.days[d]}</button>)}</div>
-                    <input type="time" data-testid="asst-start" value={b.start} onChange={(e) => setBlock(i, { start: e.target.value })} /><span>–</span><input type="time" data-testid="asst-end" value={b.end} onChange={(e) => setBlock(i, { end: e.target.value })} />
-                    {form.blocks.length > 1 && <button type="button" className="btn btn--ghost btn--sm" aria-label={a.removeBlock} onClick={() => setForm({ ...form, blocks: form.blocks.filter((_, j) => j !== i) })}>✕</button>}
-                  </div>
+                  <fieldset key={i} data-testid="assistant-block">
+                    <div className="assistant-group-row">
+                      {WEEK.map((d) => <label key={d} style={{ display: 'flex', gap: 4, alignItems: 'center' }}><input type="checkbox" data-testid={`asst-day-${d}`} data-active={b.days.includes(d)} checked={b.days.includes(d)} onChange={() => toggleDay(i, d)} />{a.days[d]}</label>)}
+                    </div>
+                    <div className="assistant-group-row" style={{ marginTop: 8 }}>
+                      <input className="rinput" type="time" data-testid="asst-start" value={b.start} onChange={(e) => setBlock(i, { start: e.target.value })} /><span>–</span><input className="rinput" type="time" data-testid="asst-end" value={b.end} onChange={(e) => setBlock(i, { end: e.target.value })} />
+                      {form.blocks.length > 1 && <button type="button" className="rbtn" aria-label={a.removeBlock} onClick={() => setForm({ ...form, blocks: form.blocks.filter((_, j) => j !== i) })}>✕</button>}
+                    </div>
+                  </fieldset>
                 ))}
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => setForm({ ...form, blocks: [...form.blocks, blankBlock()] })}>{a.addBlock}</button>
-                <div className="section__note">{a.notFromPackage}</div>
+                <div className="assistant-group-row"><button type="button" className="rbtn" onClick={() => setForm({ ...form, blocks: [...form.blocks, blankBlock()] })}>{a.addBlock}</button></div>
+                <p className="rmuted">{a.notFromPackage}</p>
               </>
             )}
-            <div className="panel-form__actions"><button type="button" className="btn btn--primary btn--sm" data-testid="assistant-save" disabled={busy} onClick={save}>{a.save}</button></div>
+            <div className="date-actions"><button type="button" className="rbtn rprimary" data-testid="assistant-save" disabled={busy} onClick={save}>{a.save}</button></div>
           </div>
         )}
         {data && (
           <>
-            {data.assistant && <div className="att-day__head"><b data-testid="assistant-name">{data.assistant.name}</b><Tag scheme="accent">{a.sinceTag(data.assistant.since)}</Tag></div>}
-            {!data.assistant && <div className="section__note" data-testid="assistant-none">{a.noAssistant}</div>}
+            {data.assistant && <div className="compact-field"><label>{a.assistant}</label><b data-testid="assistant-name">{data.assistant.name}</b> <small className="rmuted">{a.sinceTag(data.assistant.since)}</small></div>}
+            {!data.assistant && <p className="rmuted" data-testid="assistant-none">{a.noAssistant}</p>}
             {data.assistant && (
               <>
-                <div className="att-nav"><button type="button" className="btn btn--ghost btn--sm" aria-label={a.prev} onClick={() => go(-1)}>‹</button><b>{monthName(month, lang)} {month.slice(0, 4)}</b><button type="button" className="btn btn--ghost btn--sm" aria-label={a.next} onClick={() => go(1)}>›</button></div>
+                <div className="att-nav"><button type="button" className="rbtn" aria-label={a.prev} onClick={() => go(-1)}>‹</button><b>{monthName(month, lang)} {month.slice(0, 4)}</b><button type="button" className="rbtn" aria-label={a.next} onClick={() => go(1)}>›</button></div>
                 <AssistantSessions sessions={data.sessions} onMarked={async () => { await load(month); await onChanged?.(); }} />
-                <div className="section__title" style={{ marginTop: 8 }}>{a.students}</div>
-                <ul className="att-students" data-testid="assistant-students">
+                <h4>{a.students}</h4>
+                <ul className="lk-att lk-att--students" data-testid="assistant-students">
                   {data.students.map((s) => (
                     <li key={s.id} data-testid="assistant-student" data-student-id={s.id}>
-                      <span>{s.name}</span>
-                      <span className="att-students__tags">{s.declined && <Tag scheme="bad">{a.declined}</Tag>}<button type="button" className="btn btn--ghost btn--sm" data-testid="assistant-decline" onClick={() => decline(s)}>{s.declined ? a.comeBack : a.decline}</button></span>
+                      <span>{s.name}{s.declined && <small> · {a.declined}</small>}</span>
+                      <button type="button" className="rbtn" data-testid="assistant-decline" onClick={() => decline(s)}>{s.declined ? a.comeBack : a.decline}</button>
                     </li>
                   ))}
                 </ul>
@@ -87,6 +90,6 @@ export default function AssistantModal({ group, canAssign, onClose, onChanged })
           </>
         )}
       </div>
-    </Modal>
+    </RModal>
   );
 }

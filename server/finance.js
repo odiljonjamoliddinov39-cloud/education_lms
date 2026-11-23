@@ -7,7 +7,7 @@ import { listUsers, findById } from './store.js';
 import { groups, students, lessons, inactiveGroupIds, isOnBreak } from './entities.js';
 import { LEVELS } from './levels.js';
 import { lessonDays } from './payments.js';
-import { heldAssistantSessions } from './assistants.js';
+import { heldAssistantSessions, declinedOn } from './assistants.js';
 import { sellerEarnings, sellerCard, SELLER_CAT, conversionViewerIds, loadSales } from './sales.js';
 import * as K from './lessonKpi.js';
 import { sendXlsx } from './exportXlsx.js';
@@ -518,6 +518,7 @@ export function studentCard(studentId) {
     trialUntil: item.student.trialUntil, pauses: item.student.pauses, summary: sum_,
     packages: item.packages.map((p) => ({ id: p.id, paidAt: p.paidAt, paidAmount: p.paidAmount, lessons: p.lessons, used: p.used, lessonPrice: Math.round(p.lessonPrice), remaining: p.remaining })),
     monthLessons: item.entries.filter((e) => e.date.startsWith(thisMonth)).map((e) => ({ date: e.date, kind: e.kind })),
+    assistant: g?.assistant?.staffId ? { name: data.users.get(g.assistant.staffId)?.name || '', declined: declinedOn(s, todayIso()) } : null,
   };
 }
 

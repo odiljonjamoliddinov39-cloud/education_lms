@@ -109,12 +109,11 @@ export default function NotificationBell({ openConversation, onNavigate }) {
   const todayItems = lessonItems.filter((i) => i.date === bell?.today);
   const oldItems = lessonItems.filter((i) => i.date !== bell?.today);
   const lessonRow = (i, k) => (
-    <li key={k}>
-      <button type="button" className={`notif__item notif__lesson notif__lesson--${i.kind}`} data-testid="bell-lesson" data-kind={i.kind} onClick={() => { onNavigate?.('groups'); setOpen(false); }}>
-        <span className="notif__text"><b>{i.groupName}</b>{i.who === 'assistant' ? ` · ${la.assistant}` : ''}<br /><small>{i.start ? `${i.start}–${i.end} · ` : ''}{i.kind === 'red' && i.date !== bell.today ? la.redOld : la[i.kind]}</small></span>
-        <span className="notif__time">{i.date === bell.today ? '' : i.date.slice(5)}</span>
-      </button>
-    </li>
+    <button key={k} type="button" className={`lk-bell__item lk-bell__item--${i.kind}`} data-testid="bell-lesson" data-kind={i.kind} onClick={() => { onNavigate?.('groups'); setOpen(false); }}>
+      <span className="lk-bell__dot" />
+      <span><b>{i.groupName}</b><small>{i.who === 'assistant' ? `${la.assistant}` : la.lesson || ''}{i.start ? ` · ${i.start}–${i.end}` : ''}{i.date !== bell.today ? ` · ${i.date.slice(5)}` : ''}</small></span>
+      <em>{i.kind === 'red' && i.date !== bell.today ? la.redOld : la[i.kind]}</em>
+    </button>
   );
   return (
     <div className="notif" ref={wrapRef}>
@@ -132,9 +131,9 @@ export default function NotificationBell({ openConversation, onNavigate }) {
           </div>
           {bell && (
             <div className="notif__lessons" data-testid="bell-lessons">
-              <div className="notif__head notif__head--sub"><span>{la.today(bell.now)}</span></div>
-              {todayItems.length === 0 ? <div className="notif__empty">{la.none}</div> : <ul className="notif__list">{todayItems.map((i, k) => lessonRow(i, `t${k}`))}</ul>}
-              {oldItems.length > 0 && <><div className="notif__head notif__head--sub notif__head--red"><span>{la.old(oldItems.length)}</span></div><ul className="notif__list">{oldItems.slice(0, 8).map((i, k) => lessonRow(i, `o${k}`))}</ul></>}
+              <div className="lk-bell__head">{la.today(bell.now)}</div>
+              {todayItems.length === 0 ? <div className="notif__empty">{la.none}</div> : todayItems.map((i, k) => lessonRow(i, `t${k}`))}
+              {oldItems.length > 0 && <><div className="lk-bell__head lk-bell__head--red">{la.old(oldItems.length)}</div>{oldItems.slice(0, 8).map((i, k) => lessonRow(i, `o${k}`))}</>}
             </div>
           )}
           {items.length === 0 ? (

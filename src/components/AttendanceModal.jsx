@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
-import Modal from './Modal.jsx';
-import Tag from './Tag.jsx';
+import RModal from './finance/RModal.jsx';
 import DatePicker, { formatDay } from './DatePicker.jsx';
 import { monthName, shiftMonth, weekdayShort } from '../lib/money.js';
 
-const SCHEME = { held: 'good', missing: 'bad', today: 'accent', pending: 'neutral', moved: 'neutral' };
+const PILL = { held: 'ok', missing: 'red', today: 'today', pending: '', moved: 'moved' };
 
 // A group's lesson days for a month: which were taught, which were missed (red), which moved.
 export default function AttendanceModal({ group, onClose, onChanged }) {
@@ -36,45 +35,38 @@ export default function AttendanceModal({ group, onClose, onChanged }) {
   const go = (n) => { setData(null); load(shiftMonth(month, n)); };
 
   return (
-    <Modal title={a.title(group.name)} onClose={onClose}>
-      <div className="panel-form" data-testid="attendance-modal">
-        <div className="section__note">{a.hint}</div>
+    <RModal title={a.title(group.name)} onClose={onClose} className="kpi-modal">
+      <div data-testid="attendance-modal">
+        <p className="rmuted" style={{ marginTop: 0 }}>{a.hint}</p>
         <div className="att-nav">
-          <button type="button" className="btn btn--ghost btn--sm" aria-label={a.prev} data-testid="att-prev" onClick={() => go(-1)} disabled={!data}>‹</button>
+          <button type="button" className="rbtn" aria-label={a.prev} data-testid="att-prev" onClick={() => go(-1)} disabled={!data}>‹</button>
           <b data-testid="att-month">{month ? `${monthName(month, lang)} ${month.slice(0, 4)}` : ''}</b>
-          <button type="button" className="btn btn--ghost btn--sm" aria-label={a.next} data-testid="att-next" onClick={() => go(1)} disabled={!data}>›</button>
+          <button type="button" className="rbtn" aria-label={a.next} data-testid="att-next" onClick={() => go(1)} disabled={!data}>›</button>
         </div>
-        {!data && !error && <div className="section__note">{a.loading}</div>}
-        {error && <div className="login__error" data-testid="att-error">{error}</div>}
+        {!data && !error && <p className="rmuted">{a.loading}</p>}
+        {error && <p className="report-error" data-testid="att-error">{error}</p>}
         {data && (
           <>
-            {data.days.length === 0 && <div className="section__note">{a.noDays}</div>}
-            <ul className="att-days">
+            {data.days.length === 0 && <p className="rmuted">{a.noDays}</p>}
+            <ul className="lk-att">
               {data.days.map((d) => {
                 const canAct = d.status === 'missing' || d.status === 'today';
                 const canMove = d.status === 'missing' || d.status === 'today' || d.status === 'pending';
                 return (
-                  <li key={d.date} className="att-day" data-testid="att-day" data-date={d.date} data-status={d.status}>
-                    <div className="att-day__head">
-                      <b>{formatDay(d.date, lang)}</b>
-                      <span className="section__note">{weekdayShort(d.date, lang)}</span>
-                      <Tag scheme={SCHEME[d.status]} dot>{a.status[d.status]}</Tag>
-                      {d.movedTo && <span className="section__note">{a.movedTo(formatDay(d.movedTo, lang))}</span>}
-                      {d.movedFrom && <span className="section__note">{a.movedFrom(formatDay(d.movedFrom, lang))}</span>}
-                    </div>
-                    {(canAct || canMove) && (
-                      <div className="row-actions">
-                        {canAct && <button type="button" className="btn btn--primary btn--sm" data-testid="att-mark" disabled={Boolean(busy)} onClick={() => mark(d.date)}>{busy === `mark-${d.date}` ? a.marking : a.mark}</button>}
-                        {canMove && <button type="button" className="btn btn--ghost btn--sm" data-testid="att-move" onClick={() => { setMoving(moving === d.date ? null : d.date); setTo(''); setError(''); }}>{a.move}</button>}
-                      </div>
-                    )}
+                  <li key={d.date} className={d.status === 'missing' ? 'is-red' : ''} data-testid="att-day" data-date={d.date} data-status={d.status}>
+                    <span><b>{formatDay(d.date, lang)}</b><small>{weekdayShort(d.date, lang)}{d.movedTo ? ` · ${a.movedTo(formatDay(d.movedTo, lang))}` : ''}{d.movedFrom ? ` · ${a.movedFrom(formatDay(d.movedFrom, lang))}` : ''}</small></span>
+                    <span className={`lk-st ${PILL[d.status] ? `lk-st--${PILL[d.status]}` : ''}`}>{a.status[d.status]}</span>
+                    <span className="lk-actions">
+                      {canAct && <button type="button" className="rbtn rprimary" data-testid="att-mark" disabled={Boolean(busy)} onClick={() => mark(d.date)}>{busy === `mark-${d.date}` ? a.marking : a.mark}</button>}
+                      {canMove && <button type="button" className="rbtn" data-testid="att-move" onClick={() => { setMoving(moving === d.date ? null : d.date); setTo(''); setError(''); }}>{a.move}</button>}
+                    </span>
                     {moving === d.date && (
-                      <div className="att-move" data-testid="att-move-form">
-                        <label className="field"><span>{a.moveTo}</span><input type="date" data-testid="att-move-date" min={data.today} value={to} onChange={(e) => setTo(e.target.value)} /></label>
-                        <div className="section__note">{a.moveNote}</div>
-                        <div className="panel-form__actions">
-                          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setMoving(null)}>{a.cancel}</button>
-                          <button type="button" className="btn btn--primary btn--sm" data-testid="att-move-save" disabled={!to || Boolean(busy)} onClick={() => move(d.date)}>{a.moveSave}</button>
+                      <div className="lk-actions" style={{ display: 'grid' }} data-testid="att-move-form">
+                        <label className="compact-field"><label>{a.moveTo}</label><input className="rinput" type="date" data-testid="att-move-date" min={data.today} value={to} onChange={(e) => setTo(e.target.value)} /></label>
+                        <p className="rmuted">{a.moveNote}</p>
+                        <div className="date-actions">
+                          <button type="button" className="rbtn" onClick={() => setMoving(null)}>{a.cancel}</button>
+                          <button type="button" className="rbtn rprimary" data-testid="att-move-save" disabled={!to || Boolean(busy)} onClick={() => move(d.date)}>{a.moveSave}</button>
                         </div>
                       </div>
                     )}
@@ -82,30 +74,28 @@ export default function AttendanceModal({ group, onClose, onChanged }) {
                 );
               })}
             </ul>
-            {data.days.some((d) => d.status === 'missing') && <div className="section__note">{a.markNote}</div>}
-            <div className="section__title" style={{ marginTop: 8 }}>{a.students}</div>
-            {data.students.length === 0 && <div className="section__note">{a.noStudents}</div>}
-            <ul className="att-students" data-testid="att-students">
+            {data.days.some((d) => d.status === 'missing') && <p className="rmuted">{a.markNote}</p>}
+            <h4>{a.students}</h4>
+            {data.students.length === 0 && <p className="rmuted">{a.noStudents}</p>}
+            <ul className="lk-att lk-att--students" data-testid="att-students">
               {data.students.map((s) => (
                 <li key={s.id}>
                   <span>{s.name}</span>
-                  <span className="att-students__tags">
-                    {s.trial && <Tag scheme="accent">{a.trial}</Tag>}
-                    {s.onBreak && <Tag scheme="neutral">{a.onBreak}</Tag>}
-                    {s.debt > 0 ? <Tag scheme="bad">{a.debt(s.debt)}</Tag> : s.remaining !== null && <Tag scheme={s.remaining <= 2 ? 'bad' : 'good'}>{a.left(s.remaining)}</Tag>}
+                  <span className={`lk-st ${s.debt > 0 || (s.remaining !== null && s.remaining <= 2) ? 'lk-st--red' : s.remaining !== null ? 'lk-st--ok' : ''}`}>
+                    {s.trial ? a.trial : s.onBreak ? a.onBreak : s.debt > 0 ? a.debt(s.debt) : s.remaining !== null ? a.left(s.remaining) : ''}
                   </span>
                 </li>
               ))}
             </ul>
             {data.moves.length > 0 && (
               <>
-                <div className="section__title" style={{ marginTop: 8 }}>{a.moves}</div>
-                <ul className="att-moves">{data.moves.map((m) => <li key={m.id} className="section__note">{formatDay(m.from, lang)} → {formatDay(m.to, lang)} · {m.by}</li>)}</ul>
+                <h4>{a.moves}</h4>
+                <ul className="lk-att">{data.moves.map((m) => <li key={m.id}><small>{formatDay(m.from, lang)} → {formatDay(m.to, lang)} · {m.by}</small></li>)}</ul>
               </>
             )}
           </>
         )}
       </div>
-    </Modal>
+    </RModal>
   );
 }
