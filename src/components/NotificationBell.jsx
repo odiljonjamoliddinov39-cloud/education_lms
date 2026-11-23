@@ -43,6 +43,7 @@ export default function NotificationBell({ openConversation, onNavigate }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
   const [unread, setUnread] = useState(0);
+  const [bell, setBell] = useState(null); // today's lessons: green while running, red once ended without attendance
   const wrapRef = useRef(null);
 
   async function refresh() {
@@ -55,13 +56,17 @@ export default function NotificationBell({ openConversation, onNavigate }) {
     }
   }
 
+  async function refreshLessons() {
+    try { setBell(await api('/lesson-bell')); } catch { /* the bell keeps its last state */ }
+  }
   useEffect(() => {
-    refresh();
+    refresh(); refreshLessons();
     const id = setInterval(refresh, 15000);
-    return () => clearInterval(id);
+    const id2 = setInterval(refreshLessons, 30000);
+    return () => { clearInterval(id); clearInterval(id2); };
   }, []);
   // Also straight after any change (a change can raise a notification) and when the tab is shown again.
-  useLiveRefresh(refresh, { interval: 0 });
+  useLiveRefresh(() => { refresh(); refreshLessons(); }, { interval: 0 });
 
   useEffect(() => {
     function onClickOutside(e) {
@@ -97,11 +102,25 @@ export default function NotificationBell({ openConversation, onNavigate }) {
     }
   }
 
+  const la = tr.assistant.bell;
+  const lessonItems = bell?.items || [];
+  const lessonRed = lessonItems.some((i) => i.kind === 'red');
+  const lessonGreen = lessonItems.some((i) => i.kind === 'green');
+  const todayItems = lessonItems.filter((i) => i.date === bell?.today);
+  const oldItems = lessonItems.filter((i) => i.date !== bell?.today);
+  const lessonRow = (i, k) => (
+    <li key={k}>
+      <button type="button" className={`notif__item notif__lesson notif__lesson--${i.kind}`} data-testid="bell-lesson" data-kind={i.kind} onClick={() => { onNavigate?.('groups'); setOpen(false); }}>
+        <span className="notif__text"><b>{i.groupName}</b>{i.who === 'assistant' ? ` · ${la.assistant}` : ''}<br /><small>{i.start ? `${i.start}–${i.end} · ` : ''}{i.kind === 'red' && i.date !== bell.today ? la.redOld : la[i.kind]}</small></span>
+        <span className="notif__time">{i.date === bell.today ? '' : i.date.slice(5)}</span>
+      </button>
+    </li>
+  );
   return (
     <div className="notif" ref={wrapRef}>
       <button className="iconbtn" aria-label={no.title} onClick={() => setOpen((v) => !v)}>
         <IconBell />
-        {unread > 0 && <span className="iconbtn__dot" />}
+        {(unread > 0 || lessonRed || lessonGreen) && <span className="iconbtn__dot" data-testid="bell-dot" data-lesson={lessonRed ? 'red' : lessonGreen ? 'green' : ''} style={lessonRed ? { background: 'var(--bad)' } : lessonGreen && unread === 0 ? { background: 'var(--good)' } : undefined} />}
       </button>
       {open && (
         <div className="notif__panel">
@@ -111,6 +130,13 @@ export default function NotificationBell({ openConversation, onNavigate }) {
               <button type="button" className="notif__markall" onClick={onMarkAllRead}>{no.markAllRead}</button>
             )}
           </div>
+          {bell && (
+            <div className="notif__lessons" data-testid="bell-lessons">
+              <div className="notif__head notif__head--sub"><span>{la.today(bell.now)}</span></div>
+              {todayItems.length === 0 ? <div className="notif__empty">{la.none}</div> : <ul className="notif__list">{todayItems.map((i, k) => lessonRow(i, `t${k}`))}</ul>}
+              {oldItems.length > 0 && <><div className="notif__head notif__head--sub notif__head--red"><span>{la.old(oldItems.length)}</span></div><ul className="notif__list">{oldItems.slice(0, 8).map((i, k) => lessonRow(i, `o${k}`))}</ul></>}
+            </div>
+          )}
           {items.length === 0 ? (
             <div className="notif__empty">{no.empty}</div>
           ) : (

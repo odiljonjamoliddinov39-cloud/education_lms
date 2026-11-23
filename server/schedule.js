@@ -60,7 +60,7 @@ export function parseTimeRange(text, minutes = DEFAULT_LESSON_MINUTES) {
 const timeText = (start, end) => `${start}–${end}`;
 
 // ---------- Tashkent clock (UTC+5); SCHEDULE_NOW is a test hook ----------
-function clock() {
+export function clock() {
   const ms = (process.env.SCHEDULE_NOW ? Date.parse(process.env.SCHEDULE_NOW) : Date.now()) + 5 * 3600 * 1000;
   const d = new Date(ms);
   const date = d.toISOString().slice(0, 10);

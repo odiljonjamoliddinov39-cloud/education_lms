@@ -1516,3 +1516,11 @@ tbody tr.lesson-section, tbody tr.lesson-section:hover { background: var(--surfa
 
 .fin-leads td small, .fin-leads td .fin-good { display: block; }
 .fin-leads td .row-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+.notif__head--sub { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.notif__head--red { color: var(--bad); }
+.notif__lesson { border-left: 3px solid transparent; }
+.notif__lesson--green { border-left-color: var(--good); }
+.notif__lesson--red { border-left-color: var(--bad); }
+.notif__lesson--wait, .notif__lesson--done { border-left-color: var(--line); }
+.notif__lesson small { color: var(--muted); }

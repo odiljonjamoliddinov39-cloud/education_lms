@@ -19,7 +19,7 @@ export default function Tip({ text, as: Tag = 'div', children, ...rest }) {
   };
   useEffect(() => hide, []);
   useEffect(() => {
-    const onScroll = () => hide();
+    const onScroll = () => setTip(null); // a shown tip goes away on scroll; a pending one still comes (the pointer is still resting here)
     window.addEventListener('scroll', onScroll, true);
     return () => window.removeEventListener('scroll', onScroll, true);
   }, []);

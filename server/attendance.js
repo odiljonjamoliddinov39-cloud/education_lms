@@ -20,7 +20,7 @@ const monthOf = (d) => d.slice(0, 7);
 const validDate = (d) => typeof d === 'string' && ISO_DATE.test(d) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
 const weekday = (d) => new Date(`${d}T00:00:00Z`).getUTCDay();
 
-function markedDates(groupId, rows = lessons.list()) {
+export function markedDates(groupId, rows = lessons.list()) {
   const set = new Set();
   for (const l of rows) {
     if (l.groupId !== groupId || l.baseOnly || !l.attendance || !Object.keys(l.attendance).length) continue;
@@ -43,18 +43,19 @@ export function attendanceBlock(lesson) {
 }
 
 // Past lesson days (this month and the last) with no attendance and not moved away: the red ones.
-export function missedDays(group, rows = lessons.list()) {
+export function missedDates(group, rows = lessons.list()) {
   const today = todayIso();
   const marked = markedDates(group.id, rows);
   const movedAway = new Set(moves.list().filter((m) => m.groupId === group.id).map((m) => m.from));
   const thisMonth = today.slice(0, 7);
   const prev = new Date(Date.UTC(Number(thisMonth.slice(0, 4)), Number(thisMonth.slice(5)) - 2, 1)).toISOString().slice(0, 7);
-  let n = 0;
+  const out = [];
   for (const m of [prev, thisMonth]) {
-    for (const d of lessonDays(group, m).days) if (d < today && !marked.has(d) && !movedAway.has(d)) n += 1;
+    for (const d of lessonDays(group, m).days) if (d < today && !marked.has(d) && !movedAway.has(d)) out.push(d);
   }
-  return n;
+  return out;
 }
+export const missedDays = (group, rows) => missedDates(group, rows).length;
 
 export function registerAttendanceRoutes(app, { canManageGroup, sendMessage }) {
   const gate = [requireAuth, requirePermission('lessons')];

@@ -28,7 +28,7 @@ const bookTx = createCollection('financeTx');
 const KEY = 'financeV2';
 export const ACCOUNTS = ['cash', 'card', 'terminal'];
 export const TX_TYPES = ['salary', 'expense', 'cashin', 'withdraw', 'transfer', 'category'];
-export const MODES = ['lesson', 'payment', 'creation', 'sales', 'none'];
+export const MODES = ['lesson', 'creation', 'sales', 'none']; // "percent of payments" was folded into the lesson KPI
 const MAX_MONEY = 10_000_000_000;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -49,12 +49,13 @@ const sum = (list, f = (x) => x) => list.reduce((n, x) => n + f(x), 0);
 
 // ============================================================ settings
 const DEFAULTS = () => ({
-  cats: ['Ustozlar', 'Menejer', 'Administratsiya', 'Operator', 'Ijara'],
-  expenseCats: ['Kommunal', 'Soliq'],
+  cats: ['Ustozlar', 'Menejer', 'Administratsiya', 'Operator'],
+  expenseCats: ['Ijara', 'Kommunal', 'Soliq'],
+  rentMoved: true, // the rent used to be a salary category; on older data it is moved to the expenses once (see migrate)
   assignments: {}, // userId -> category name; the keys are the people in the report
   kpi: {}, // userId -> { mode, fixed, fixedActive, perStudent, rules, loyaltyEnabled }
   starts: {}, ends: {}, // userId -> first / last day of work
-  recurring: { Ijara: { amount: 1000, unit: 'USD', rate: 12000 } }, // category -> what is paid every month
+  recurring: { Ijara: { amount: 1000, unit: 'USD', rate: 12000 } }, // category or expense -> what is paid every month
   cashOpening: null, // { date, balances: { cash, card, terminal } }
   reportAccess: null, // who sees the general report: null until first saved (then the finance-permission roles and the manager), after that exactly this list
   closed: {}, // month -> the month's figures kept when it was closed
@@ -95,6 +96,28 @@ export function loadConfig() {
   return cfg;
 }
 export const saveConfig = (c) => setSetting(KEY, c);
+
+// Older saved data: the rent (a salary category with a monthly amount and nobody in it) becomes an expense with the same monthly
+// amount ("we usually pay"), its payments become expenses; "percent of payments" KPIs become lesson KPIs with the same rules.
+export function migrateFinance() {
+  const s = getSetting(KEY);
+  if (!s || typeof s !== 'object') return;
+  const cfg = { ...DEFAULTS(), ...s };
+  let changed = false;
+  if (!s.rentMoved) {
+    for (const cat of [...cfg.cats]) {
+      if (/^(arenda|ijara)$/i.test(cat.trim()) && !Object.values(cfg.assignments).includes(cat)) {
+        cfg.cats = cfg.cats.filter((c) => c !== cat);
+        if (!cfg.expenseCats.includes(cat)) cfg.expenseCats = [cat, ...cfg.expenseCats];
+        for (const t of bookTx.list()) if (t.type === 'category' && t.category === cat) bookTx.update(t.id, { type: 'expense' });
+      }
+    }
+    cfg.rentMoved = true; changed = true;
+  }
+  for (const k of Object.values(cfg.kpi || {})) if (k?.mode === 'payment') { k.mode = 'lesson'; k.loyaltyEnabled = Boolean(k.loyaltyEnabled); changed = true; }
+  if (changed) saveConfig(cfg);
+}
+migrateFinance();
 
 // ============================================================ periods
 // A period is from..to (inclusive days). `months` lists every calendar month it touches with the
@@ -245,24 +268,6 @@ function mainEarnings(cfg, data, ledger, userId, period) {
   if (kpi.mode === 'lesson') {
     const r = K.teacherReport({ ledger, teacherId: userId, config: { rules: toRules(kpi.rules), loyaltyEnabled: kpi.loyaltyEnabled }, inPeriod: period.has });
     amount = r.total; incomplete = r.pending; rows = r.rows; lessonsHeld = r.lessonsHeld;
-  } else if (kpi.mode === 'payment') {
-    const rules = toRules(kpi.rules);
-    for (const t of data.income) {
-      if (!period.has(t.date)) continue;
-      const g = data.gById.get(t.groupId);
-      if (!g || !(g.teacherIds || []).includes(userId)) continue;
-      const teachers = (g.teacherIds || []).filter((id) => data.users.has(id));
-      const rule = rules.find((r) => (!r.levels.length || r.levels.includes(String(g.level || '').toUpperCase())) && (!r.tariffs.length || r.tariffs.includes(g.tariffId)) && (r.unit === 'amount' ? r.amount > 0 : r.percent > 0));
-      // The payment's KPI is worked out once, then split between the group's teachers: the leftover
-      // sums go to the first teachers.
-      const total = rule ? (rule.unit === 'amount' ? Math.round(rule.amount) : Math.round((t.amount * rule.percent) / 100)) : 0;
-      const count = teachers.length || 1;
-      const index = Math.max(0, teachers.indexOf(userId));
-      const earned = Math.floor(total / count) + (index < total % count ? 1 : 0);
-      amount += earned;
-      lines.push({ date: t.date, student: t.studentName || '', group: g.name, amount: t.amount, teachers: count, percent: rule && rule.unit === 'percent' ? rule.percent : null, fixed: rule && rule.unit === 'amount' ? rule.amount : null, earned });
-    }
-    incomplete = false; // a payment outside every rule is simply not paid on
   } else if (kpi.mode === 'sales') {
     const first = (kpi.salesHistory || []).map((v) => v.from).sort()[0] || '';
     // before the operator's first rule: what they were paid by before (e.g. as a teacher), else nothing yet
@@ -337,11 +342,20 @@ export function periodFigures(cfg, data, period) {
     const planned = Math.max(recurringPlanned(cfg, cat, period), paid);
     rentRows[cat] = { planned, paid }; rentPlanned += planned; rentPaid += paid;
   }
+  // An expense we usually pay every month counts as the planned amount until it is paid (what is still due is part of the expenses).
+  const expenseRows = {};
+  let expenseDue = 0;
+  for (const name of cfg.expenseCats) {
+    const paid = sum(tx.filter((t) => t.type === 'expense' && t.category === name), (t) => t.amount);
+    const planned = recurringPlanned(cfg, name, period);
+    const due = Math.max(0, planned - paid);
+    expenseRows[name] = { paid, planned, due }; expenseDue += due;
+  }
   const otherExpenses = sum(tx.filter((t) => t.type === 'expense' && !rentCats.includes(t.category)), (t) => t.amount);
   const withdraw = sum(tx.filter((t) => t.type === 'withdraw' && t.date <= todayIso()), (t) => t.amount);
   const revenue = earned.amount + trialIncome;
-  const expenses = otherExpenses + rentPlanned;
-  return { ledger, earned, trialIncome, revenue, salary, incomplete, earnings, otherExpenses, rentRows, rentPlanned, rentPaid, expenses, withdraw, profit: incomplete ? null : revenue - salary - expenses };
+  const expenses = otherExpenses + expenseDue + rentPlanned;
+  return { ledger, earned, trialIncome, revenue, salary, incomplete, earnings, otherExpenses, expenseRows, expenseDue, rentRows, rentPlanned, rentPaid, expenses, withdraw, profit: incomplete ? null : revenue - salary - expenses };
 }
 
 export function defaultStartMonth(cfg, data) {
@@ -391,19 +405,22 @@ export function buildReport(period, cfg = loadConfig()) {
   const un = K.unearned(f.ledger);
   const tx = liveTx().filter((t) => period.has(t.date));
 
+  const memo = new Map();
   const catRows = cfg.cats.map((name) => {
     const rent = isRentCat(cfg, name);
     const members = Object.entries(cfg.assignments).filter(([, c]) => c === name).map(([userId]) => {
       const e = f.earnings.get(userId);
       const u = data.users.get(userId);
       const given = sum(liveTx().filter((t) => t.staffId === userId && salaryInPeriod(t, period)), (t) => t.amount);
-      return { userId, name: u?.name || '—', email: u?.email || '', mode: e.mode, calculated: e.earned, given, incomplete: e.incomplete, missing: e.missing };
+      const carry = period.wholeMonth ? salaryCarryInto(cfg, data, userId, period.month, memo) : 0;
+      return { userId, name: u?.name || '—', email: u?.email || '', mode: e.mode, calculated: e.earned, given, carry, due: e.missing ? 0 : Math.max(0, e.earned - given - carry), incomplete: e.incomplete, missing: e.missing };
     });
     const given = rent ? f.rentRows[name].paid : sum(members, (m) => m.given) + sum(tx.filter((t) => t.type === 'category' && t.category === name), (t) => t.amount);
     const calculated = rent ? f.rentRows[name].planned : sum(members, (m) => m.calculated);
-    return { name, rent, calculated, given, members, incomplete: members.some((m) => m.incomplete), recurring: cfg.recurring[name] || null };
+    const due = rent ? Math.max(0, calculated - given) : sum(members, (m) => m.due);
+    return { name, rent, calculated, given, due, members, incomplete: members.some((m) => m.incomplete), recurring: cfg.recurring[name] || null };
   });
-  const expenseRows = cfg.expenseCats.map((name) => ({ name, given: sum(tx.filter((t) => t.type === 'expense' && t.category === name), (t) => t.amount) }));
+  const expenseRows = cfg.expenseCats.map((name) => ({ name, given: f.expenseRows[name].paid, due: f.expenseRows[name].due, monthly: cfg.recurring[name] ? Math.round(cfg.recurring[name].amount * (cfg.recurring[name].unit === 'USD' ? cfg.recurring[name].rate || 0 : 1)) : 0, recurring: cfg.recurring[name] || null }));
 
   const carry = period.wholeMonth ? carryOver(cfg, data, period.month) : 0;
   const left = f.profit === null || carry === null ? null : carry + f.profit - f.withdraw;
@@ -412,8 +429,8 @@ export function buildReport(period, cfg = loadConfig()) {
     period: { from: period.from, to: period.to, interim: period.interim, wholeMonth: period.wholeMonth, month: period.month, asOf: period.asOf },
     revenue: { expected, collected, discounts, byAccount },
     cash,
-    salaries: { calculated: sum(catRows, (c) => c.calculated), given: sum(catRows, (c) => c.given), cats: catRows },
-    expenses: { given: sum(expenseRows, (e) => e.given), items: expenseRows },
+    salaries: { calculated: sum(catRows, (c) => c.calculated), given: sum(catRows, (c) => c.given), due: sum(catRows, (c) => c.due), cats: catRows },
+    expenses: { given: sum(expenseRows, (e) => e.given), due: sum(expenseRows, (e) => e.due), items: expenseRows },
     result: {
       unearned: { lessons: un.lessons, amount: un.amount }, debt: { lessons: un.debtLessons, amount: un.debtAmount },
       earnedRevenue: f.earned.amount, trialIncome: f.trialIncome, lateLessons: f.earned.lateLessons, lateAmount: f.earned.lateAmount,
@@ -426,6 +443,25 @@ export function buildReport(period, cfg = loadConfig()) {
   };
 }
 
+// ---- salary paid ahead: money given over what a month earned is taken off the next month's salary, and carries on if still more.
+const salaryPaidFor = (userId, month) => sum(liveTx().filter((t) => t.type === 'salary' && t.staffId === userId && t.date <= todayIso() && salaryMonthOf(t) === month), (t) => t.amount);
+const firstSalaryMonth = (userId) => liveTx().filter((t) => t.type === 'salary' && t.staffId === userId).map(salaryMonthOf).sort()[0] || null;
+function salaryCarryInto(cfg, data, userId, month, memo = new Map()) {
+  const first = firstSalaryMonth(userId);
+  if (!first || month <= first) return 0;
+  const key = `${userId}|${month}`;
+  if (memo.has(key)) return memo.get(key);
+  const prev = prevMonth(month);
+  const got = salaryPaidFor(userId, prev) + salaryCarryInto(cfg, data, userId, prev, memo);
+  let carry = 0;
+  if (got) {
+    const e = memberEarnings(cfg, data, ledgerAt(data, monthPeriod(prev).asOf), userId, monthPeriod(prev));
+    if (!e.incomplete) carry = Math.max(0, Math.round(got - e.earned));
+  }
+  memo.set(key, carry);
+  return carry;
+}
+
 // ============================================================ a person's report
 export function memberReport(userId, period, cfg = loadConfig(), opts = {}) {
   const data = readData();
@@ -434,17 +470,15 @@ export function memberReport(userId, period, cfg = loadConfig(), opts = {}) {
   const u = data.users.get(userId);
   const paidRows = liveTx().filter((t) => t.staffId === userId && salaryInPeriod(t, period));
   const paid = sum(paidRows, (t) => t.amount);
+  // Paid ahead in the months before: only when the period starts on the 1st (a month, or a range from the 1st).
   let advance = 0; let advanceRows = [];
-  if (period.wholeMonth) {
-    const prior = prevMonth(period.month);
-    advanceRows = liveTx().filter((t) => t.type === 'salary' && t.staffId === userId && t.date <= todayIso() && salaryMonthOf(t) === prior);
-    const priorPaid = sum(advanceRows, (t) => t.amount);
-    if (priorPaid && !e.missing && cfg.kpi[userId].mode === 'none') {
-      const prev = memberEarnings(cfg, data, ledgerAt(data, monthPeriod(prior).asOf), userId, monthPeriod(prior));
-      if (!prev.incomplete) advance = Math.max(0, priorPaid - prev.earned);
-    }
+  const firstMonth = period.months[0]?.month;
+  if (firstMonth && period.from === `${firstMonth}-01`) {
+    advance = salaryCarryInto(cfg, data, userId, firstMonth);
+    advanceRows = liveTx().filter((t) => t.type === 'salary' && t.staffId === userId && t.date <= todayIso() && salaryMonthOf(t) === prevMonth(firstMonth));
   }
   const balance = e.earned - paid - advance;
+  const monthPast = period.wholeMonth && monthEnd(period.month) < todayIso();
   return {
     userId, name: u?.name || '—', email: u?.email || '', cat: cfg.assignments[userId] || '', member: userId in cfg.assignments,
     start: cfg.starts[userId] || '', end: cfg.ends[userId] || '', kpi: cfg.kpi[userId] || null,
@@ -453,7 +487,8 @@ export function memberReport(userId, period, cfg = loadConfig(), opts = {}) {
     assistant: e.assistant || null,
     fixed: e.fixed, kpiTotal: e.kpi, total: e.earned, incomplete: e.incomplete, missing: e.missing, mode: e.mode, lessonsHeld: e.lessonsHeld, rows: e.rows, lines: e.lines || [],
     payments: paidRows.map((t) => ({ id: t.id, date: t.date, amount: t.amount, salaryMonth: salaryMonthOf(t) })).sort((a, b) => a.date.localeCompare(b.date)),
-    paid, advance, balance, closed: period.wholeMonth && !e.incomplete && balance === 0 && paid + advance > 0,
+    paid, advance, balance, monthPast, carryOut: monthPast && balance < 0 ? -balance : 0,
+    closed: period.wholeMonth && !e.incomplete && (balance === 0 || (balance < 0 && monthPast)) && paid + advance > 0,
   };
 }
 
@@ -547,13 +582,13 @@ function checkRules(list, label = 'A person') {
 
 export function validateKpi(raw, prev = null) {
   const k = raw && typeof raw === 'object' ? raw : {};
-  const mode = MODES.includes(k.mode) ? k.mode : 'none';
+  const mode = MODES.includes(k.mode) ? k.mode : k.mode === 'payment' ? 'lesson' : 'none';
   const fixed = wholeMoney(k.fixed ?? 0, 'The fixed salary');
   if (fixed.error) return { error: fixed.error };
   const perStudent = wholeMoney(k.perStudent ?? 0, 'The amount per student');
   if (perStudent.error) return { error: perStudent.error };
   let rules = [];
-  if (mode === 'lesson' || mode === 'payment') { const r = checkRules(k.rules); if (r.error) return { error: r.error }; rules = r.rules; }
+  if (mode === 'lesson') { const r = checkRules(k.rules); if (r.error) return { error: r.error }; rules = r.rules; }
   // The assistant's pay (extra to the main KPI): which sessions count, loyalty bonus, rates by tariff and level.
   let assistant = {};
   if (k.assistantEnabled) {
@@ -719,6 +754,16 @@ export function registerFinanceRoutes(app) {
   });
 
   // ---- expense kinds
+  app.put('/api/finance/expense-cats/:name/recurring', ...general, (req, res) => {
+    const cfg = loadConfig(); const name = req.params.name;
+    if (!cfg.expenseCats.includes(name)) return res.status(404).json({ error: 'Expense not found' });
+    const amount = Number(req.body?.amount); const unit = req.body?.unit === 'USD' ? 'USD' : 'UZS';
+    const rate = unit === 'USD' ? Number(req.body?.rate) : 1;
+    if (!Number.isFinite(amount) || amount < 0) return bad(res, 'Enter the monthly amount');
+    if (amount > 0 && (!Number.isFinite(rate) || rate < 1 || !Number.isSafeInteger(Math.round(amount * rate)))) return bad(res, 'Enter the rate: how many UZS is 1 USD');
+    if (amount === 0) delete cfg.recurring[name]; else cfg.recurring[name] = { amount, unit, rate };
+    saveConfig(cfg); res.json({ recurring: cfg.recurring });
+  });
   app.post('/api/finance/expense-cats', ...general, (req, res) => {
     const name = clean(req.body?.name, 40); const cfg = loadConfig();
     if (!name) return bad(res, 'An expense needs a name');
@@ -731,13 +776,14 @@ export function registerFinanceRoutes(app) {
     if (!name) return bad(res, 'An expense needs a name');
     if (cfg.expenseCats.some((c) => c !== old && norm(c) === norm(name))) return bad(res, 'This expense already exists');
     cfg.expenseCats = cfg.expenseCats.map((c) => (c === old ? name : c));
+    if (cfg.recurring[old]) { cfg.recurring[name] = cfg.recurring[old]; delete cfg.recurring[old]; }
     for (const t of bookTx.list()) if (t.type === 'expense' && t.category === old) bookTx.update(t.id, { category: name });
     saveConfig(cfg); res.json({ expenseCats: cfg.expenseCats });
   });
   app.delete('/api/finance/expense-cats/:name', ...general, (req, res) => {
     const cfg = loadConfig();
     if (!cfg.expenseCats.includes(req.params.name)) return res.status(404).json({ error: 'Expense not found' });
-    cfg.expenseCats = cfg.expenseCats.filter((c) => c !== req.params.name); saveConfig(cfg); res.status(204).end();
+    cfg.expenseCats = cfg.expenseCats.filter((c) => c !== req.params.name); delete cfg.recurring[req.params.name]; saveConfig(cfg); res.status(204).end();
   });
 
   // ---- people in the report

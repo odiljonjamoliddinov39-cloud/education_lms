@@ -70,7 +70,7 @@ export default function Finance() {
       {menu?.kind === kind && menu.name === name && (
         <div className="fin-menu__list" role="menu">
           <button type="button" data-testid="menu-edit" onClick={() => { setMenu(null); setModal({ kind: 'rename', what: kind, name }); }}>{f.menu.edit}</button>
-          {kind === 'cat' && <button type="button" data-testid="menu-recurring" onClick={() => { setMenu(null); setModal({ kind: 'recurring', name }); }}>{f.menu.recurring}</button>}
+          <button type="button" data-testid="menu-recurring" onClick={() => { setMenu(null); setModal({ kind: 'recurring', name, what: kind }); }}>{f.menu.recurring}</button>
           <button type="button" data-testid="menu-remove" onClick={() => { setMenu(null); setConfirm({ kind, name }); }}>{f.menu.remove}</button>
         </div>
       )}
@@ -124,15 +124,15 @@ export default function Finance() {
           </div>
 
           <div className="fin-box" data-testid="obligations-box">
-            <div className="fin-row fin-head"><span className="fin-row__label">{f.obl.kind}</span><span className="fin-row__due">{f.obl.calculated}</span><span className="fin-row__val">{f.obl.given}</span><span className="fin-row__menu" /></div>
-            <div className="fin-row"><button type="button" className="fin-caret" aria-label="toggle" data-testid="toggle-salary" onClick={() => setOpen({ ...open, salary: !open.salary })}>{open.salary ? '▾' : '▸'}</button><b className="fin-row__label">{f.obl.salaries}</b><span className="fin-row__due" data-label={f.obl.calculated} data-testid="salaries-calculated">{money(r.salaries.calculated, unit)}</span><b className="fin-row__val" data-label={f.obl.given} data-testid="salaries-given">{money(r.salaries.given, unit)}</b><span className="fin-row__menu" /></div>
+            <div className="fin-row fin-head"><span className="fin-row__label">{f.obl.kind}</span><span className="fin-row__due">{f.obl.due}</span><span className="fin-row__val">{f.obl.given}</span><span className="fin-row__menu" /></div>
+            <div className="fin-row"><button type="button" className="fin-caret" aria-label="toggle" data-testid="toggle-salary" onClick={() => setOpen({ ...open, salary: !open.salary })}>{open.salary ? '▾' : '▸'}</button><b className="fin-row__label">{f.obl.salaries}</b><span className="fin-row__due" data-label={f.obl.due} data-testid="salaries-calculated">{money(r.salaries.due, unit)}</span><b className="fin-row__val" data-label={f.obl.given} data-testid="salaries-given">{money(r.salaries.given, unit)}</b><span className="fin-row__menu" /></div>
             {open.salary && (
               <div className="fin-group">
                 {r.salaries.cats.map((c) => (
                   <div key={c.name}>
                     <div className="fin-row" data-testid="cat-row" data-cat={c.name}>
                       <button type="button" className="fin-link fin-row__label" data-testid="cat-link" onClick={() => { setCatName(c.name); setView('category'); }}>{c.name} <span>›</span>{c.rent && <small>{f.obl.recurringTag}</small>}</button>
-                      <span className="fin-row__due" data-label={f.obl.calculated} data-testid="cat-calculated">{money(c.calculated, unit)}{c.incomplete && <small>{f.obl.kpiMissing}</small>}</span>
+                      <span className="fin-row__due" data-label={f.obl.due} data-testid="cat-calculated">{money(c.due, unit)}{c.incomplete && <small>{f.obl.kpiMissing}</small>}</span>
                       <span className="fin-row__val" data-label={f.obl.given}>{money(c.given, unit)}</span>
                       <span className="fin-row__menu">{itemMenu('cat', c.name, c.rent)}</span>
                     </div>
@@ -142,12 +142,12 @@ export default function Finance() {
                 <button type="button" className="fin-add" data-testid="add-category" onClick={() => setModal({ kind: 'addCat' })}>{f.obl.addCategory}</button>
               </div>
             )}
-            <div className="fin-row"><button type="button" className="fin-caret" aria-label="toggle" data-testid="toggle-expenses" onClick={() => setOpen({ ...open, expenses: !open.expenses })}>{open.expenses ? '▾' : '▸'}</button><b className="fin-row__label">{f.obl.expenses}</b><span className="fin-row__due" /><b className="fin-row__val" data-label={f.obl.given} data-testid="expenses-given">{money(r.expenses.given, unit)}</b><span className="fin-row__menu" /></div>
+            <div className="fin-row"><button type="button" className="fin-caret" aria-label="toggle" data-testid="toggle-expenses" onClick={() => setOpen({ ...open, expenses: !open.expenses })}>{open.expenses ? '▾' : '▸'}</button><b className="fin-row__label">{f.obl.expenses}</b><span className="fin-row__due" data-label={f.obl.due} data-testid="expenses-due">{money(r.expenses.due, unit)}</span><b className="fin-row__val" data-label={f.obl.given} data-testid="expenses-given">{money(r.expenses.given, unit)}</b><span className="fin-row__menu" /></div>
             {open.expenses && (
               <div className="fin-group">
                 {r.expenses.items.map((e) => (
                   <div key={e.name}>
-                    <div className="fin-row" data-testid="expense-row" data-name={e.name}><span className="fin-row__label">{e.name}</span><span className="fin-row__due" /><span className="fin-row__val" data-label={f.obl.given}>{money(e.given, unit)}</span><span className="fin-row__menu">{itemMenu('expense', e.name)}</span></div>
+                    <div className="fin-row" data-testid="expense-row" data-name={e.name}><span className="fin-row__label">{e.name}{e.monthly > 0 && <small data-testid="expense-usually">{f.obl.usually(money(e.monthly, unit))}</small>}</span><span className="fin-row__due" data-label={f.obl.due} data-testid="expense-due">{e.monthly > 0 ? money(e.due, unit) : ''}</span><span className="fin-row__val" data-label={f.obl.given}>{money(e.given, unit)}</span><span className="fin-row__menu">{itemMenu('expense', e.name)}</span></div>
                     {confirmBox('expense', e.name)}
                   </div>
                 ))}
@@ -163,7 +163,7 @@ export default function Finance() {
             <Tip className="fin-row fin-shade" data-testid="row-profit" text={res.profit === null ? f.result.incomplete : f.result.profitTip(money(res.earnedRevenue + res.trialIncome, unit), money(res.salary, unit), money(res.expenses, unit), res.lateLessons ? f.result.lateTip(res.lateLessons, money(res.lateAmount, unit)) : '')}>
               <b className="fin-row__label">{f.result.profit}{res.incomplete && <small>{f.result.incomplete}</small>}</b><span className="fin-row__due" /><b className="fin-row__val" data-testid="profit" style={red(res.profit)}>{res.profit === null ? '—' : money(res.profit, unit)}</b></Tip>
             <div className="fin-row" data-testid="row-withdrawn"><span className="fin-row__label">{f.result.withdrawn}</span><span className="fin-row__due" /><span className="fin-row__val" data-testid="withdrawn">{money(res.withdraw, unit)}</span></div>
-            <div className="fin-row fin-shade" data-testid="row-left"><b className="fin-row__label">{f.result.left}<small>{f.result.leftNote(res.carry ? money(res.carry, unit) : '')}</small></b><span className="fin-row__due" /><b className="fin-row__val" data-testid="left" style={red(res.left)}>{res.left === null ? '—' : money(res.left, unit)}</b></div>
+            <div className="fin-row fin-shade" data-testid="row-left"><b className="fin-row__label">{f.result.left}<small>{r.period.wholeMonth ? f.result.leftNote(res.carry ? money(res.carry, unit) : '') : f.result.rangeNote}</small></b><span className="fin-row__due" /><b className="fin-row__val" data-testid="left" style={red(res.left)}>{res.left === null ? '—' : money(res.left, unit)}</b></div>
           </div>
           {r.canClose && (
             <div className="fin-close" data-testid="close-month">
@@ -181,7 +181,7 @@ export default function Finance() {
       {modal?.kind === 'addCat' && <NameModal title={f.name.addCategory} saveLabel={f.name.add} onSubmit={(name) => api('/finance/cats', { method: 'POST', body: { name } }).then(refreshAll)} onClose={() => setModal(null)} />}
       {modal?.kind === 'addExpense' && <NameModal title={f.name.addExpense} saveLabel={f.name.add} onSubmit={(name) => api('/finance/expense-cats', { method: 'POST', body: { name } }).then(refreshAll)} onClose={() => setModal(null)} />}
       {modal?.kind === 'rename' && <NameModal title={f.name.rename} initial={modal.name} onSubmit={(name) => api(`/finance/${modal.what === 'cat' ? 'cats' : 'expense-cats'}/${encodeURIComponent(modal.name)}`, { method: 'PATCH', body: { name } }).then(refreshAll)} onClose={() => setModal(null)} />}
-      {modal?.kind === 'recurring' && <RecurringModal category={modal.name} current={cfgData?.cfg?.recurring?.[modal.name]} onClose={() => setModal(null)} onSaved={refreshAll} />}
+      {modal?.kind === 'recurring' && <RecurringModal category={modal.name} kind={modal.what} current={cfgData?.cfg?.recurring?.[modal.name]} onClose={() => setModal(null)} onSaved={refreshAll} />}
       {modal?.kind === 'access' && <AccessModal meId={user?.id} onClose={() => setModal(null)} onSaved={refreshAll} />}
       {modal?.kind === 'opening' && <OpeningModal current={cfgData?.cfg?.cashOpening} startMonth={cfgData?.cfg?.startMonth} onClose={() => setModal(null)} onSaved={refreshAll} />}
       {modal?.kind === 'connections' && <IntegrationsModal onClose={() => setModal(null)} />}

@@ -20,7 +20,8 @@ export default function MemberCard({ data, canEdit, onKpi, onRemove, onStudent, 
   if (r.paid || r.advance) {
     if (r.incomplete) status.push(<small key="b">{m.kpiWaiting}</small>);
     else if (r.balance > 0) status.push(<small key="b">{m.balance(money(r.balance, f.money))}</small>);
-    else if (r.balance < 0) status.push(<small key="b" className="fin-bad">{m.overpaid(money(-r.balance, f.money))}</small>);
+    else if (r.balance < 0 && r.carryOut) { status.push(<small key="b" className="fin-good">{m.closed}</small>); status.push(<small key="c" data-testid="carry-out">{m.carryOut(money(r.carryOut, f.money))}</small>); }
+    else if (r.balance < 0) status.push(<small key="b" className="fin-bad" data-testid="overpaid">{m.overpaid(money(-r.balance, f.money))}</small>);
     else if (r.closed) status.push(<small key="b" className="fin-good">{m.closed}</small>);
   }
   return (

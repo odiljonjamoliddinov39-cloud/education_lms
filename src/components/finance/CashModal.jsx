@@ -24,6 +24,23 @@ export default function CashModal({ type, report, onClose, onSaved }) {
   const limit = report?.withdrawLimit;
   const selected = members.find((m) => m.userId === form.staffId);
   useEffect(() => { setConfirmed(false); }, [form.amount]);
+  // Paying a salary: the amount still due for that month is suggested (and can be changed).
+  const [suggest, setSuggest] = useState(null);
+  const [auto, setAuto] = useState(true);
+  useEffect(() => {
+    if (type !== 'salary' || !form.staffId) { setSuggest(null); return undefined; }
+    const m = form.salaryMonth || thisMonth();
+    const [y, mm] = m.split('-').map(Number);
+    const last = `${m}-${String(new Date(Date.UTC(y, mm, 0)).getUTCDate()).padStart(2, '0')}`;
+    let live = true;
+    api(`/finance/member/${form.staffId}?from=${m}-01&to=${last}`).then((r) => {
+      if (!live) return;
+      const due = r.incomplete ? 0 : Math.max(0, Math.round(r.balance));
+      setSuggest({ month: m, due, paid: r.paid, advance: r.advance, incomplete: r.incomplete });
+      setForm((x) => (auto || !x.amount ? { ...x, amount: due ? String(due) : '' } : x));
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [type, form.staffId, form.salaryMonth]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function submit(e) {
     e.preventDefault();
@@ -57,7 +74,7 @@ export default function CashModal({ type, report, onClose, onSaved }) {
         )}
         <div className="panel-form__grid">
           {type !== 'salary' && <label className="field"><span>{c.date}</span><input type="date" required value={form.date} onChange={(e) => set('date', e.target.value)} /></label>}
-          <label className="field"><span>{c.amount}</span><input type="number" min="1" step="1" required data-testid="cash-amount" value={form.amount} onChange={(e) => set('amount', e.target.value)} autoFocus /></label>
+          <label className="field"><span>{c.amount}</span><input type="number" min="1" step="1" required data-testid="cash-amount" value={form.amount} onChange={(e) => { setAuto(false); set('amount', e.target.value); }} autoFocus /></label>
           {type === 'salary' && (
             <>
               <label className="field" style={{ gridColumn: 'span 2' }}><span>{c.staff}</span>
@@ -65,7 +82,7 @@ export default function CashModal({ type, report, onClose, onSaved }) {
                   <option value="">{c.pickStaff}</option>
                   {members.map((m) => <option key={m.userId} value={m.userId}>{m.name} · {m.cat}</option>)}
                 </select>
-                {selected && <span className="section__note">{c.remaining} · {money(Math.max(0, selected.calculated - selected.given), f.money)}</span>}
+                {suggest && <span className="section__note" data-testid="salary-suggest">{suggest.incomplete ? c.suggestUnknown(suggest.month) : c.suggest(suggest.month, money(suggest.due, f.money), suggest.paid ? money(suggest.paid, f.money) : '', suggest.advance ? money(suggest.advance, f.money) : '')}</span>}
               </label>
               <label className="field" style={{ gridColumn: 'span 2' }}><span>{c.salaryMonth}</span><input type="month" value={form.salaryMonth} placeholder={thisMonth()} onChange={(e) => set('salaryMonth', e.target.value)} /><span className="section__note">{c.salaryMonthHint}</span></label>
             </>

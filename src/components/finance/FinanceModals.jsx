@@ -7,14 +7,14 @@ import { money, initials } from '../../lib/financeUtil.js';
 import { thisDate } from '../../lib/money.js';
 
 // ---- "We usually pay": a monthly amount for a category (rent, in UZS or in USD at a rate)
-export function RecurringModal({ category, current, onClose, onSaved }) {
+export function RecurringModal({ category, kind = 'cat', current, onClose, onSaved }) {
   const { tr } = useLanguage();
   const f = tr.finance; const r = f.recurring;
   const [form, setForm] = useState({ amount: current?.amount ?? '', unit: current?.unit || 'UZS', rate: current?.rate || '' });
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   async function submit(e) {
     e.preventDefault(); if (busy) return; setBusy(true); setError('');
-    try { await api(`/finance/cats/${encodeURIComponent(category)}/recurring`, { method: 'PUT', body: { amount: Number(form.amount) || 0, unit: form.unit, rate: Number(form.rate) || 0 } }); await onSaved?.(); onClose(); }
+    try { await api(`/finance/${kind === 'expense' ? 'expense-cats' : 'cats'}/${encodeURIComponent(category)}/recurring`, { method: 'PUT', body: { amount: Number(form.amount) || 0, unit: form.unit, rate: Number(form.rate) || 0 } }); await onSaved?.(); onClose(); }
     catch (err) { setError(err instanceof ApiError ? err.message : f.errorGeneric); setBusy(false); }
   }
   return (
