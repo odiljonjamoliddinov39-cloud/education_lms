@@ -2,7 +2,8 @@ import { registerPlanBookRoutes } from './planBooks.js';
 import { registerPlanRoutes } from './planCollections.js';
 import { registerPaymentRoutes, todayIso } from './payments.js';
 import { registerArchiveRoutes } from './archive.js';
-import { registerFinanceRoutes, loadConfig as loadFinanceConfig } from './finance.js';
+import { registerAttendanceRoutes, attendanceBlock, missedDays } from './attendance.js';
+import { registerFinanceRoutes, loadConfig as loadFinanceConfig, accessIds as financeAccessIds } from './finance.js';
 import { LEVELS } from './levels.js';
 import { registerScheduleRoutes } from './schedule.js';
 import { registerLessonBaseRoutes, applyBaseToGroup, removeUnusedBaseLessons, lessonBases, buildBasesOnceAtStartup } from './lessonBases.js';
@@ -144,8 +145,8 @@ if (listUsers().length === 0) {
 }
 
 // ---------- Auth ----------
-// The role a signed-in person gets, plus what the Finance section grants per person: the general report
-// for the people listed under "Permissions" there, and "Hisobot" (their own report) for anyone in the report.
+// The role a signed-in person gets, with the two Finance pages decided per person: the general report only for the
+// people attached under "Permissions" there, "Report" (their own salary) for every staff member.
 function effectiveRole(user) {
   const role = getRole(user.role);
   if (!role) return null;
@@ -154,8 +155,9 @@ function effectiveRole(user) {
     ...role,
     permissions: {
       ...role.permissions,
-      finance: Boolean(role.permissions?.finance) || fin.reportAccess.includes(user.id),
-      report: user.id in fin.assignments || Boolean(role.permissions?.finance) || fin.reportAccess.includes(user.id),
+      // The general report is only for the people attached to it; "Report" (a person's own) is for everyone.
+      finance: financeAccessIds(fin).includes(user.id),
+      report: true,
     },
   };
 }
@@ -410,6 +412,8 @@ function withStudentCount(group) {
     ...group, studentCount: here.filter((s) => !s.isTrial).length, trialCount: here.filter((s) => s.isTrial).length, teacherNames,
     enabled: group.enabled !== false, activeFrom: group.activeFrom || '', activeTo: group.activeTo || '',
     isActive: status.active, inactiveReason: status.reason,
+    // past lesson days still waiting for attendance (shown red on the group card)
+    missedDays: status.active ? missedDays(group) : 0,
   };
 }
 
@@ -485,6 +489,7 @@ registerPaymentRoutes(app, {
 registerArchiveRoutes(app, { canManageGroup });
 registerLessonBaseRoutes(app, { canManageGroup });
 registerFinanceRoutes(app);
+registerAttendanceRoutes(app, { canManageGroup, sendMessage });
 buildBasesOnceAtStartup();
 registerScheduleRoutes(app, { isScopedToOwnGroups, assignedGroupIds, canManageGroup });
 
@@ -1349,6 +1354,8 @@ app.patch('/api/lessons/:id/attendance/:studentId', requireAuth, requirePermissi
   if (!lesson) return res.status(404).json({ error: 'Lesson not found' });
   if (!canManageGroup(req, lesson.groupId)) return res.status(403).json({ error: 'You are not assigned to this group' });
   if (!students.get(req.params.studentId)) return res.status(404).json({ error: 'Student not found' });
+  const blocked = attendanceBlock(lesson);
+  if (blocked) return res.status(409).json({ error: blocked });
 
   const attendance = { ...(lesson.attendance || {}) };
   const present = Boolean(req.body?.present);

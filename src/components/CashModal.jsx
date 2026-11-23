@@ -15,7 +15,10 @@ export default function CashModal({ student, account, settings, onClose, onSaved
   const c = tr.payments.cash;
   const status = tr.payments.status;
   const key = useRef(newKey());
-  const [form, setForm] = useState({ amount: '', method: 'cash', receiptUrl: '', note: '' });
+  const [form, setForm] = useState({ amount: '', method: 'cash', account: '', receiptUrl: '', note: '' });
+  // Which cash the money goes into; until chosen it follows the method (transfer → card, card → terminal).
+  const autoAccount = form.method === 'transfer' ? 'card' : form.method === 'card' ? 'terminal' : 'cash';
+  const accountValue = form.account || autoAccount;
   const [plan, setPlan] = useState(null);
   const [history, setHistory] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -50,7 +53,7 @@ export default function CashModal({ student, account, settings, onClose, onSaved
     if (busy) return;
     setError(''); setBusy(true);
     try {
-      await api('/payments/transactions', { method: 'POST', body: { ...form, amount, studentId: student.id, idempotencyKey: key.current } });
+      await api('/payments/transactions', { method: 'POST', body: { ...form, account: accountValue, amount, studentId: student.id, idempotencyKey: key.current } });
       await onSaved?.();
       onClose();
     } catch (err) {
@@ -100,6 +103,12 @@ export default function CashModal({ student, account, settings, onClose, onSaved
                 <span>{c.method}</span>
                 <select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}>
                   {Object.entries(c.methods).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                </select>
+              </label>
+              <label className="field">
+                <span>{c.account}</span>
+                <select data-testid="cash-account" value={accountValue} onChange={(e) => setForm({ ...form, account: e.target.value })}>
+                  {['cash', 'card', 'terminal'].map((a) => <option key={a} value={a}>{tr.finance.accounts[a]}</option>)}
                 </select>
               </label>
               <label className="field" style={{ gridColumn: 'span 2' }}>

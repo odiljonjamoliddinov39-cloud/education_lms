@@ -24,6 +24,7 @@ const cashTx = createCollection('cashTransactions');
 
 const CURRENCIES = ['UZS', 'USD', 'RUB'];
 const METHODS = ['cash', 'card', 'transfer', 'other'];
+const CASH_ACCOUNTS = ['cash', 'card', 'terminal'];
 const MODES = ['legacy', 'new'];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -529,7 +530,7 @@ export function registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupI
   });
 
   app.post('/api/payments/transactions', requireAuth, writeGuard, async (req, res) => {
-    const { studentId, amount, method, receiptUrl, note, idempotencyKey } = req.body || {};
+    const { studentId, amount, method, receiptUrl, note, idempotencyKey, account } = req.body || {};
     const key = String(idempotencyKey || '').trim();
     if (!key || key.length > 100) return res.status(400).json({ error: 'idempotencyKey is required' });
     // A repeated request (double click, retry) returns the first entry
@@ -544,6 +545,9 @@ export function registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupI
     if (!Number.isSafeInteger(sum) || sum < 1 || sum > MAX_MONEY) return res.status(400).json({ error: 'Amount must be a whole number greater than 0' });
     const how = method || 'cash';
     if (!METHODS.includes(how)) return res.status(400).json({ error: `method must be one of: ${METHODS.join(', ')}` });
+    // Which cash the money went into: cash, card or terminal. Not said: worked out from the method.
+    if (account !== undefined && account !== '' && !CASH_ACCOUNTS.includes(account)) return res.status(400).json({ error: `account must be one of: ${CASH_ACCOUNTS.join(', ')}` });
+    const cashAccount = CASH_ACCOUNTS.includes(account) ? account : how === 'transfer' ? 'card' : how === 'card' ? 'terminal' : 'cash';
     const url = String(receiptUrl || '').trim();
     if (url ? !isHttpUrl(url) : paymentSettings().requireReceipt) return res.status(400).json({ error: url ? 'Enter a valid receipt link' : 'A receipt link is required' });
 
@@ -555,7 +559,7 @@ export function registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupI
 
     const row = cashTx.create({
       studentId: student.id, studentName: student.name, groupId: student.groupId,
-      amount: sum, currency: block.acc.currency, method: how, receiptUrl: url,
+      amount: sum, currency: block.acc.currency, method: how, account: cashAccount, receiptUrl: url,
       note: String(note || '').trim().slice(0, 300),
       actorId: req.auth.sub, actorName: actorName(req), idempotencyKey: key, createdDate: ctx.today,
       lessons: plan.lessons, dueBefore: student.dueDate, dueAfter: plan.newDue,

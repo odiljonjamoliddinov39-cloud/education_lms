@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useLanguage } from '../../i18n/LanguageContext.jsx';
 import Tag from '../Tag.jsx';
 import { money, kpiSummary, initials } from '../../lib/financeUtil.js';
+import { IconEye, IconEyeOff } from '../icons.jsx';
 
 // One person's salary: fixed part, KPI, total and what was paid, then the students behind the KPI.
 // `canEdit` adds the menu (salary/KPI settings, remove from the report).
@@ -46,13 +47,13 @@ export default function MemberCard({ data, canEdit, onKpi, onRemove, onStudent }
       </div>
       <div className="fin-summary table-cards-wrap">
         <div><span>{m.fixed}</span><b data-testid="member-fixed">{money(r.fixed, f.money)}</b></div>
-        <div><span>{m.kpiSum}</span><b data-testid="member-kpi-sum">{money(r.kpiTotal, f.money)}</b>{r.incomplete && !r.missing && <small>{m.someNoRate}</small>}</div>
+        <div><span>{m.kpiSum}</span><b data-testid="member-kpi-sum">{r.missing ? m.undetermined : money(r.kpiTotal, f.money)}</b>{r.missing && <small>{m.reasonLine(m.noSettings)}</small>}{r.incomplete && !r.missing && <small>{m.someNoRate}</small>}</div>
         <div><span>{m.total}</span><b data-testid="member-total">{money(r.total, f.money)}</b></div>
         {status.length > 0 && <div className="fin-status"><span>{m.status}</span>{status}</div>}
       </div>
       {r.mode === 'lesson' && (
         <details className="fin-details" data-testid="member-students">
-          <summary>{m.students(r.rows.length, r.lessonsHeld, periodWords)}</summary>
+          <summary><span>{m.students(r.rows.length, r.lessonsHeld, periodWords)}</span><IconEye className="fin-eye fin-eye--open" /><IconEyeOff className="fin-eye fin-eye--closed" /></summary>
           {r.rows.length ? (
             <div className="table-wrap" style={{ boxShadow: 'none' }}>
               <table className="table-cards">

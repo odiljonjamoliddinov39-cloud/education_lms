@@ -14,7 +14,7 @@ export default function KpiModal({ userId, name, member, cfg, tariffs, levels, o
   const k = f.kpi;
   const saved = cfg.kpi[userId] || { mode: 'none', fixed: 0, fixedActive: false, perStudent: 0, rules: [], loyaltyEnabled: false };
   const [form, setForm] = useState({
-    mode: saved.mode, fixed: String(saved.fixed || ''), fixedActive: Boolean(saved.fixedActive), perStudent: String(saved.perStudent || ''), loyaltyEnabled: Boolean(saved.loyaltyEnabled),
+    mode: saved.mode, fixed: String(saved.fixed || ''), fixedActive: Boolean(saved.fixedActive), perStudent: String(saved.perStudent || ''), creationUnit: saved.creationUnit || 'amount', creationPercent: String(saved.creationPercent || ''), loyaltyEnabled: Boolean(saved.loyaltyEnabled),
     rules: (saved.rules || []).map((r) => ({ unit: r.unit || 'percent', percent: String(r.percent || ''), amount: String(r.amount || ''), tariffs: [...(r.tariffs || [])], levels: [...(r.levels || [])] })),
     start: cfg.starts[userId] || '', end: cfg.ends[userId] || '',
   });
@@ -31,8 +31,8 @@ export default function KpiModal({ userId, name, member, cfg, tariffs, levels, o
     setBusy(true); setError('');
     try {
       const body = {
-        mode: form.mode, fixed: Number(form.fixed) || 0, fixedActive: form.fixedActive, perStudent: Number(form.perStudent) || 0, loyaltyEnabled: form.loyaltyEnabled,
-        rules: ['lesson', 'payment'].includes(form.mode) ? form.rules.map((r) => ({ unit: form.mode === 'payment' ? 'percent' : r.unit, percent: Number(r.percent) || 0, amount: Number(r.amount) || 0, tariffs: r.tariffs, levels: r.levels })) : [],
+        mode: form.mode, fixed: Number(form.fixed) || 0, fixedActive: form.fixedActive, perStudent: Number(form.perStudent) || 0, creationUnit: form.creationUnit, creationPercent: Number(form.creationPercent) || 0, loyaltyEnabled: form.loyaltyEnabled,
+        rules: ['lesson', 'payment'].includes(form.mode) ? form.rules.map((r) => ({ unit: r.unit, percent: Number(r.percent) || 0, amount: Number(r.amount) || 0, tariffs: r.tariffs, levels: r.levels })) : [],
       };
       await api(`/finance/kpi/${userId}`, { method: 'PUT', body });
       await api(`/finance/members/${userId}`, { method: 'PUT', body: { start: form.start || '', end: form.end || '' } });
@@ -64,7 +64,13 @@ export default function KpiModal({ userId, name, member, cfg, tariffs, levels, o
           <label className="field"><span>{k.end}</span><input type="date" value={form.end} onChange={(e) => set({ end: e.target.value })} /></label>
         </div>
         {form.mode === 'creation' && (
-          <label className="field"><span>{k.perStudent}</span><input type="number" min="0" step="1" data-testid="kpi-per-student" value={form.perStudent} onChange={(e) => set({ perStudent: e.target.value })} /></label>
+          <div className="panel-form__grid">
+            <label className="field"><span>{k.creationUnit}</span>
+              <select data-testid="kpi-creation-unit" value={form.creationUnit} onChange={(e) => set({ creationUnit: e.target.value })}><option value="amount">{k.creationAmount}</option><option value="percent">{k.creationPercent}</option></select></label>
+            {form.creationUnit === 'percent'
+              ? <label className="field"><span>{k.creationPercentValue} (%)</span><input type="number" min="0" max="100" step="any" data-testid="kpi-creation-percent" value={form.creationPercent} onChange={(e) => set({ creationPercent: e.target.value })} /></label>
+              : <label className="field"><span>{k.perStudent}</span><input type="number" min="0" step="1" data-testid="kpi-per-student" value={form.perStudent} onChange={(e) => set({ perStudent: e.target.value })} /></label>}
+          </div>
         )}
         {['lesson', 'payment'].includes(form.mode) && (
           <div className="fin-rules">
@@ -73,12 +79,10 @@ export default function KpiModal({ userId, name, member, cfg, tariffs, levels, o
             {form.rules.map((r, i) => (
               <div key={i} className="fin-rule" data-testid="kpi-rule">
                 <div className="panel-form__grid">
-                  {form.mode === 'lesson' && (
-                    <label className="field"><span>{k.unit}</span>
-                      <select value={r.unit} onChange={(e) => setRule(i, { unit: e.target.value })}><option value="percent">{k.percent}</option><option value="amount">{k.amount}</option></select></label>
-                  )}
-                  <label className="field"><span>{k.value}{r.unit === 'amount' && form.mode === 'lesson' ? ` (${f.money})` : ' (%)'}</span>
-                    <input type="number" min="0" step="any" data-testid="kpi-value" value={r.unit === 'amount' && form.mode === 'lesson' ? r.amount : r.percent} onChange={(e) => setRule(i, r.unit === 'amount' && form.mode === 'lesson' ? { amount: e.target.value } : { percent: e.target.value })} /></label>
+                  <label className="field"><span>{k.unit}</span>
+                    <select data-testid="kpi-unit" value={r.unit} onChange={(e) => setRule(i, { unit: e.target.value })}><option value="percent">{form.mode === 'payment' ? k.creationPercent : k.percent}</option><option value="amount">{form.mode === 'payment' ? k.perPayment : k.amount}</option></select></label>
+                  <label className="field"><span>{k.value}{r.unit === 'amount' ? ` (${f.money})` : ' (%)'}</span>
+                    <input type="number" min="0" step="any" data-testid="kpi-value" value={r.unit === 'amount' ? r.amount : r.percent} onChange={(e) => setRule(i, r.unit === 'amount' ? { amount: e.target.value } : { percent: e.target.value })} /></label>
                 </div>
                 <div className="field"><span>{k.tariffs}</span>{chips(r.tariffs, tariffs.map((t) => ({ id: t.id, label: `${t.name} · ${money(t.price)}` })), (id) => setRule(i, { tariffs: toggle(r.tariffs, id) }), 'rule-tariffs')}</div>
                 <div className="field"><span>{k.levels}</span>{chips(r.levels, levels.map((l) => ({ id: l, label: l })), (id) => setRule(i, { levels: toggle(r.levels, id) }), 'rule-levels')}</div>

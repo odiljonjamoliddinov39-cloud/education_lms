@@ -54,17 +54,17 @@ export function NameModal({ title, initial = '', saveLabel, onSubmit, onClose })
   );
 }
 
-// ---- who sees the general report
+// ---- who sees the general report (only these people; at least one must stay)
 export function AccessModal({ meId, onClose, onSaved }) {
   const { tr } = useLanguage();
   const f = tr.finance; const a = f.access;
   const [data, setData] = useState(null); const [ids, setIds] = useState([]); const [error, setError] = useState(''); const [warned, setWarned] = useState(false); const [busy, setBusy] = useState(false);
   useEffect(() => { api('/finance/people-access').then((d) => { setData(d); setIds(d.reportAccess); }).catch((e) => setError(e.message)); }, []);
-  const toggle = (id) => { setWarned(false); setIds((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id])); };
+  const toggle = (id) => { setWarned(false); setError(''); setIds((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id])); };
   async function submit(e) {
     e.preventDefault(); if (busy) return;
-    const me = data?.users.find((u) => u.id === meId);
-    if (me && !me.viaRole && !ids.includes(meId) && !warned) { setWarned(true); setError(a.selfWarn); return; }
+    if (ids.length === 0) { setError(a.minOne); return; }
+    if (!ids.includes(meId) && !warned) { setWarned(true); setError(a.selfWarn); return; }
     setBusy(true); setError('');
     try { await api('/finance/people-access', { method: 'PUT', body: { ids } }); await onSaved?.(); onClose(); } catch (err) { setError(err instanceof ApiError ? err.message : f.errorGeneric); setBusy(false); }
   }
@@ -76,9 +76,9 @@ export function AccessModal({ meId, onClose, onSaved }) {
         <div className="fin-access">
           {data?.users.map((u) => (
             <label key={u.id} className="fin-access__row">
-              <input type="checkbox" data-testid="access-check" data-user-id={u.id} checked={u.viaRole || ids.includes(u.id)} disabled={u.viaRole} onChange={() => toggle(u.id)} />
+              <input type="checkbox" data-testid="access-check" data-user-id={u.id} checked={ids.includes(u.id)} onChange={() => toggle(u.id)} />
               <span className="fin-av">{initials(u.name)}</span>
-              <span><b>{u.name}</b><small>{u.email}{u.viaRole ? ` · ${a.viaRole}` : ''}</small></span>
+              <span><b>{u.name}</b><small>{u.email}</small></span>
             </label>
           ))}
         </div>

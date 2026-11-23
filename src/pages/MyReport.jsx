@@ -24,7 +24,9 @@ export default function MyReport() {
     <div className="content fin-page" data-testid="my-report">
       <div className="fin-tools"><div className="fin-tools__right"><PeriodPicker period={period} onChange={setPeriod} /></div></div>
       {error && <div className="login__error">{error}</div>}
-      {data && data.member === false && <div className="section__note" data-testid="my-report-none">{f.noAccess}</div>}
+      {data && data.member === false && (
+        <div className="fin-member" data-testid="my-report-none"><b>{f.member.undetermined}</b><div className="section__note">{f.member.reasonLine(f.member.noSettings)}</div></div>
+      )}
       {data && data.member !== false && <MemberCard data={data} canEdit={false} onStudent={setStudentId} />}
       {studentId && <StudentCardModal studentId={studentId} onClose={() => setStudentId(null)} />}
     </div>

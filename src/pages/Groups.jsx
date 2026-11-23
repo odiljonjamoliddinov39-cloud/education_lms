@@ -9,6 +9,7 @@ import { IconPlus, IconEdit, IconTrash, IconSheet } from '../components/icons.js
 import { LEVELS, levelOf } from '../lib/levels.js';
 import Switch from '../components/Switch.jsx';
 import DatePicker, { formatDay } from '../components/DatePicker.jsx';
+import AttendanceModal from '../components/AttendanceModal.jsx';
 
 const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // A lesson can sit on one day (placed from the timetable board) up to every day.
@@ -35,6 +36,7 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
   const { t, tr, lang } = useLanguage();
   const gr = { ...tr.groups, baseUi: tr.bases };
   const canEdit = Boolean(role?.permissions?.groups);
+  const canAttend = Boolean(role?.permissions?.lessons);
   // The Groups page also lists switched-off groups, so they can be switched back on.
   const { items: groups, loading, error, refresh } = useApiList('/groups?includeInactive=1');
   const { items: teachers } = useApiList('/teachers');
@@ -43,6 +45,7 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
   const [pinBaseId, setPinBaseId] = useState('');
   const [baseBusyId, setBaseBusyId] = useState(null);
 
+  const [attGroup, setAttGroup] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm());
@@ -304,6 +307,8 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
         ))}
       </div>
 
+      {attGroup && <AttendanceModal group={attGroup} onClose={() => setAttGroup(null)} onChanged={refresh} />}
+
       {showForm && (
         <Modal title={editingId ? form.name : gr.createGroup} onClose={() => setShowForm(false)}>
         <form className="panel-form" onSubmit={onSubmit}>
@@ -510,6 +515,13 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
                 {activityText(g) && <span className="section__note" data-testid="activity-text">{activityText(g)}</span>}
                 {g.isActive === false && <span className="section__note" style={{ flexBasis: '100%' }}>{tr.activity.hiddenNote}</span>}
               </div>
+              {canAttend && g.isActive !== false && (
+                <div className="group-card__att">
+                  <button type="button" className="btn btn--ghost btn--sm" data-testid="group-attendance" onClick={() => setAttGroup(g)}>
+                    {tr.attendance.button}{g.missedDays > 0 && <span className="att-badge" data-testid="att-badge">{g.missedDays}</span>}
+                  </button>
+                </div>
+              )}
               <ul className="timetable">
                 {g.sessions.map((s, i) => (
                   <li key={i}>

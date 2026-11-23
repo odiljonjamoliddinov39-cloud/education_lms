@@ -4,6 +4,7 @@ import { scheduleStrings } from './scheduleStrings.js';
 import { baseStrings } from './baseStrings.js';
 import { activityStrings } from './activityStrings.js';
 import { financeStrings } from './financeStrings.js';
+import { attendanceStrings } from './attendanceStrings.js';
 import { breakStrings } from './breakStrings.js';
 import { trialStrings } from './trialStrings.js';
 import { holidayStrings } from './holidayStrings.js';
@@ -251,6 +252,7 @@ export const translations = {
     bases: baseStrings.en,
     activity: activityStrings.en,
     finance: financeStrings.en,
+    attendance: attendanceStrings.en,
     study: breakStrings.en,
     trialChain: trialStrings.en,
     holidays: holidayStrings.en,
@@ -555,6 +557,7 @@ export const translations = {
     bases: baseStrings.ru,
     activity: activityStrings.ru,
     finance: financeStrings.ru,
+    attendance: attendanceStrings.ru,
     study: breakStrings.ru,
     trialChain: trialStrings.ru,
     holidays: holidayStrings.ru,
@@ -856,6 +859,7 @@ export const translations = {
     bases: baseStrings.uz,
     activity: activityStrings.uz,
     finance: financeStrings.uz,
+    attendance: attendanceStrings.uz,
     study: breakStrings.uz,
     trialChain: trialStrings.uz,
     holidays: holidayStrings.uz,

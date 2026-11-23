@@ -9,6 +9,7 @@ import PeriodPicker from '../components/finance/PeriodPicker.jsx';
 import CashModal from '../components/finance/CashModal.jsx';
 import KpiModal from '../components/finance/KpiModal.jsx';
 import MemberCard from '../components/finance/MemberCard.jsx';
+import Tip from '../components/Tip.jsx';
 import FinanceHistory from '../components/finance/FinanceHistory.jsx';
 import { RecurringModal, NameModal, AccessModal, OpeningModal, StudentCardModal, ImportModal } from '../components/finance/FinanceModals.jsx';
 import { IconSheet } from '../components/icons.jsx';
@@ -156,11 +157,19 @@ export default function Finance() {
             <div className="fin-row fin-head"><span className="fin-row__label">{f.result.title} · {r.period.wholeMonth ? `${monthName(r.period.month, lang)} ${r.period.month.slice(0, 4)}` : f.period.range(r.period.from, r.period.to)}{r.period.interim && <em className="fin-interim"> · {f.result.interim}</em>}</span><span className="fin-row__due">{f.result.lessons}</span><span className="fin-row__val">{f.result.amount}</span></div>
             <div className="fin-row" data-testid="row-unearned"><span className="fin-row__label">{f.result.unearned}<small>{f.result.unearnedNote(r.period.asOf)}</small></span><span className="fin-row__due" data-label={f.result.lessons}>{res.unearned.lessons.toLocaleString('en-US')}</span><span className="fin-row__val" data-label={f.result.amount}>{money(res.unearned.amount, unit)}</span></div>
             <div className="fin-row" data-testid="row-debt"><span className="fin-row__label">{f.result.debt}<small>{f.result.debtNote}</small></span><span className="fin-row__due" data-label={f.result.lessons}>{res.debt.lessons}</span><span className="fin-row__val" data-label={f.result.amount}>{money(res.debt.amount, unit)}</span></div>
-            <div className="fin-row fin-shade" data-testid="row-profit" title={res.profit === null ? f.result.incomplete : f.result.profitTip(money(res.earnedRevenue + res.trialIncome, unit), money(res.salary, unit), money(res.expenses, unit), res.lateLessons ? f.result.lateTip(res.lateLessons, money(res.lateAmount, unit)) : '')}>
-              <b className="fin-row__label">{f.result.profit}{res.incomplete && <small>{f.result.incomplete}</small>}</b><span className="fin-row__due" /><b className="fin-row__val" data-testid="profit" style={red(res.profit)}>{res.profit === null ? '—' : money(res.profit, unit)}</b></div>
+            <Tip className="fin-row fin-shade" data-testid="row-profit" text={res.profit === null ? f.result.incomplete : f.result.profitTip(money(res.earnedRevenue + res.trialIncome, unit), money(res.salary, unit), money(res.expenses, unit), res.lateLessons ? f.result.lateTip(res.lateLessons, money(res.lateAmount, unit)) : '')}>
+              <b className="fin-row__label">{f.result.profit}{res.incomplete && <small>{f.result.incomplete}</small>}</b><span className="fin-row__due" /><b className="fin-row__val" data-testid="profit" style={red(res.profit)}>{res.profit === null ? '—' : money(res.profit, unit)}</b></Tip>
             <div className="fin-row" data-testid="row-withdrawn"><span className="fin-row__label">{f.result.withdrawn}</span><span className="fin-row__due" /><span className="fin-row__val" data-testid="withdrawn">{money(res.withdraw, unit)}</span></div>
             <div className="fin-row fin-shade" data-testid="row-left"><b className="fin-row__label">{f.result.left}<small>{f.result.leftNote(res.carry ? money(res.carry, unit) : '')}</small></b><span className="fin-row__due" /><b className="fin-row__val" data-testid="left" style={red(res.left)}>{res.left === null ? '—' : money(res.left, unit)}</b></div>
           </div>
+          {r.canClose && (
+            <div className="fin-close" data-testid="close-month">
+              {r.closed ? <span className="fin-good" data-testid="month-closed">{f.result.closedAt((r.closed.at || '').slice(0, 10), r.closed.by)}</span> : <span className="section__note">{f.result.closeHint}</span>}
+              {r.closed
+                ? <button type="button" className="btn btn--ghost btn--sm" data-testid="reopen-month" onClick={() => act(() => api(`/finance/months/${r.period.month}/close`, { method: 'DELETE' }))}>{f.result.reopen}</button>
+                : <button type="button" className="btn btn--primary btn--sm" data-testid="close-month-btn" onClick={() => { if (window.confirm(f.result.closeConfirm)) act(() => api(`/finance/months/${r.period.month}/close`, { method: 'POST' })); }}>{f.result.closeMonth}</button>}
+            </div>
+          )}
           <p className="section__note">{f.result.note}</p>
         </>
       )}
