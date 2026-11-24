@@ -11,6 +11,10 @@ import { assistantSessions } from './assistants.js';
 //   kind: 'wait' (not started) | 'green' (running) | 'done' | 'red' (ended or past, not marked)
 const pad = (n) => String(n).padStart(2, '0');
 const hm = (min) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
+// Old unmarked days would pile up for ever (hundreds in an older centre), so the bell only reminds about the last week;
+// the rest stays in the group's attendance window.
+export const BELL_DAYS = 7;
+const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 const sessionDays = (s) => (Array.isArray(s.days) ? s.days : s.day ? [s.day] : []);
 
 // The time of a group's lesson on a weekday (Mon..Sun), from the times it was typed with.
@@ -27,6 +31,7 @@ const weekdayName = (date) => DAYS[(new Date(`${date}T00:00:00Z`).getUTCDay() + 
 
 export function bellItems({ all, userId, assignedGroupIds }) {
   const now = clock();
+  const since = addDays(now.date, -BELL_DAYS);
   const off = inactiveGroupIds();
   const mine = new Set(assignedGroupIds || []);
   const sess = assistantSessions();
@@ -47,11 +52,11 @@ export function bellItems({ all, userId, assignedGroupIds }) {
       else kind = 'red';
       items.push({ who: 'lesson', groupId: g.id, groupName: g.name, date: now.date, start: t.start, end: t.end, kind });
     }
-    for (const d of missedDates(g)) { const t = timeOn(g, weekdayName(d)); items.push({ who: 'lesson', groupId: g.id, groupName: g.name, date: d, start: t.start, end: t.end, kind: 'red' }); }
+    for (const d of missedDates(g).filter((x) => x >= since)) { const t = timeOn(g, weekdayName(d)); items.push({ who: 'lesson', groupId: g.id, groupName: g.name, date: d, start: t.start, end: t.end, kind: 'red' }); }
   }
   for (const s of sess) {
     if (off.has(s.groupId) || !(all || s.assistantId === userId)) continue;
-    if (s.date > now.date) continue;
+    if (s.date > now.date || s.date < since) continue;
     let kind;
     if (s.status === 'held') kind = 'done';
     else if (s.date < now.date) kind = 'red';
