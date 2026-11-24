@@ -240,7 +240,10 @@ h1, h2, h3 { font-family: 'Archivo', sans-serif; text-wrap: balance; margin: 0; 
 .notif__panel {
   position: absolute; top: calc(100% + 10px); right: 0; z-index: 70; width: 320px; max-width: calc(100vw - 32px);
   background: var(--surface-solid); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); overflow: hidden;
+  display: flex; flex-direction: column; max-height: min(75vh, 620px);
 }
+.notif__body { overflow-y: auto; overscroll-behavior: contain; min-height: 0; flex: 1 1 auto; }
+.notif__body .notif__list { max-height: none; overflow: visible; }
 .notif__head {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px;
   border-bottom: 1px solid var(--line); font: 700 12.5px 'Archivo';

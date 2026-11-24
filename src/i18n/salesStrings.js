@@ -29,6 +29,7 @@ export const salesStrings = {
       apply: 'The higher rate applies', marginal: 'Only to those after the step', applyAll: 'When the step is passed — to the whole month', fromZero: 'from 0', after: 'and more', addStep: '+ Add a step', removeStep: 'Remove the step',
     },
     card: {
+      cardTitle: 'Operator KPI', cTrial: 'Came to the trial', cSale: 'Stayed (sale)', cTotal: 'TOTAL pay', withFixed: 'fixed included', noFixed: 'no fixed part', convTitle: 'Conversion', goalTitle: 'Daily goal', reminder: 'Reminder', goalHead: 'Daily goal', month: 'Month',
       noRule: 'The operator rates are not set yet.', leads: 'Leads', trialsSet: 'Trials set', attended: 'Came to the trial', stayed: 'Stayed', leadToTrial: 'Lead → trial', leadToSale: 'Lead → stayed', trialToSale: 'Trial → stayed',
       chekTrial: 'Trial rate', chekSale: 'Stay rate', nextChek: (r, n) => `next rate ${r} — ${n} more`, topChek: 'highest rate', onWay: 'On the way', sales: 'Sales',
       lampOff: (l, d) => `${l}: ${d} today · no daily plan set.`, lamp: (l, d, p, left) => `${l}: ${d} / ${p} today — ${left} more to go.`, lampDone: (l, d, p) => `${l} plan done: ${d} / ${p} today.`,
@@ -77,6 +78,7 @@ export const salesStrings = {
       apply: 'Высокая ставка действует', marginal: 'Только для тех, кто после порога', applyAll: 'При превышении порога — на весь месяц', fromZero: 'с 0', after: 'и больше', addStep: '+ Добавить порог', removeStep: 'Убрать порог',
     },
     card: {
+      cardTitle: 'KPI оператора', cTrial: 'Пришли на пробное', cSale: 'Чек продаж', cTotal: 'ИТОГО зарплата', withFixed: 'с фиксой', noFixed: 'без фиксы', convTitle: 'Конверсия', goalTitle: 'Дневная цель', reminder: 'Напоминание', goalHead: 'Дневная цель', month: 'Месяц',
       noRule: 'Ставки оператора ещё не заданы.', leads: 'Лиды', trialsSet: 'Назначено пробных', attended: 'Пришли на пробное', stayed: 'Остались', leadToTrial: 'Лид → пробное', leadToSale: 'Лид → остался', trialToSale: 'Пробное → остался',
       chekTrial: 'Ставка за пробное', chekSale: 'Ставка за оставшегося', nextChek: (r, n) => `следующая ставка ${r} — ещё ${n}`, topChek: 'высшая ставка', onWay: 'В пути', sales: 'Продажи',
       lampOff: (l, d) => `${l}: сегодня ${d} · дневной план не задан.`, lamp: (l, d, p, left) => `${l}: сегодня ${d} / ${p} — осталось ${left}.`, lampDone: (l, d, p) => `План «${l}» выполнен: сегодня ${d} / ${p}.`,
@@ -125,6 +127,7 @@ export const salesStrings = {
       apply: 'Yuqori stavka qo‘llanadi', marginal: 'Faqat chegaradan keyingilarga', applyAll: 'Chegara oshsa — oyning hammasiga', fromZero: '0 dan', after: 'tadan oshsa', addStep: '+ Bosqich qo‘shish', removeStep: 'Bosqichni o‘chirish',
     },
     card: {
+      cardTitle: 'Operator KPI', cTrial: 'Probnikka keldi', cSale: 'Chek sotuv', cTotal: 'JAMI maosh', withFixed: 'fiksa bilan', noFixed: 'fiksa yo‘q', convTitle: 'Konversiya', goalTitle: 'Kunlik maqsad', reminder: 'Eslatma', goalHead: 'Kunlik maqsad', month: 'Oy',
       noRule: 'Operator stavkalari hali kiritilmagan.', leads: 'Lidlar', trialsSet: 'Probnik belgilandi', attended: 'Probnikka keldi', stayed: 'Qoldi', leadToTrial: 'Lid → probnik', leadToSale: 'Lid → qoldi', trialToSale: 'Probnik → qoldi',
       chekTrial: 'Probnik stavkasi', chekSale: 'Qolgan stavkasi', nextChek: (r, n) => `keyingi stavka ${r} — yana ${n} ta`, topChek: 'eng yuqori stavka', onWay: 'Probnik yo‘lda', sales: 'Sotuv',
       lampOff: (l, d) => `${l}: bugun ${d} ta · kunlik reja kiritilmagan.`, lamp: (l, d, p, left) => `${l}: bugun ${d} / ${p} — yana ${left} ta qoldi.`, lampDone: (l, d, p) => `${l} rejasi bajarildi: bugun ${d} / ${p}.`,

@@ -129,11 +129,12 @@ export default function NotificationBell({ openConversation, onNavigate }) {
               <button type="button" className="notif__markall" onClick={onMarkAllRead}>{no.markAllRead}</button>
             )}
           </div>
+          <div className="notif__body" data-testid="notif-body">
           {bell && (
             <div className="notif__lessons" data-testid="bell-lessons">
               <div className="lk-bell__head">{la.today(bell.now)}</div>
               {todayItems.length === 0 ? <div className="notif__empty">{la.none}</div> : todayItems.map((i, k) => lessonRow(i, `t${k}`))}
-              {oldItems.length > 0 && <><div className="lk-bell__head lk-bell__head--red">{la.old(oldItems.length)}</div>{oldItems.slice(0, 8).map((i, k) => lessonRow(i, `o${k}`))}</>}
+              {oldItems.length > 0 && <><div className="lk-bell__head lk-bell__head--red">{la.old(oldItems.length)}</div>{oldItems.map((i, k) => lessonRow(i, `o${k}`))}</>}
             </div>
           )}
           {items.length === 0 ? (
@@ -150,6 +151,7 @@ export default function NotificationBell({ openConversation, onNavigate }) {
               ))}
             </ul>
           )}
+          </div>
         </div>
       )}
     </div>
