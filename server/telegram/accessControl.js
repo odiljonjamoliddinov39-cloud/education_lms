@@ -1,5 +1,6 @@
 import { groups, students, tgAccessLog, isArchived, isOnBreak, inactiveGroupIds } from '../entities.js';
 import { createNotification } from '../notifications.js';
+import { paymentDueDateHeal } from '../payments.js';
 import { getSetting, setSetting } from '../settings.js';
 import {
   sendMessage, sendMessageWithAppButton, sendMessageWithUrlButton,
@@ -279,6 +280,16 @@ export async function runDailyAccessSweep() {
   const today = todayIso();
   // Nobody in an inactive group is warned or removed: the system leaves it alone.
   const offGroups = inactiveGroupIds();
+
+  // Step 0: a student whose paid-until date was overwritten with one from before their latest payment gets the date the payment
+  // gave back, so nobody paid up is warned or removed because of it.
+  for (const student of students.list()) {
+    const last = paymentDueDateHeal(student);
+    if (!last) continue;
+    students.update(student.id, { dueDate: last.dueAfter, credit: last.creditAfter ?? student.credit ?? 0, paymentStatus: student.paymentStatus === 'overdue' ? 'pending' : student.paymentStatus });
+    logAccess({ studentId: student.id, groupId: student.groupId, action: 'due_date_restored', reason: `${student.dueDate} -> ${last.dueAfter}` });
+    if (student.telegramAccessStatus === 'overdue') students.update(student.id, { telegramAccessStatus: 'active' });
+  }
 
   // Step 1: active -> overdue, one warning, still in the group.
   for (const student of students.list()) {

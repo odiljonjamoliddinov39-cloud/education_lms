@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, downloadFile } from '../api.js';
 import { useApiList } from '../hooks/useApiList.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -155,6 +155,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
   }, [initialHighlightId, loading, onConsumeInitialHighlight]);
 
   const [showForm, setShowForm] = useState(false);
+  const origForm = useRef(null);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState('');
@@ -233,7 +234,9 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
   }
   function startEdit(s) {
     setEditingId(s.id);
-    setForm({ ...emptyForm, ...s, amountDue: String(s.amountDue ?? ''), discount: String(s.discount || '') });
+    const start = { ...emptyForm, ...s, amountDue: String(s.amountDue ?? ''), discount: String(s.discount || '') };
+    origForm.current = start;
+    setForm(start);
     setFormError('');
     setShowForm(true);
   }
@@ -244,7 +247,9 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
     setBusy(true);
     try {
       const body = { ...form, amountDue: Number(form.amountDue) || 0, discount: Number(form.discount) || 0 };
-      if (editingId) await api(`/students/${editingId}`, { method: 'PATCH', body });
+      // Only what was changed is sent: a payment recorded while this window was open (new date, new status) must not be overwritten.
+      const changed = Object.fromEntries(Object.entries(body).filter(([k, v]) => String(v ?? '') !== String(k === 'amountDue' || k === 'discount' ? Number(origForm.current?.[k]) || 0 : origForm.current?.[k] ?? '')));
+      if (editingId) await api(`/students/${editingId}`, { method: 'PATCH', body: changed });
       else await api('/students', { method: 'POST', body });
       setShowForm(false);
       await refresh();

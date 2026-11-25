@@ -1,6 +1,6 @@
 import { registerPlanBookRoutes } from './planBooks.js';
 import { registerPlanRoutes } from './planCollections.js';
-import { registerPaymentRoutes, todayIso } from './payments.js';
+import { registerPaymentRoutes, todayIso, staleDueDate } from './payments.js';
 import { registerArchiveRoutes } from './archive.js';
 import { registerLessonBellRoute } from './lessonBell.js';
 import { registerAssistantRoutes, assistantMissed } from './assistants.js';
@@ -900,6 +900,10 @@ app.patch('/api/students/:id', requireAuth, requirePermission('students'), async
   }
   if (patch.receiptUrl && !isValidHttpUrl(patch.receiptUrl)) {
     return res.status(400).json({ error: 'Enter a valid receipt URL' });
+  }
+  // An edit form that was opened before a payment was recorded still holds the old date and status: it must not undo the payment.
+  if (patch.dueDate !== undefined && staleDueDate(existing, patch.dueDate)) {
+    delete patch.dueDate; delete patch.paymentStatus; delete patch.amountDue;
   }
   if (patch.amountDue !== undefined) patch.amountDue = Number(patch.amountDue) || 0;
   if (patch.discount !== undefined) patch.discount = Number(patch.discount) || 0;

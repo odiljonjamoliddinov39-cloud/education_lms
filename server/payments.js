@@ -22,6 +22,25 @@ import { LEVELS } from './levels.js';
 const tariffs = createCollection('tariffs');
 const cashTx = createCollection('cashTransactions');
 
+// The student's newest payment that was not voided: where their paid-until date was moved to, and from.
+export function lastPaymentOf(studentId) {
+  return cashTx.list().filter((t) => t.studentId === studentId && !t.voidedAt && t.dueAfter)
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0] || null;
+}
+// A save from a screen that was opened before a payment brings back the date from before it. This tells that apart from a real
+// change: the date being written is on or before the one the payment started from, while the student is still on what it set.
+export function staleDueDate(student, writtenDue) {
+  const last = lastPaymentOf(student.id);
+  if (!last || !writtenDue || writtenDue === student.dueDate) return null;
+  return student.dueDate === last.dueAfter && writtenDue <= (last.dueBefore || '') ? last : null;
+}
+// The same kind of overwrite that already happened: the student is on a date from before their latest payment.
+export function paymentDueDateHeal(student) {
+  const last = lastPaymentOf(student.id);
+  if (!last || !/^\d{4}-\d{2}-\d{2}$/.test(student.dueDate || '')) return null;
+  return student.dueDate < last.dueAfter && student.dueDate <= (last.dueBefore || '') ? last : null;
+}
+
 const CURRENCIES = ['UZS', 'USD', 'RUB'];
 const METHODS = ['cash', 'card', 'transfer', 'other'];
 const CASH_ACCOUNTS = ['cash', 'card', 'terminal'];
