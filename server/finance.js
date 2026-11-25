@@ -6,7 +6,7 @@ import { getSetting, setSetting, clearSetting } from './settings.js';
 import { listUsers, findById } from './store.js';
 import { groups, students, lessons, inactiveGroupIds, isOnBreak } from './entities.js';
 import { LEVELS } from './levels.js';
-import { lessonDays } from './payments.js';
+import { lessonDays, lessonsPerPayment } from './payments.js';
 import { heldAssistantSessions, declinedOn } from './assistants.js';
 import { sellerEarnings, sellerCard, SELLER_CAT, conversionViewerIds, loadSales } from './sales.js';
 import * as K from './lessonKpi.js';
@@ -188,7 +188,7 @@ export function readData() {
     if (isOnBreak(s) && s.breakSince) pauses.push({ from: s.breakSince, to: null });
     const tc = s.trialCredit;
     ledgerStudents.push({
-      id: s.id, name: s.name, level: g.level || '', tariff: g.tariffId || '', tariffPrice: t && (t.currency || 'UZS') === 'UZS' ? t.price : 0,
+      id: s.id, name: s.name, level: g.level || '', tariff: g.tariffId || '', tariffPrice: t && (t.currency || 'UZS') === 'UZS' ? t.price : 0, packageLessons: t ? lessonsPerPayment(t, 12) : 12,
       memberships: [{ groupId: g.id, from: joined, to: s.status === 'archived' ? (s.archivedAt || todayIso()) : null }], assistantDeclines: s.assistantDeclines || [],
       trialUntil: tc?.at ? addDays(tc.at, -1) : null, pauses,
     });
@@ -513,7 +513,7 @@ export function studentCard(studentId) {
   const sum_ = K.studentSummary(item, todayIso());
   const thisMonth = todayIso().slice(0, 7);
   return {
-    id: s.id, name: s.name, group: g?.name || '', level: g?.level || '', tariff: data.tById.get(g?.tariffId)?.name || '', tariffPrice: item.student.tariffPrice,
+    id: s.id, name: s.name, group: g?.name || '', level: g?.level || '', tariff: data.tById.get(g?.tariffId)?.name || '', tariffPrice: item.student.tariffPrice, packageLessons: item.student.packageLessons,
     teachers: (g?.teacherIds || []).map((id) => data.users.get(id)?.name).filter(Boolean), joinedOn: item.student.memberships[0].from,
     trialUntil: item.student.trialUntil, pauses: item.student.pauses, summary: sum_,
     packages: item.packages.map((p) => ({ id: p.id, paidAt: p.paidAt, paidAmount: p.paidAmount, lessons: p.lessons, used: p.used, lessonPrice: Math.round(p.lessonPrice), remaining: p.remaining })),

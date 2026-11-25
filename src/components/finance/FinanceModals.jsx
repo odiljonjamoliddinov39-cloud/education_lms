@@ -142,7 +142,7 @@ export function StudentCardModal({ studentId, onClose }) {
               <span className="lk-stars" title={`${s.retention}: ${l.level} / 5`}>{'★'.repeat(l.level)}<span>{'★'.repeat(5 - l.level)}</span></span></div>
             <dl className="lk-facts">
               <div><dt>{s.level}</dt><dd>{card.level}</dd></div><div><dt>{s.tariff}</dt><dd>{card.tariff}</dd></div>
-              <div><dt>{s.price}</dt><dd>{money(card.tariffPrice, f.money)}</dd></div><div><dt>{s.joined}</dt><dd>{card.joinedOn}</dd></div>
+              <div><dt>{s.price(card.packageLessons || 12)}</dt><dd>{money(card.tariffPrice, f.money)}</dd></div><div><dt>{s.joined}</dt><dd>{card.joinedOn}</dd></div>
               <div><dt>{s.pauses}</dt><dd>{card.pauses.length ? card.pauses.map((p) => `${p.from} — ${p.to || '…'}`).join(', ') : s.none}</dd></div>
               <div><dt>{s.trial}</dt><dd>{card.trialUntil ? `${card.trialUntil} · ${s.free}` : s.none}</dd></div>
               <div><dt>{s.totalHeld}</dt><dd>{sum.lessonsHeld} · {sum.packagesBought} {s.packages}</dd></div>

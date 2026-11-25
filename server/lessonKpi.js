@@ -81,7 +81,7 @@ export function buildLedger({ students, lessons, packages, asOf }) {
     const pkgs = (byStudent.get(student.id) || [])
       .slice().sort((a, b) => a.paidAt.localeCompare(b.paidAt) || String(a.id).localeCompare(String(b.id)))
       .map((p) => {
-        const count = Number(p.lessons) || PACKAGE_LESSONS;
+        const count = Number(p.lessons) || Number(student.packageLessons) || PACKAGE_LESSONS;
         return { ...p, lessons: count, lessonPrice: (Number(p.paidAmount) || 0) / count, used: 0 };
       });
     const entries = [];
@@ -105,7 +105,7 @@ export function buildLedger({ students, lessons, packages, asOf }) {
           packageId: pkg.id, packageNo: pkgIndex + 1, lessonNo: pkg.used, price: pkg.lessonPrice, since });
       } else {
         const last = pkgs[pkgs.length - 1];
-        const price = last ? last.lessonPrice : (Number(student.tariffPrice) || 0) / PACKAGE_LESSONS;
+        const price = last ? last.lessonPrice : (Number(student.tariffPrice) || 0) / (Number(student.packageLessons) || PACKAGE_LESSONS);
         entries.push({ lessonId: lesson.id, date: lesson.date, groupId: lesson.groupId, teacherIds, kind: 'debt',
           packageId: null, price, since, priceKnown: price > 0 });
       }
@@ -220,7 +220,7 @@ export function lessonPriceOn(item, date) {
   for (const e of item.entries) { if (e.kind === 'trial') continue; if (e.date > date) break; price = e.price; }
   if (price != null) return price;
   if (item.packages.length) return item.packages[0].lessonPrice;
-  return (Number(item.student.tariffPrice) || 0) / PACKAGE_LESSONS;
+  return (Number(item.student.tariffPrice) || 0) / (Number(item.student.packageLessons) || PACKAGE_LESSONS);
 }
 
 /** Yordamchi ustoz KPI'si. sessions — yordamchi mashg'ulotlari (barcha yordamchilarniki bo'lishi mumkin). */

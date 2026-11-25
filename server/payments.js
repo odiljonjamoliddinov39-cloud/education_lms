@@ -70,6 +70,13 @@ export function groupWeekdays(group) {
 // A month never counts more than MAX_LESSONS_PER_MONTH lessons: a Mon/Wed/Fri group has 13
 // or 14 such days in some months, but only the first 12 are lessons for billing.
 export const MAX_LESSONS_PER_MONTH = 12;
+// How many lessons a month of this group counts: it follows the plan (tariff) the group is linked to. The plan says how many
+// lessons one payment buys; that is also the most a month bills. Blank = the standard 12, 0 = the whole month (every schedule day).
+export function monthLessonCap(group) {
+  const n = group?.tariffId ? tariffs.get(group.tariffId)?.lessonsPerPayment : undefined;
+  if (n === 0) return 31;
+  return Number.isInteger(n) && n >= 1 && n <= 31 ? n : MAX_LESSONS_PER_MONTH;
+}
 // Every weekday of the group's schedule in the month that is not a public holiday.
 export function candidateDays(group, month) {
   const wd = groupWeekdays(group);
@@ -78,11 +85,11 @@ export function candidateDays(group, month) {
 // The lesson days that follow the schedule: the first 12 candidates. A holiday (or a
 // day switched off) is skipped, so the next weekday of the group takes its place.
 export function scheduleDays(group, month) {
-  return candidateDays(group, month).slice(0, MAX_LESSONS_PER_MONTH);
+  return candidateDays(group, month).slice(0, monthLessonCap(group));
 }
 export function lessonDays(group, month) {
   const marked = group?.calendar?.[month];
-  if (Array.isArray(marked)) return { days: [...marked].sort().slice(0, MAX_LESSONS_PER_MONTH), source: 'marked' };
+  if (Array.isArray(marked)) return { days: [...marked].sort().slice(0, monthLessonCap(group)), source: 'marked' };
   const wd = groupWeekdays(group);
   if (wd.size === 0) return { days: [], source: 'none' };
   return { days: scheduleDays(group, month), source: 'schedule' };
@@ -404,7 +411,7 @@ export function registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupI
 
   function calendarOf(group, month) {
     const { days, source } = lessonDays(group, month);
-    return { month, days, source, scheduleDays: [...groupWeekdays(group)], usualDays: groupWeekdays(group).size ? scheduleDays(group, month) : [], candidateDays: groupWeekdays(group).size ? candidateDays(group, month) : [], holidays: Object.fromEntries(monthDates(month).filter(isHoliday).map((d) => [d, holidayName(d)])), cap: MAX_LESSONS_PER_MONTH };
+    return { month, days, source, scheduleDays: [...groupWeekdays(group)], usualDays: groupWeekdays(group).size ? scheduleDays(group, month) : [], candidateDays: groupWeekdays(group).size ? candidateDays(group, month) : [], holidays: Object.fromEntries(monthDates(month).filter(isHoliday).map((d) => [d, holidayName(d)])), cap: monthLessonCap(group) };
   }
   app.get('/api/payments/groups/:id/calendar', requireAuth, readGuard, (req, res) => {
     const group = groups.get(req.params.id);
@@ -420,7 +427,8 @@ export function registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupI
     if (!ISO_MONTH.test(month || '')) return res.status(400).json({ error: 'month must look like 2026-11' });
     if (!Array.isArray(days) || days.length > 31) return res.status(400).json({ error: 'days must be a list of dates' });
     const unique = [...new Set(days)];
-    if (unique.length > MAX_LESSONS_PER_MONTH) return res.status(400).json({ error: `A month has at most ${MAX_LESSONS_PER_MONTH} lesson days` });
+    const cap = monthLessonCap(group);
+    if (unique.length > cap) return res.status(400).json({ error: `This group's plan counts at most ${cap} lesson days a month` });
     if (unique.some((d) => !validDate(d) || monthOf(d) !== month)) return res.status(400).json({ error: `Every day must be a valid date inside ${month}` });
     const calendar = { ...(group.calendar || {}), [month]: unique.sort() };
     groups.update(group.id, { calendar });

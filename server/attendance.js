@@ -2,7 +2,7 @@ import { requireAuth, requirePermission } from './auth.js';
 import { findById } from './store.js';
 import { createCollection } from './collection.js';
 import { groups, students, lessons, isArchived, isOnBreak } from './entities.js';
-import { lessonDays, todayIso } from './payments.js';
+import { lessonDays, monthLessonCap, todayIso } from './payments.js';
 import { groupLessonsLeft } from './finance.js';
 
 // Attendance of a group, day by day.
@@ -126,7 +126,7 @@ export function registerAttendanceRoutes(app, { canManageGroup, sendMessage }) {
     const toDaysCurrent = lessonDays(group, monthOf(to)).days;
     if (toDaysCurrent.includes(to)) return res.status(409).json({ error: 'The group already has a lesson on that day' });
     const sameMonth = monthOf(from) === monthOf(to);
-    if (!sameMonth && toDaysCurrent.length >= 12) return res.status(409).json({ error: 'That month already has 12 lessons: remove a day from its calendar first' });
+    if (!sameMonth && toDaysCurrent.length >= monthLessonCap(group)) return res.status(409).json({ error: `That month already has ${monthLessonCap(group)} lessons (the group's plan): remove a day from its calendar first` });
     const calendar = { ...(group.calendar || {}) };
     calendar[monthOf(from)] = fromDays.filter((d) => d !== from).concat(sameMonth ? [to] : []).sort();
     if (!sameMonth) calendar[monthOf(to)] = [...toDaysCurrent, to].sort();
