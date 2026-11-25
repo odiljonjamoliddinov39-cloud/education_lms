@@ -57,6 +57,8 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
   // Admin and manager get the full timetable board; everyone else keeps the
   // plain weekly list of their own groups.
   const canSchedule = Boolean(role?.permissions?.schedule);
+  // A teacher (only their own groups, with the lessons section) gets the board in its teacher form.
+  const showBoard = canSchedule || Boolean(role && !role.unscoped && role.permissions?.lessons);
   const canManageGroups = Boolean(role?.permissions?.groups);
   const canSeeGroupsPage = canAccess(role, 'groups');
   const canSeeTeamPage = canAccess(role, 'team');
@@ -408,8 +410,8 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
         })}
       </div>
 
-      {canSchedule ? (
-        <ScheduleBoard canEdit canSetup={Boolean(role?.unscoped)} />
+      {showBoard ? (
+        <ScheduleBoard canEdit={canSchedule} canSetup={Boolean(role?.unscoped) && canSchedule} />
       ) : (
       <div className="card" style={{ marginBottom: 20 }}>
         <div className="card__head">

@@ -2,7 +2,7 @@ import { requireAuth } from './auth.js';
 import { groups, inactiveGroupIds } from './entities.js';
 import { lessonDays } from './payments.js';
 import { clock, parseTimeRange, toMin, DAYS } from './schedule.js';
-import { markedDates, missedDates } from './attendance.js';
+import { markedDates, missedDates, missedOn } from './attendance.js';
 import { assistantSessions } from './assistants.js';
 
 // The bell's lesson part: today's lessons are green while they run and red once they ended without attendance; past days
@@ -43,7 +43,7 @@ export function bellItems({ all, userId, assignedGroupIds }) {
     if (!all && !mine.has(g.id)) continue; // a group only assisted shows its assistant sessions below
     const marked = markedDates(g.id);
     const days = lessonDays(g, now.date.slice(0, 7)).days;
-    if (days.includes(now.date)) {
+    if (days.includes(now.date) && !missedOn(g.id).has(now.date)) {
       const t = timeOn(g, weekdayName(now.date));
       let kind;
       if (marked.has(now.date)) kind = 'done';

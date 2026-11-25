@@ -21,6 +21,8 @@ import { groups, students, lessons, isArchived, inactiveGroupIds } from './entit
 //   lesson is still to come or running and not yet marked (see lessonDot).
 
 const rooms = createCollection('rooms');
+const lessonMoves = createCollection('lessonMoves');
+const lessonMisses = createCollection('lessonMisses');
 
 export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DAY_INDEX = Object.fromEntries(DAYS.map((d, i) => [d, i]));
@@ -119,7 +121,9 @@ function attendanceMarked(group, date, requiredIds, allLessons) {
 // `date` is the day of this lesson this week; `now` is { date, minutes } on the Tashkent clock;
 // start/end are "HH:MM". A lesson on a past day has ended; one today ends when the clock
 // reaches its end minute; one on a later day has not started.
-export function lessonDot({ now, date, start, end, required, marked }) {
+export function lessonDot({ now, date, start, end, required, marked, missed = false, moved = false }) {
+  if (moved) return 'moved';
+  if (missed && date <= now.date) return 'missing';
   if (!required) return '';
   if (date > now.date) return '';
   if (date === now.date && now.minutes < toMin(start)) return '';
@@ -139,6 +143,8 @@ export function buildSchedule(mode) {
   const roomList = rooms.list();
   const now = clock();
   const allLessons = lessons.list();
+  const moveRows = lessonMoves.list();
+  const missRows = new Set(lessonMisses.list().map((m) => `${m.groupId}@${m.date}`));
   const rosterOf = new Map();
   for (const s of students.list()) {
     if (isArchived(s)) continue;
@@ -160,6 +166,25 @@ export function buildSchedule(mode) {
     }
   }
 
+  // Lessons moved to a day of this week: they sit in the cell of that day and time (the usual time if none was given).
+  const weekDates = new Set(DAYS.map((_, i) => addDays(now.monday, i)));
+  const movedIn = [];
+  for (const m of moveRows) {
+    if (!weekDates.has(m.to)) continue;
+    const g = allGroups.find((x) => x.id === m.groupId);
+    if (!g || modeOf(g) !== mode) continue;
+    let start = m.toStart; let end = m.toEnd;
+    if (!start) {
+      const fromDay = DAYS[(new Date(`${m.from}T00:00:00Z`).getUTCDay() + 6) % 7];
+      const usual = (g.sessions || []).filter((s) => sessionDays(s).includes(fromDay)).map((s) => parseTimeRange(s.time)).find(Boolean);
+      if (usual) { start = usual.start; end = usual.end; }
+    }
+    if (!start) continue;
+    const day = DAYS[(new Date(`${m.to}T00:00:00Z`).getUTCDay() + 6) % 7];
+    const sess = (g.sessions || [])[0];
+    movedIn.push({ group: g, date: m.to, day, start, end, from: m.from, room: sess?.room || '' });
+  }
+
   const pool = users.filter((u) => u.active && (u.teachingMode === 'both' || u.teachingMode === mode));
   const cells = {};
   for (const row of config.rows) {
@@ -176,16 +201,28 @@ export function buildSchedule(mode) {
       const date = addDays(now.monday, DAY_INDEX[day]);
 
       cells[row.id][day] = {
-        lessons: lessonsHere.map((l) => {
+        lessons: [...lessonsHere.map((l) => {
           const required = (rosterOf.get(l.group.id) || []).filter((r) => !r.since || r.since <= date).map((r) => r.id);
           const marked = required.length > 0 && attendanceMarked(l.group, date, required, allLessons);
+          // this week's lesson went to another day: it shows as moved here
+          const moved = moveRows.some((m) => m.groupId === l.group.id && m.from === date) && !marked;
           return {
-            groupId: l.group.id, groupName: l.group.name, level: l.group.level || '',
+            groupId: l.group.id, groupName: l.group.name, level: l.group.level || '', date, start: row.start, end: row.end,
             room: l.room, teachers: teachersOf(l.group, usersById),
-            // 'done' | 'missing' | '' (see lessonDot)
-            dot: lessonDot({ now, date, start: row.start, end: row.end, required: required.length, marked }),
+            // 'done' | 'missing' | 'moved' | '' (see lessonDot)
+            dot: lessonDot({ now, date, start: row.start, end: row.end, required: required.length, marked, missed: missRows.has(`${l.group.id}@${date}`), moved }),
           };
         }),
+        // lessons moved onto this day (this week) at this time
+        ...movedIn.filter((m) => m.day === day && m.date === date && m.start === row.start && m.end === row.end).map((m) => {
+          const required = (rosterOf.get(m.group.id) || []).filter((r) => !r.since || r.since <= date).map((r) => r.id);
+          const marked = required.length > 0 && attendanceMarked(m.group, date, required, allLessons);
+          return {
+            groupId: m.group.id, groupName: m.group.name, level: m.group.level || '', date, start: row.start, end: row.end, movedFrom: m.from,
+            room: m.room, teachers: teachersOf(m.group, usersById),
+            dot: lessonDot({ now, date, start: row.start, end: row.end, required: required.length, marked, missed: missRows.has(`${m.group.id}@${date}`) }),
+          };
+        })],
         freeTeachers: free.length,
         freeTeacherNames: free.map((u) => u.name),
         freeRooms: mode === 'offline' ? roomList.filter((r) => !usedRooms.has(r.id)).length : null,
@@ -244,6 +281,8 @@ function validateConfig(body) {
 export function registerScheduleRoutes(app, { isScopedToOwnGroups, assignedGroupIds, canManageGroup }) {
   const guard = (req, res, next) => (hasPermission(req.auth.role, 'schedule') ? next() : res.status(403).json({ error: 'You do not have permission to do that' }));
   const gates = [requireAuth, guard];
+  // A teacher (a role that only sees its own groups) reads the board through the lessons permission.
+  const readGates = [requireAuth, (req, res, next) => (hasPermission(req.auth.role, 'schedule') || (isScopedToOwnGroups(req.auth) && hasPermission(req.auth.role, 'lessons')) ? next() : res.status(403).json({ error: 'You do not have permission to do that' }))];
   // Days, time rows, rooms and teachers' online/offline status are academy-wide,
   // so only roles that see every group may change them. A role limited to its
   // own groups still gets the board and can place lessons of its own groups.
@@ -254,8 +293,9 @@ export function registerScheduleRoutes(app, { isScopedToOwnGroups, assignedGroup
   const modeParam = (req) => (MODES.includes(req.query.mode || req.body?.mode) ? (req.query.mode || req.body.mode) : 'offline');
 
   // ----- the board -----
-  app.get('/api/schedule', ...gates, (req, res) => {
+  app.get('/api/schedule', ...readGates, (req, res) => {
     const data = buildSchedule(modeParam(req));
+    data.view = isScopedToOwnGroups(req.auth) ? 'teacher' : 'admin';
     if (isScopedToOwnGroups(req.auth)) {
       // A scoped role only ever sees its own groups' lessons.
       const allowed = new Set(assignedGroupIds(req.auth.sub));

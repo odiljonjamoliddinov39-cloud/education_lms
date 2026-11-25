@@ -6,6 +6,7 @@ import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Modal from './Modal.jsx';
 import Tag from './Tag.jsx';
 import ScheduleEditor from './ScheduleEditor.jsx';
+import LessonDayModal from './LessonDayModal.jsx';
 import { IconPlus, IconX } from './icons.jsx';
 
 export const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -42,24 +43,8 @@ function Avatars({ lessons }) {
   );
 }
 
-// The groups that have a lesson in a cell, one per line, each with its own dot:
-// green = attendance filled in for that lesson's day, red = the lesson ended and it is
-// not, no dot = nothing to show yet. At most three lines; the rest are counted.
+// A cell shows at most this many lessons (dots and group names); the rest are in the cell's popup.
 const MAX_GROUP_LINES = 3;
-function GroupLines({ lessons, dotText }) {
-  if (!lessons.length) return null;
-  return (
-    <span className="sched__groups" data-testid="cell-groups">
-      {lessons.slice(0, MAX_GROUP_LINES).map((l) => (
-        <span key={l.groupId} className="sched__grp" title={l.groupName}>
-          <i className={`sched__ldot${l.dot ? ` sched__ldot--${l.dot}` : ''}`} data-dot={l.dot || 'none'} title={l.dot ? dotText[l.dot] : undefined} />
-          <span className="sched__grpname">{l.groupName}</span>
-        </span>
-      ))}
-      {lessons.length > MAX_GROUP_LINES && <span className="sched__more">+{lessons.length - MAX_GROUP_LINES}</span>}
-    </span>
-  );
-}
 
 // A popup next to a cell. It lives on <body> and is placed from the cell's
 // on-screen rectangle, so it stays inside the screen (left/right columns,
@@ -121,6 +106,7 @@ export default function ScheduleBoard({ canEdit, canSetup = false }) {
   const dismiss = useCallback(() => { setSelected(null); setHint(null); }, []);
   const [placing, setPlacing] = useState(null);
   const [editing, setEditing] = useState(false);
+  const [lessonOpen, setLessonOpen] = useState(null); // { groupId, groupName, date, start, end }
 
   const load = useCallback(async (opts) => {
     try {
@@ -150,8 +136,10 @@ export default function ScheduleBoard({ canEdit, canSetup = false }) {
   const phoneDay = days.includes(pickedDay) ? pickedDay : days.includes(todayCode) ? todayCode : days[0];
   const shownDays = phone ? (phoneDay ? [phoneDay] : []) : days;
   // Zero is meaningless until rooms are added / teachers have a status.
-  const showRooms = (cell) => cell.freeRooms !== null && (data?.rooms?.length || 0) > 0;
-  const showTeachers = (data?.poolSize || 0) > 0;
+  // A teacher's board shows only their own groups: no teachers' avatars, no free-teacher or free-room counts.
+  const teacherView = data?.view === 'teacher';
+  const showRooms = (cell) => !teacherView && cell.freeRooms !== null && (data?.rooms?.length || 0) > 0;
+  const showTeachers = !teacherView && (data?.poolSize || 0) > 0;
   const idx = (d) => DAY_CODES.indexOf(d);
 
   async function unplace(lesson, rowId, day) {
@@ -191,12 +179,12 @@ export default function ScheduleBoard({ canEdit, canSetup = false }) {
           ))}
         </div>
         <span style={{ flex: 1 }} />
-        <button
+        {!teacherView && <button
           type="button" className="sched-toggle" data-testid="sched-free-toggle" aria-pressed={free} data-active={free}
           title={free ? k.freeViewOn : k.freeViewOff} onClick={() => { setFree(!free); dismiss(); }}
         >
           <span>{k.freeView}</span><span className="sched-toggle__tick">{free ? '✓' : ''}</span>
-        </button>
+        </button>}
         {canSetup && <button type="button" className="btn btn--sm sched-edit" data-testid="sched-edit" onClick={() => { dismiss(); setEditing(true); }}>{k.edit} »</button>}
       </div>
 
@@ -204,6 +192,7 @@ export default function ScheduleBoard({ canEdit, canSetup = false }) {
         <div className="sched__legend" data-testid="sched-legend">
           <span><i className="sched__ldot sched__ldot--done" /> {k.legend.done}</span>
           <span><i className="sched__ldot sched__ldot--missing" /> {k.legend.missing}</span>
+          <span><i className="sched__ldot sched__ldot--moved" /> {k.legend.moved}</span>
         </div>
       )}
       {error && <div className="login__error" style={{ margin: 12 }}>{error}</div>}
@@ -234,8 +223,9 @@ export default function ScheduleBoard({ canEdit, canSetup = false }) {
                       onClick={(e) => { const el = e.currentTarget.closest('.sched__cell'); setSelected(open ? null : { rowId: row.id, day, el }); setHint(null); }}
                       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const el = e.currentTarget.closest('.sched__cell'); setSelected(open ? null : { rowId: row.id, day, el }); setHint(null); } }}
                     >
-                      <span className="sched__time"><b>{row.start}</b><b>{row.end}</b></span>
-                      {free ? (
+                      <span className="sched__tl" data-testid="cell-time-start">{row.start}</span>
+                      <span className="sched__br" data-testid="cell-time-end">{row.end}</span>
+                      {free && !teacherView ? (
                         <span className="sched__free" data-testid="free-lines">
                           {showTeachers && <span>{k.freeTeachersLine(cell.freeTeachers)}</span>}
                           {showRooms(cell) && <span>{k.freeRoomsLine(cell.freeRooms)}</span>}
@@ -243,10 +233,27 @@ export default function ScheduleBoard({ canEdit, canSetup = false }) {
                         </span>
                       ) : (
                         <>
-                          <span className="sched__side">
-                            <GroupLines lessons={cell.lessons} dotText={k.dot} />
-                            <Avatars lessons={cell.lessons} />
-                          </span>
+                          {/* dots: one per lesson, top right. The teacher's are buttons that open the lesson. */}
+                          {cell.lessons.length > 0 && (
+                            <span className="sched__dots" data-testid="cell-dots">
+                              {cell.lessons.slice(0, MAX_GROUP_LINES).map((l) => (teacherView ? (
+                                <button
+                                  key={`${l.groupId}-${l.date}`} type="button" className={`sched__ldot sched__ldot--btn${l.dot ? ` sched__ldot--${l.dot}` : ''}`} data-dot={l.dot || 'none'} data-testid="lesson-dot"
+                                  title={`${l.groupName} · ${l.dot ? k.dot[l.dot] : k.dot.none}`} aria-label={`${l.groupName} · ${l.dot ? k.dot[l.dot] : k.dot.none}`}
+                                  onClick={(e) => { e.stopPropagation(); dismiss(); setLessonOpen({ groupId: l.groupId, groupName: l.groupName, date: l.date, start: l.start, end: l.end }); }}
+                                />
+                              ) : (
+                                <i key={`${l.groupId}-${l.date}`} className={`sched__ldot${l.dot ? ` sched__ldot--${l.dot}` : ''}`} data-dot={l.dot || 'none'} data-testid="lesson-dot-static" title={l.dot ? k.dot[l.dot] : undefined} />
+                              )))}
+                            </span>
+                          )}
+                          {teacherView ? (
+                            <span className="sched__side"><span className="sched__groups" data-testid="cell-groups">
+                              {cell.lessons.slice(0, MAX_GROUP_LINES).map((l) => <span key={`${l.groupId}-${l.date}`} className="sched__grp" title={l.groupName}><span className="sched__grpname">{l.groupName}</span></span>)}
+                            </span></span>
+                          ) : (
+                            <span className="sched__side sched__side--center"><Avatars lessons={cell.lessons} /></span>
+                          )}
                           {(showTeachers || showRooms(cell)) && (
                             <button
                               type="button" className="sched__counts" data-testid="counts"
@@ -264,7 +271,7 @@ export default function ScheduleBoard({ canEdit, canSetup = false }) {
                         {showTeachers && <div>{k.freeTeachersHint(cell.freeTeachers)}</div>}
                       </FloatingPop>
                     )}
-                    {open && (
+                    {open && (!teacherView || canEdit) && (
                       <FloatingPop anchor={selected.el} width={290} testid="cell-pop" onDismiss={dismiss}>
                         {cell.lessons.length === 0 && <div className="section__note">—</div>}
                         {cell.lessons.map((l) => (
@@ -321,6 +328,7 @@ export default function ScheduleBoard({ canEdit, canSetup = false }) {
 
       {placing && <PlaceModal mode={mode} target={placing} rooms={data?.rooms || []} onClose={() => setPlacing(null)} onDone={async () => { setPlacing(null); setSelected(null); await load(); }} />}
       {canSetup && editing && data && createPortal(<ScheduleEditor mode={mode} data={data} onClose={() => { setEditing(false); load(); }} onSaved={setData} />, document.body)}
+      {lessonOpen && <LessonDayModal {...lessonOpen} onClose={() => setLessonOpen(null)} onChanged={() => load({ background: true })} />}
     </div>
   );
 }
