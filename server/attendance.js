@@ -2,9 +2,11 @@ import { requireAuth, requirePermission } from './auth.js';
 import { findById } from './store.js';
 import { hasPermission } from './roles.js';
 import { createCollection } from './collection.js';
-import { groups, students, lessons, isArchived, isOnBreak } from './entities.js';
+import { groups, students, lessons, isArchived, isOnBreak, inactiveGroupIds } from './entities.js';
 import { lessonDays, monthLessonCap, todayIso } from './payments.js';
 import { groupLessonsLeft } from './finance.js';
+import { getConfig, parseTimeRange, overlaps, DAYS } from './schedule.js';
+import { isHoliday } from './holidays.js';
 
 // Attendance of a group, day by day.
 //   * It is marked only on the group's lesson days, and never ahead of time.
@@ -61,6 +63,87 @@ export function missedDates(group, rows = lessons.list()) {
   return out;
 }
 export const missedDays = (group, rows) => missedDates(group, rows).length;
+
+
+// ---- cancelling a lesson: the next free day takes its place and the paid-until dates follow ----
+const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+const weekdayName = (d) => DAYS[(weekday(d) + 6) % 7];
+const sessionDaysOf = (s) => (Array.isArray(s.days) ? s.days : s.day ? [s.day] : []);
+// The time of a group's lesson on a weekday, from its sessions.
+function lessonTimeOn(group, dayName) {
+  for (const s of group.sessions || []) {
+    if (!sessionDaysOf(s).includes(dayName)) continue;
+    const t = parseTimeRange(s.time);
+    if (t) return { ...t, room: s.room || '' };
+  }
+  return null;
+}
+// The first day after the cancelled one (never before today) when the group can have this lesson: a working day of its timetable
+// with a row at that time, no holiday, not already a lesson day, and the teachers and the room are free. The group's own weekdays
+// are tried first, then any other working day.
+export function nextFreeDay(group, from, today = todayIso()) {
+  const mode = group.mode === 'online' ? 'online' : 'offline';
+  const cfg = getConfig(mode);
+  const t = lessonTimeOn(group, weekdayName(from));
+  const own = new Set((group.sessions || []).flatMap(sessionDaysOf));
+  const off = inactiveGroupIds();
+  const others = groups.list().filter((g) => g.id !== group.id && !off.has(g.id));
+  const teachers = new Set(group.teacherIds || []);
+  const allMoves = moves.list();
+  const free = (d) => {
+    const wd = weekdayName(d);
+    if (!cfg.days.includes(wd) || isHoliday(d)) return false;
+    if (t && !cfg.rows.some((r) => r.days.includes(wd) && r.start === t.start && r.end === t.end)) return false;
+    const { days } = lessonDays(group, monthOf(d));
+    if (days.includes(d)) return false;
+    if (monthOf(d) !== monthOf(from) && days.length >= monthLessonCap(group)) return false;
+    if (!t) return true;
+    for (const g of others) {
+      const sharesTeacher = (g.teacherIds || []).some((id) => teachers.has(id));
+      const sharesRoom = mode === 'offline' && g.mode !== 'online' && t.room && (g.sessions || []).some((x) => sessionDaysOf(x).includes(wd) && String(x.room || '').trim().toLowerCase() === t.room.trim().toLowerCase());
+      for (const x of g.sessions || []) {
+        const p = parseTimeRange(x.time);
+        if (!p || !sessionDaysOf(x).includes(wd) || !overlaps(p.start, p.end, t.start, t.end)) continue;
+        // a lesson of theirs that was moved away from this weekday's date leaves the slot free
+        if (allMoves.some((m) => m.groupId === g.id && m.from === d)) continue;
+        if (sharesTeacher || (sharesRoom && String(x.room || '').trim().toLowerCase() === t.room.trim().toLowerCase())) return false;
+      }
+      // a lesson moved onto this day
+      for (const m of allMoves.filter((x) => x.groupId === g.id && x.to === d)) {
+        const p = m.toStart ? { start: m.toStart, end: m.toEnd } : t;
+        if (overlaps(p.start, p.end, t.start, t.end) && (g.teacherIds || []).some((id) => teachers.has(id))) return false;
+      }
+    }
+    return true;
+  };
+  const start = addDays(from >= today ? from : addDays(today, -1), 1);
+  for (const ownOnly of [true, false]) {
+    for (let i = 0; i < 70; i++) {
+      const d = addDays(start, i);
+      if (ownOnly && !own.has(weekdayName(d))) continue;
+      if (free(d)) return { to: d, start: t?.start || '', end: t?.end || '' };
+    }
+  }
+  return null;
+}
+// A lesson inside the paid period that goes to a day after it uses up one paid lesson less: the student's paid-until date moves to
+// the next lesson day, so what they paid for is still the same number of lessons.
+function shiftPaidUntil(group, from, to) {
+  const shifted = [];
+  for (const s of students.list().filter((x) => x.groupId === group.id && !isArchived(x))) {
+    const due = s.dueDate;
+    if (!ISO_DATE.test(due || '') || !(from <= due && to > due)) continue;
+    let next = null;
+    for (let i = 0; i < 6 && !next; i++) {
+      const m = addDays(`${monthOf(due)}-01`, i * 31).slice(0, 7);
+      next = lessonDays(group, m).days.find((d) => d > due) || null;
+    }
+    if (!next) continue;
+    students.update(s.id, { dueDate: next });
+    shifted.push({ studentId: s.id, from: due, to: next });
+  }
+  return shifted;
+}
 
 export function registerAttendanceRoutes(app, { canManageGroup, sendMessage }) {
   const gate = [requireAuth, requirePermission('lessons')];
@@ -143,9 +226,10 @@ export function registerAttendanceRoutes(app, { canManageGroup, sendMessage }) {
     if (!sameMonth) calendar[monthOf(to)] = [...toDaysCurrent, to].sort();
     groups.update(group.id, { calendar });
     for (const m of misses.list().filter((x) => x.groupId === group.id && x.date === to)) misses.remove(m.id);
+    const shifted = shiftPaidUntil(groups.get(group.id), from, to);
     const text = `#dars_kochirildi\nGuruh: ${group.name}\nUstoz: ${teacherNames(group).join(', ') || '—'}\n${from} → ${to}\nKo‘chirgan: ${actor(req)}`;
     const when = toStart ? ` ${toStart}–${toEnd}` : '';
-    const row = moves.create({ groupId: group.id, from, to, toStart, toEnd, by: actor(req), at: new Date().toISOString(), text: text.replace(`${from} → ${to}`, `${from} → ${to}${when}`) });
+    const row = moves.create({ groupId: group.id, from, to, toStart, toEnd, shifted, by: actor(req), at: new Date().toISOString(), text: text.replace(`${from} → ${to}`, `${from} → ${to}${when}`) });
     if (group.tgChatId) { try { sendMessage?.(group.tgChatId, row.text); } catch { /* best effort */ } }
     res.status(201).json({ item: row });
   });
@@ -236,18 +320,40 @@ export function registerAttendanceRoutes(app, { canManageGroup, sendMessage }) {
     res.json(dayView(group, date, req));
   });
 
-  // Missed: the lesson was never held. Marks are cleared, the day goes red and nobody is paid for it.
-  app.post('/api/groups/:id/lesson-day/:date/missed', ...gate, (req, res) => {
+  // Cancelled: the lesson is not held. The next free day takes its place on the calendar, the Telegram group is told, and the
+  // students' paid-until dates follow. Marks already made for the day are cleared (nobody is paid for a lesson that did not happen).
+  app.get('/api/groups/:id/lesson-day/:date/next-free', ...gate, (req, res) => {
     const group = load(req, res); if (!group) return;
     const date = req.params.date;
     if (!validDate(date)) return res.status(400).json({ error: 'Enter a valid date' });
-    if (date > todayIso()) return res.status(409).json({ error: 'A lesson that has not come yet can be moved, not marked as missed' });
     if (!isLessonDay(group, date)) return res.status(409).json({ error: 'This is not a lesson day of the group' });
+    res.json({ next: nextFreeDay(group, date) });
+  });
+  app.post('/api/groups/:id/lesson-day/:date/cancel', ...gate, (req, res) => {
+    const group = load(req, res); if (!group) return;
+    const from = req.params.date;
+    if (!validDate(from)) return res.status(400).json({ error: 'Enter a valid date' });
+    const fromDays = lessonDays(group, monthOf(from)).days;
+    if (!fromDays.includes(from)) return res.status(409).json({ error: 'This is not a lesson day of the group, or it was already moved' });
+    const pick = nextFreeDay(group, from);
+    if (!pick) return res.status(409).json({ error: 'No free day was found in the next 10 weeks. Move the lesson by hand.' });
+    const to = pick.to;
     const previous = {};
-    for (const l of dayRows(group, date)) {
+    for (const l of dayRows(group, from)) {
       if (l.attendance && Object.keys(l.attendance).length) { previous[l.id] = l.attendance; lessons.update(l.id, { attendance: {} }); }
     }
-    if (!missedOn(group.id).has(date)) misses.create({ groupId: group.id, date, by: actor(req), at: new Date().toISOString(), previous });
-    res.json(dayView(group, date, req));
+    for (const m of misses.list().filter((x) => x.groupId === group.id && x.date === from)) misses.remove(m.id);
+    const toDays = lessonDays(group, monthOf(to)).days;
+    const sameMonth = monthOf(from) === monthOf(to);
+    const calendar = { ...(group.calendar || {}) };
+    calendar[monthOf(from)] = fromDays.filter((d) => d !== from).concat(sameMonth ? [to] : []).sort();
+    if (!sameMonth) calendar[monthOf(to)] = [...toDays, to].sort();
+    groups.update(group.id, { calendar });
+    const shifted = shiftPaidUntil(groups.get(group.id), from, to);
+    const when = pick.start ? ` ${pick.start}–${pick.end}` : '';
+    const text = `#dars_bekor_qilindi\nGuruh: ${group.name}\nUstoz: ${teacherNames(group).join(', ') || '—'}\n${from} → ${to}${when}\nBekor qilgan: ${actor(req)}`;
+    const row = moves.create({ groupId: group.id, from, to, toStart: pick.start, toEnd: pick.end, reason: 'cancelled', previousAttendance: previous, shifted, by: actor(req), at: new Date().toISOString(), text });
+    if (group.tgChatId) { try { sendMessage?.(group.tgChatId, text); } catch { /* best effort */ } }
+    res.status(201).json({ item: row, next: pick, shifted: shifted.length, view: dayView(groups.get(group.id), from, req) });
   });
 }

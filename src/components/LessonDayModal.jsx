@@ -7,7 +7,7 @@ import { formatDay } from './DatePicker.jsx';
 
 // One lesson of one day, opened from the timetable by the teacher: the group, the topic (from the linked base), who came with
 // stars, and Save (the lesson was taught, so it is counted and paid). At the bottom left the lesson can be moved to another day
-// or marked as never held.
+// or cancelled: the next free day takes its place on the calendar.
 export default function LessonDayModal({ groupId, groupName, date, start = '', end = '', onClose, onChanged }) {
   const { tr, lang } = useLanguage();
   const d = tr.lessonDay;
@@ -17,7 +17,8 @@ export default function LessonDayModal({ groupId, groupName, date, start = '', e
   const [topicId, setTopicId] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState('main'); // main | move | missed
+  const [mode, setMode] = useState('main'); // main | move | cancel
+  const [next, setNext] = useState(undefined); // the next free day for a cancelled lesson: undefined = loading, null = none
   const [move, setMove] = useState({ to: '', start, end });
 
   const apply = useCallback((v) => {
@@ -39,7 +40,11 @@ export default function LessonDayModal({ groupId, groupName, date, start = '', e
     const v = await api(`/groups/${groupId}/lesson-day/${date}/save`, { method: 'POST', body: { topicId: topicId || undefined, attendance: att, ratings } });
     apply(v); onClose();
   });
-  const markMissed = () => run(async () => { apply(await api(`/groups/${groupId}/lesson-day/${date}/missed`, { method: 'POST', body: {} })); onClose(); });
+  const openCancel = async () => {
+    setMode('cancel'); setError(''); setNext(undefined);
+    try { setNext((await api(`/groups/${groupId}/lesson-day/${date}/next-free`)).next); } catch (e) { setNext(null); setError(e.message); }
+  };
+  const doCancel = () => run(async () => { await api(`/groups/${groupId}/lesson-day/${date}/cancel`, { method: 'POST', body: {} }); onClose(); });
   const doMove = () => run(async () => {
     await api(`/groups/${groupId}/attendance/${date}/move`, { method: 'POST', body: { to: move.to, start: move.start, end: move.end } });
     onClose();
@@ -91,7 +96,7 @@ export default function LessonDayModal({ groupId, groupName, date, start = '', e
             <div className="lday__foot">
               <span className="lday__left">
                 <button type="button" className="btn btn--ghost btn--sm" data-testid="lday-move" disabled={busy || data.state === 'moved'} onClick={() => { setMode('move'); setError(''); }}>{d.move}</button>
-                <button type="button" className="btn btn--ghost btn--sm lday__missed" data-testid="lday-missed" disabled={busy || !data.canMark} onClick={() => { setMode('missed'); setError(''); }}>{d.missed}</button>
+                <button type="button" className="btn btn--ghost btn--sm lday__missed" data-testid="lday-cancel" disabled={busy || data.state === 'moved'} onClick={openCancel}>{d.cancelLesson}</button>
               </span>
               <button type="button" className="btn btn--primary" data-testid="lday-save" disabled={!canSave} title={d.payNote} onClick={save}>{busy ? d.saving : d.save}</button>
             </div>
@@ -114,12 +119,15 @@ export default function LessonDayModal({ groupId, groupName, date, start = '', e
           </div>
         )}
 
-        {data && mode === 'missed' && (
-          <div className="lday__panel" data-testid="lday-missed-panel">
-            <div>{d.missedAsk}</div>
+        {data && mode === 'cancel' && (
+          <div className="lday__panel" data-testid="lday-cancel-panel">
+            <div>{d.cancelAsk}</div>
+            {next === undefined && <div className="section__note">{tr.finance.loading}</div>}
+            {next && <div className="lday__next" data-testid="lday-next">{d.cancelNext(formatDay(next.to, lang), next.start ? ` · ${next.start}–${next.end}` : '')}</div>}
+            {next === null && <div className="login__error" data-testid="lday-next-none">{d.cancelNone}</div>}
             <div className="lday__foot">
               <button type="button" className="btn btn--ghost btn--sm" onClick={() => setMode('main')}>{d.cancel}</button>
-              <button type="button" className="btn btn--primary lday__missedYes" data-testid="lday-missed-confirm" disabled={busy} onClick={markMissed}>{d.missedYes}</button>
+              <button type="button" className="btn btn--primary lday__missedYes" data-testid="lday-cancel-confirm" disabled={busy || !next} onClick={doCancel}>{d.cancelYes}</button>
             </div>
           </div>
         )}

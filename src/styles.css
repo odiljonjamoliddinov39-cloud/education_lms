@@ -1574,3 +1574,4 @@ tbody tr.lesson-section, tbody tr.lesson-section:hover { background: var(--surfa
   .lday__row { grid-template-columns: minmax(0, 1fr) auto; }
   .lday__stars { grid-column: 1 / -1; order: 3; }
 }
+.lday__next { padding: 10px 12px; border-radius: 10px; background: var(--good-soft); color: var(--good); font: 700 14px 'IBM Plex Sans', sans-serif; }
