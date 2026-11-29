@@ -14,7 +14,7 @@ import 'dotenv/config';
 import cors from 'cors';
 import express from 'express';
 import bcrypt from 'bcryptjs';
-import { requireAuth, requirePermission, signToken } from './auth.js';
+import { requireAuth, requirePermission, requireAnyPermission, signToken } from './auth.js';
 import { countUnscopedActive, createUser, deleteUser, findByEmail, findById, listUsers, updateUser } from './store.js';
 import { groups, students, lessons, homework, topics, isArchived, isOnBreak, STUDY_STATUSES, groupStatus, inactiveGroupIds } from './entities.js';
 import { seedDefaultRoles, listRoles, getRole, createRole, updateRole, deleteRole, normalizePermissions, hasPermission, isUnscopedRole, countUnscopedRoles } from './roles.js';
@@ -430,7 +430,7 @@ app.get('/api/groups', requireAuth, (req, res) => {
   const withInactive = req.query.includeInactive === '1' && hasPermission(req.auth.role, 'groups');
   if (!withInactive) { const off = inactiveGroupIds(); items = items.filter((g) => !off.has(g.id)); }
   if (isScopedToOwnGroups(req.auth)) {
-    const allowed = new Set(assignedGroupIds(req.auth.sub));
+    const allowed = readableGroupIds(req);
     items = items.filter((g) => allowed.has(g.id));
   }
   res.json({ items: items.map(withStudentCount) });
@@ -493,7 +493,7 @@ registerPaymentRoutes(app, {
   onDueDateChanged: (student, previousAccessStatus) => reactivateIfPaid(student, previousAccessStatus),
 });
 registerArchiveRoutes(app, { canManageGroup });
-registerLessonBaseRoutes(app, { canManageGroup });
+registerLessonBaseRoutes(app, { canManageGroup, canManageHomework });
 registerFinanceRoutes(app);
 registerSalesRoutes(app);
 registerAttendanceRoutes(app, { canManageGroup, sendMessage });
@@ -755,7 +755,7 @@ app.get('/api/students', requireAuth, (req, res) => {
   const offGroups = inactiveGroupIds();
   let roster = students.list().filter((s) => (withArchived || !isArchived(s)) && !offGroups.has(s.groupId));
   if (isScopedToOwnGroups(req.auth)) {
-    const allowed = new Set(assignedGroupIds(req.auth.sub));
+    const allowed = readableGroupIds(req);
     roster = roster.filter((s) => allowed.has(s.groupId));
   }
   const items = roster.map(publicStudentRecord);
@@ -1192,6 +1192,35 @@ function canManageGroup(req, groupId) {
   return !isScopedToOwnGroups(req.auth) || assignedGroupIds(req.auth.sub).includes(groupId);
 }
 
+// Groups where this user is the assistant ("support teacher"). It does not depend on teacherIds.
+function assistantGroupIds(userId) {
+  return groups.list().filter((g) => g.assistant?.staffId === userId).map((g) => g.id);
+}
+// The groups a user may work with in Homework: a Set, or null for every group.
+//   homework         -> their own groups (teacherIds), or all groups when the role is unscoped
+//   homeworkSupport  -> the groups where they are the assistant
+// A role with both gets the union; a role with neither gets an empty set.
+function homeworkGroupIds(req) {
+  const role = req.auth.role;
+  const out = new Set();
+  if (hasPermission(role, 'homework')) {
+    if (!isScopedToOwnGroups(req.auth)) return null;
+    assignedGroupIds(req.auth.sub).forEach((id) => out.add(id));
+  }
+  if (hasPermission(role, 'homeworkSupport')) assistantGroupIds(req.auth.sub).forEach((id) => out.add(id));
+  return out;
+}
+function canManageHomework(req, groupId) {
+  const set = homeworkGroupIds(req);
+  return set === null || set.has(groupId);
+}
+// What a scoped role may read of groups and students: its own groups, plus (read-only) the groups it assists when it holds homeworkSupport.
+function readableGroupIds(req) {
+  const ids = new Set(assignedGroupIds(req.auth.sub));
+  if (hasPermission(req.auth.role, 'homeworkSupport')) assistantGroupIds(req.auth.sub).forEach((id) => ids.add(id));
+  return ids;
+}
+
 // ---------- Topics (read: any signed-in role · write: topics permission) ----------
 // A reusable bank of lesson topics so a teacher picks one instead of
 // retyping the same topic text for every period/group. Shared/global —
@@ -1422,23 +1451,21 @@ function redactHomework(h) {
 // detail (files/comments) and attachments are redacted unless the
 // requester's role has the homework permission. Writes stay fully gated.
 app.get('/api/homework', requireAuth, (req, res) => {
-  const canSeeHomework = hasPermission(req.auth.role, 'homework');
+  const canSeeHomework = hasPermission(req.auth.role, 'homework') || hasPermission(req.auth.role, 'homeworkSupport');
   const offGroups = inactiveGroupIds();
   let items = homework.list().filter((h) => !offGroups.has(h.groupId));
-  if (canSeeHomework && isScopedToOwnGroups(req.auth)) {
-    const allowed = new Set(assignedGroupIds(req.auth.sub));
-    items = items.filter((h) => allowed.has(h.groupId));
+  if (canSeeHomework) {
+    const allowed = homeworkGroupIds(req); // null = every group
+    if (allowed) items = items.filter((h) => allowed.has(h.groupId));
   }
   res.json({ items: canSeeHomework ? items : items.map(redactHomework) });
 });
 
-app.get('/api/homework/export', requireAuth, requirePermission('homework'), (req, res) => {
+app.get('/api/homework/export', requireAuth, requireAnyPermission('homework', 'homeworkSupport'), (req, res) => {
   const offGroups = inactiveGroupIds();
   let items = homework.list().filter((h) => !offGroups.has(h.groupId));
-  if (isScopedToOwnGroups(req.auth)) {
-    const allowed = new Set(assignedGroupIds(req.auth.sub));
-    items = items.filter((h) => allowed.has(h.groupId));
-  }
+  const allowedGroups = homeworkGroupIds(req); // null = every group
+  if (allowedGroups) items = items.filter((h) => allowedGroups.has(h.groupId));
   const summaryRows = items.map((h) => {
     const roster = students.list().filter((s) => s.groupId === h.groupId && !isArchived(s));
     const submittedCount = roster.filter((s) => h.submissions?.[s.id]?.submitted).length;
@@ -1498,21 +1525,32 @@ app.get('/api/homework/export', requireAuth, requirePermission('homework'), (req
 });
 
 
-app.post('/api/homework', requireAuth, requirePermission('homework'), (req, res) => {
+// Same as requireManageableGroup, but with the Homework rules (own groups and/or groups the user assists).
+function requireHomeworkGroup(req, groupId, res) {
+  const group = requireGroup(groupId, res);
+  if (!group) return null;
+  if (!canManageHomework(req, groupId)) {
+    res.status(403).json({ error: 'You are not assigned to this group' });
+    return null;
+  }
+  return group;
+}
+
+app.post('/api/homework', requireAuth, requireAnyPermission('homework', 'homeworkSupport'), (req, res) => {
   const { title, groupId, assignedDate, dueDate, topic } = req.body || {};
   if (!title || !groupId || !assignedDate || !dueDate) {
     return res.status(400).json({ error: 'Title, group, assigned date, and due date are required' });
   }
-  if (!requireManageableGroup(req, groupId, res)) return;
+  if (!requireHomeworkGroup(req, groupId, res)) return;
   const row = homework.create({ title, groupId, assignedDate, dueDate, topic: String(topic || '').trim().slice(0, 300), submissions: {}, attachments: [] });
   notifyGroup(row.groupId, `📝 New assignment: "${row.title}" — due ${row.dueDate}`);
   res.status(201).json({ item: row });
 });
 
-app.patch('/api/homework/:id', requireAuth, requirePermission('homework'), (req, res) => {
+app.patch('/api/homework/:id', requireAuth, requireAnyPermission('homework', 'homeworkSupport'), (req, res) => {
   const existing = homework.get(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Assignment not found' });
-  if (!canManageGroup(req, existing.groupId)) return res.status(403).json({ error: 'You are not assigned to this group' });
+  if (!canManageHomework(req, existing.groupId)) return res.status(403).json({ error: 'You are not assigned to this group' });
   const { title, groupId, assignedDate, dueDate, topic } = req.body || {};
   const patch = {};
   if (title !== undefined) patch.title = title;
@@ -1520,25 +1558,25 @@ app.patch('/api/homework/:id', requireAuth, requirePermission('homework'), (req,
   if (assignedDate !== undefined) patch.assignedDate = assignedDate;
   if (dueDate !== undefined) patch.dueDate = dueDate;
   if (groupId !== undefined) {
-    if (!requireManageableGroup(req, groupId, res)) return;
+    if (!requireHomeworkGroup(req, groupId, res)) return;
     patch.groupId = groupId;
   }
   res.json({ item: homework.update(req.params.id, patch) });
 });
 
-app.delete('/api/homework/:id', requireAuth, requirePermission('homework'), (req, res) => {
+app.delete('/api/homework/:id', requireAuth, requireAnyPermission('homework', 'homeworkSupport'), (req, res) => {
   const record = homework.get(req.params.id);
   if (!record) return res.status(404).json({ error: 'Assignment not found' });
-  if (!canManageGroup(req, record.groupId)) return res.status(403).json({ error: 'You are not assigned to this group' });
+  if (!canManageHomework(req, record.groupId)) return res.status(403).json({ error: 'You are not assigned to this group' });
   removeFilesFor(record, 'attachments');
   homework.remove(req.params.id);
   res.status(204).end();
 });
 
-app.patch('/api/homework/:id/submissions/:studentId', requireAuth, requirePermission('homework'), (req, res) => {
+app.patch('/api/homework/:id/submissions/:studentId', requireAuth, requireAnyPermission('homework', 'homeworkSupport'), (req, res) => {
   const hw = homework.get(req.params.id);
   if (!hw) return res.status(404).json({ error: 'Assignment not found' });
-  if (!canManageGroup(req, hw.groupId)) return res.status(403).json({ error: 'You are not assigned to this group' });
+  if (!canManageHomework(req, hw.groupId)) return res.status(403).json({ error: 'You are not assigned to this group' });
   if (!students.get(req.params.studentId)) return res.status(404).json({ error: 'Student not found' });
 
   const submissions = { ...(hw.submissions || {}) };
@@ -1553,6 +1591,8 @@ app.patch('/api/homework/:id/submissions/:studentId', requireAuth, requirePermis
   if (req.body?.comment !== undefined) {
     next.comment = String(req.body.comment);
     next.commentedAt = new Date().toISOString();
+    // Who wrote it, so the teacher and the support teacher can be told apart (older comments have no author).
+    next.commentedBy = { id: req.auth.sub, name: findById(req.auth.sub)?.name || '' };
   }
 
   submissions[req.params.studentId] = next;
@@ -1560,17 +1600,17 @@ app.patch('/api/homework/:id/submissions/:studentId', requireAuth, requirePermis
 });
 
 // Download a file the student uploaded for their submission (teacher review).
-app.get('/api/homework/:id/submissions/:studentId/files/:fileId', requireAuth, requirePermission('homework'), (req, res) => {
+app.get('/api/homework/:id/submissions/:studentId/files/:fileId', requireAuth, requireAnyPermission('homework', 'homeworkSupport'), (req, res) => {
   const hw = homework.get(req.params.id);
-  if (!hw || !canManageGroup(req, hw.groupId)) return res.status(404).json({ error: 'File not found' });
+  if (!hw || !canManageHomework(req, hw.groupId)) return res.status(404).json({ error: 'File not found' });
   const file = hw.submissions?.[req.params.studentId]?.files?.find((f) => f.id === req.params.fileId);
   if (!file) return res.status(404).json({ error: 'File not found' });
   res.download(path.join(UPLOAD_DIR, file.storedName), file.originalName);
 });
 
 registerFileRoutes(app, {
-  basePath: 'homework', collection: homework, fieldName: 'attachments', permission: 'homework',
-  canManage: (req, record) => canManageGroup(req, record.groupId),
+  basePath: 'homework', collection: homework, fieldName: 'attachments', permission: ['homework', 'homeworkSupport'],
+  canManage: (req, record) => canManageHomework(req, record.groupId),
   onFileAdded: (record, meta) => notifyGroupOfNewMaterial(record, meta, 'homework attachment', record.title),
 });
 

@@ -72,6 +72,8 @@ function SubmissionDetail({ hw, student, submission, onSaved }) {
         <span>{hw_.comment}</span>
         <textarea rows={2} value={comment} onChange={(e) => setComment(e.target.value)} placeholder={hw_.commentPlaceholder} />
       </label>
+      {/* Older comments have no author, so nothing is shown for them. */}
+      {submission.comment && submission.commentedBy?.name && <div className="section__note" data-testid="comment-by">{hw_.commentBy(submission.commentedBy.name)}</div>}
       <div className="panel-form__actions">
         <button type="button" className="btn btn--primary btn--sm" onClick={saveComment} disabled={busy}>
           {busy ? t('common.saving') : hw_.saveComment}
@@ -99,7 +101,7 @@ function statusFor(pct, hw) {
 
 export default function Homework() {
   const { role } = useAuth();
-  const canEdit = Boolean(role?.permissions?.homework);
+  const canEdit = Boolean(role?.permissions?.homework || role?.permissions?.homeworkSupport);
   const { t, tr } = useLanguage();
   const hw_ = tr.homework;
   const fl = tr.fields;

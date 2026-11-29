@@ -12,7 +12,8 @@ const PAGE_PERMISSION = {
   lessons: 'lessons',
   topics: 'topics',
   lessonplans: 'lessonplans',
-  homework: 'homework',
+  // Homework opens for the full permission or for the support-teacher one (the backend limits it to the groups the user assists).
+  homework: ['homework', 'homeworkSupport'],
   // Ratings has no page of its own — it's marked per lesson, inline in the
   // Lessons roster, gated there directly by role.permissions.ratings.
   // Events itself is universal — every signed-in role can see and comment
@@ -33,7 +34,8 @@ export function canAccess(role, pageKey) {
   const permission = PAGE_PERMISSION[pageKey];
   if (permission === undefined) return false;
   if (permission === null) return true;
-  return Boolean(role?.permissions?.[permission]);
+  const list = Array.isArray(permission) ? permission : [permission];
+  return list.some((p) => Boolean(role?.permissions?.[p]));
 }
 
 export function pagesFor(role) {

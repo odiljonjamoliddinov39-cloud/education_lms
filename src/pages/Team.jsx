@@ -11,7 +11,7 @@ import PasswordInput from '../components/PasswordInput.jsx';
 import Modal from '../components/Modal.jsx';
 import { IconPlus, IconTrash, IconEdit, IconLock } from '../components/icons.jsx';
 
-const SECTIONS = ['students', 'payments', 'schedule', 'admissions', 'groups', 'lessons', 'topics', 'lessonplans', 'homework', 'ratings', 'team', 'messages', 'events', 'finance'];
+const SECTIONS = ['students', 'payments', 'schedule', 'admissions', 'groups', 'lessons', 'topics', 'lessonplans', 'homework', 'homeworkSupport', 'ratings', 'team', 'messages', 'events', 'finance'];
 
 function initialsFor(name) {
   return name

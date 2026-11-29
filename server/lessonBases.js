@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { copyFileSync, existsSync, linkSync } from 'node:fs';
 import path from 'node:path';
 import { createCollection } from './collection.js';
-import { requireAuth, requirePermission } from './auth.js';
+import { requireAuth, requirePermission, requireAnyPermission } from './auth.js';
 import { findById } from './store.js';
 import { groups, lessons, topics, inactiveGroupIds } from './entities.js';
 import { hasPermission, isUnscopedRole } from './roles.js';
@@ -167,7 +167,7 @@ function baseSummary(b, pinned) {
   };
 }
 
-export function registerLessonBaseRoutes(app, { canManageGroup }) {
+export function registerLessonBaseRoutes(app, { canManageGroup, canManageHomework }) {
   const manage = requirePermission('topics');
   // Anyone who can open the Topics page, the Groups page or the Lessons page.
   const canRead = (req, res, next) => {
@@ -289,10 +289,10 @@ export function registerLessonBaseRoutes(app, { canManageGroup }) {
   // Everything added beforehand for this group, best match first, no repeats:
   // the group's own lessons (taught or seeded from a base), its pinned base,
   // then the shared topic list for its level.
-  app.get('/api/homework/topic-options', requireAuth, requirePermission('homework'), (req, res) => {
+  app.get('/api/homework/topic-options', requireAuth, requireAnyPermission('homework', 'homeworkSupport'), (req, res) => {
     const g = groups.get(String(req.query.groupId || ''));
     if (!g) return res.status(404).json({ error: 'Group not found' });
-    if (!canManageGroup(req, g.id)) return res.status(403).json({ error: 'You are not assigned to this group' });
+    if (!canManageHomework(req, g.id)) return res.status(403).json({ error: 'You are not assigned to this group' });
     const seen = new Set();
     const items = [];
     const add = (name, source) => {

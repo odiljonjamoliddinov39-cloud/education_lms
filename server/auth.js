@@ -41,6 +41,16 @@ export function requireRole(...roles) {
 // For staff routes: checks the signed-in user's role against the roles
 // collection's per-section permission flags, rather than a fixed list of
 // role names — this is what makes roles configurable from the Team page.
+// 403 unless the role has at least one of the sections.
+export function requireAnyPermission(...sections) {
+  return (req, res, next) => {
+    if (!req.auth || !sections.some((section) => hasPermission(req.auth.role, section))) {
+      return res.status(403).json({ error: 'You do not have permission to do that' });
+    }
+    next();
+  };
+}
+
 export function requirePermission(section) {
   return (req, res, next) => {
     if (!req.auth || !hasPermission(req.auth.role, section)) {

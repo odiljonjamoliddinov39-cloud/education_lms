@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import multer from 'multer';
-import { requireAuth, requirePermission } from './auth.js';
+import { requireAuth, requirePermission, requireAnyPermission } from './auth.js';
 import { DATA_DIR } from './collection.js';
 
 export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
@@ -137,10 +137,12 @@ export function deleteStoredFile(storedName) {
  * module to student/parent lookups.
  */
 export function registerFileRoutes(app, { basePath, collection, fieldName, permission, canManage, onFileAdded }) {
+  // `permission` is one section, or a list of sections where holding any one of them is enough.
+  const gate = Array.isArray(permission) ? requireAnyPermission(...permission) : requirePermission(permission);
   const prefix = `/api/${basePath}/:id/${fieldName}`;
   const allowed = (req, record) => !canManage || canManage(req, record);
 
-  app.post(prefix, requireAuth, requirePermission(permission), upload.single('file'), handleUploadError, (req, res) => {
+  app.post(prefix, requireAuth, gate, upload.single('file'), handleUploadError, (req, res) => {
     const record = collection.get(req.params.id);
     if (!record) return res.status(404).json({ error: 'Not found' });
     if (!allowed(req, record)) return res.status(403).json({ error: 'You are not assigned to this group' });
@@ -153,7 +155,7 @@ export function registerFileRoutes(app, { basePath, collection, fieldName, permi
     res.status(201).json({ item: updated });
   });
 
-  app.get(prefix + '/:fileId', requireAuth, requirePermission(permission), (req, res) => {
+  app.get(prefix + '/:fileId', requireAuth, gate, (req, res) => {
     const record = collection.get(req.params.id);
     if (!record || !allowed(req, record)) return res.status(404).json({ error: 'File not found' });
     const file = record[fieldName]?.find((f) => f.id === req.params.fileId);
@@ -161,7 +163,7 @@ export function registerFileRoutes(app, { basePath, collection, fieldName, permi
     res.download(path.join(UPLOAD_DIR, file.storedName), file.originalName);
   });
 
-  app.delete(prefix + '/:fileId', requireAuth, requirePermission(permission), (req, res) => {
+  app.delete(prefix + '/:fileId', requireAuth, gate, (req, res) => {
     const record = collection.get(req.params.id);
     if (!record) return res.status(404).json({ error: 'Not found' });
     if (!allowed(req, record)) return res.status(403).json({ error: 'You are not assigned to this group' });
@@ -174,7 +176,7 @@ export function registerFileRoutes(app, { basePath, collection, fieldName, permi
     res.json({ item: updated });
   });
 
-  app.post(prefix + '/link', requireAuth, requirePermission(permission), (req, res) => {
+  app.post(prefix + '/link', requireAuth, gate, (req, res) => {
     const record = collection.get(req.params.id);
     if (!record) return res.status(404).json({ error: 'Not found' });
     if (!allowed(req, record)) return res.status(403).json({ error: 'You are not assigned to this group' });
