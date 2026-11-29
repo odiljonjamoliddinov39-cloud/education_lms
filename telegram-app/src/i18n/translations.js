@@ -45,6 +45,7 @@ export const translations = {
       continueToApp: 'Continue to the app',
     },
     tabs: { lessons: 'Lessons', homework: 'Homework' },
+    online: { join: 'Join the online lesson', openBrowser: 'Open in browser', leave: 'Leave', hint: 'If the camera or microphone does not work here, tap “Open in browser”.', scriptFailed: 'The video service could not be reached. Try “Open in browser”.' },
     lesson: {
       attended: 'Attended',
       missed: 'Missed',
@@ -150,6 +151,7 @@ export const translations = {
       continueToApp: 'Перейти в приложение',
     },
     tabs: { lessons: 'Занятия', homework: 'Домашние задания' },
+    online: { join: 'Войти на онлайн-урок', openBrowser: 'Открыть в браузере', leave: 'Выйти', hint: 'Если камера или микрофон здесь не работают, нажмите «Открыть в браузере».', scriptFailed: 'Не удалось подключиться к видеосервису. Попробуйте «Открыть в браузере».' },
     lesson: {
       attended: 'Присутствовал(а)',
       missed: 'Пропустил(а)',
@@ -255,6 +257,7 @@ export const translations = {
       continueToApp: "Ilovaga o'tish",
     },
     tabs: { lessons: 'Darslar', homework: 'Uy vazifalari' },
+    online: { join: 'Onlayn darsga kirish', openBrowser: 'Brauzerda ochish', leave: 'Chiqish', hint: 'Agar kamera yoki mikrofon bu yerda ishlamasa, «Brauzerda ochish» tugmasini bosing.', scriptFailed: 'Video xizmatiga ulanib bo‘lmadi. «Brauzerda ochish» ni sinab ko‘ring.' },
     lesson: {
       attended: 'Qatnashdi',
       missed: 'Qatnashmadi',

@@ -3,6 +3,7 @@ import { api, downloadFile, uploadFile } from '../api.js';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import { IconFile, IconImage, IconVideo, IconLink, IconDownload, IconUpload, IconExternal, IconSheet, IconMusic, IconSlides } from './icons.jsx';
 import FilePreviewModal from './FilePreviewModal.jsx';
+import OnlineLesson from './OnlineLesson.jsx';
 import { getYouTubeEmbedUrl } from '../lib/youtube.js';
 
 const ACCEPTED_TYPES = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.zip,.jpg,.jpeg,.png,.gif,.webp,.svg,.bmp,.tiff,.mp4,.webm,.mov,.avi,.mkv,.3gp';
@@ -127,7 +128,7 @@ function UploadButton({ path, onUploaded, t }) {
   );
 }
 
-function LessonRow({ lesson, lessonsPath, t }) {
+function LessonRow({ lesson, lessonsPath, onJoin, t }) {
   const status =
     lesson.attended === true ? { cls: 'good', label: t('lesson.attended') } :
     lesson.attended === false ? { cls: 'bad', label: t('lesson.missed') } :
@@ -142,6 +143,9 @@ function LessonRow({ lesson, lessonsPath, t }) {
         </div>
         <span className={`pill ${status.cls}`}>{status.label}</span>
       </div>
+      {lesson.online?.active && (
+        <button type="button" className="upload-btn" data-testid="online-join" onClick={() => onJoin(lesson)}>🎥 {t('online.join')}</button>
+      )}
       <FileList files={lesson.materials} basePath={`${lessonsPath}/${lesson.id}`} subPath="materials" t={t} />
     </div>
   );
@@ -187,6 +191,13 @@ export default function ProgressPanel({ lessonsPath, homeworkPath }) {
   const [lessons, setLessons] = useState(null);
   const [homework, setHomework] = useState(null);
   const [error, setError] = useState('');
+  const [joining, setJoining] = useState(null); // the lesson whose online room is open
+
+  // A teacher can start a lesson while the app is open, so the lesson list refreshes itself.
+  useEffect(() => {
+    const id = setInterval(() => { api(lessonsPath).then((l) => setLessons(l.items)).catch(() => {}); }, 20000);
+    return () => clearInterval(id);
+  }, [lessonsPath]);
 
   useEffect(() => {
     let cancelled = false;
@@ -218,7 +229,7 @@ export default function ProgressPanel({ lessonsPath, homeworkPath }) {
         {!error && tab === 'lessons' && (
           lessons == null ? <div className="empty-state">{t('common.loading')}</div> :
           lessons.length === 0 ? <div className="empty-state">{t('lesson.empty')}</div> :
-          lessons.map((l) => <LessonRow key={l.id} lesson={l} lessonsPath={lessonsPath} t={t} />)
+          lessons.map((l) => <LessonRow key={l.id} lesson={l} lessonsPath={lessonsPath} onJoin={setJoining} t={t} />)
         )}
 
         {!error && tab === 'homework' && (
@@ -227,6 +238,7 @@ export default function ProgressPanel({ lessonsPath, homeworkPath }) {
           homework.map((h) => <HomeworkRow key={h.id} item={h} homeworkPath={homeworkPath} onSubmissionUpdate={onSubmissionUpdate} t={t} />)
         )}
       </div>
+      {joining && <OnlineLesson lessonId={joining.id} title={joining.topic} tokenPath={`${lessonsPath}/${joining.id}/online/token`} onClose={() => setJoining(null)} />}
     </div>
   );
 }

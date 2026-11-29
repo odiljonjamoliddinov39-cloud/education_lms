@@ -123,3 +123,19 @@ Render redeploys automatically on env var changes. Check the logs for
   `VITE_API_URL`, `TELEGRAM_WEBHOOK_URL`) falls back to the original
   local-dev behavior when unset — the bot falls back to long-polling locally,
   which is fine since nothing is redeploying out from under it.
+
+## Online lessons (self-hosted Jitsi)
+
+Online lessons need a Jitsi Meet server of their own (not this repo, and not the droplet that serves the API: video load should
+not compete with the live app). Install Jitsi with its Docker setup or Debian packages on a small server with a domain and
+Let's Encrypt HTTPS. Open TCP 80/443 and **UDP 10000**. Turn on JWT token authentication and turn off guests, with the same
+`app id` and `secret` you put in this backend's environment:
+
+    JITSI_DOMAIN=meet.example.com      # host only
+    JITSI_APP_ID=...                   # = JWT_APP_ID on the Jitsi side
+    JITSI_APP_SECRET=...               # = JWT_APP_SECRET on the Jitsi side; keep it out of git
+
+Without these three the online-lesson buttons stay hidden and the endpoints answer 503. The token is HS256 with `aud: "jitsi"`,
+`iss` = app id, `sub` = domain, `room`, and a short `exp` (the lesson's end plus 15 minutes, at least an hour after the start).
+The teacher and the assistant get `context.user.moderator = true` and `affiliation: "owner"`; how a moderator is spelled depends on
+the Jitsi version, so check its docs. Start with 2 vCPU / 4 GB RAM and test with about 16 real devices before the first paid lesson.

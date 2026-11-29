@@ -6,6 +6,7 @@ import { useLanguage } from '../i18n/LanguageContext.jsx';
 import Tag from '../components/Tag.jsx';
 import FileManager from '../components/FileManager.jsx';
 import Modal from '../components/Modal.jsx';
+import OnlineRoom from '../components/OnlineRoom.jsx';
 import { IconPlus, IconEdit, IconTrash, IconSheet } from '../components/icons.jsx';
 
 const emptyForm = { period: '', topic: '', groupId: '', status: 'draft', date: '' };
@@ -122,6 +123,29 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
 
   // Tashkent date: starting a lesson gives it today's date, which also
   // makes it visible to the group's students.
+  // Online lessons (Jitsi): the buttons only show when the server has Jitsi set up.
+  const [online, setOnline] = useState({ configured: false });
+  const [room, setRoom] = useState(null); // { id, title }
+  useEffect(() => { api('/online/config').then(setOnline).catch(() => {}); }, []);
+  async function startOnline(l) {
+    try {
+      await api(`/lessons/${l.id}/online/start`, { method: 'POST' });
+      setRoom({ id: l.id, title: `${l.topic} — ${groupName(l.groupId)}` });
+      await refresh();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+  async function endOnline(l) {
+    try {
+      await api(`/lessons/${l.id}/online/end`, { method: 'POST' });
+      setRoom(null);
+      await refresh();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
   async function startToday(l) {
     try {
       await api(`/lessons/${l.id}`, { method: 'PATCH', body: { date: new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10) } });
@@ -277,6 +301,8 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
                       {canEdit && (
                         <div className="row-actions">
                           {l.baseOnly && <button className="btn btn--ghost btn--sm" data-testid="lesson-start" onClick={() => startToday(l)}>{tr.bases.startToday}</button>}
+                          {online.configured && !l.baseOnly && !(l.online && !l.online.endedAt) && <button className="btn btn--sm" data-testid="online-start" onClick={() => startOnline(l)}>🎥 {tr.online.start}</button>}
+                          {online.configured && !l.baseOnly && l.online && !l.online.endedAt && <button className="btn btn--primary btn--sm" data-testid="online-join" onClick={() => setRoom({ id: l.id, title: `${l.topic} — ${groupName(l.groupId)}` })}>🎥 {tr.online.join}</button>}
                           <button className="iconbtn" title={t('common.edit')} onClick={() => startEdit(l)}><IconEdit /></button>
                           <button className="iconbtn" title={t('common.delete')} onClick={() => onDelete(l)}><IconTrash /></button>
                         </div>
@@ -305,6 +331,7 @@ export default function Lessons({ initialHighlightId, onConsumeInitialHighlight 
           />
         </Modal>
       ))}
+      {room && <OnlineRoom lessonId={room.id} title={room.title} canEnd onClose={() => setRoom(null)} onEnd={() => endOnline(lessons.find((x) => x.id === room.id) || { id: room.id })} />}
     </div>
   );
 }

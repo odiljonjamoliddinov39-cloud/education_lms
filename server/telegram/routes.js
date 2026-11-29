@@ -6,6 +6,7 @@ import { UPLOAD_DIR, upload, handleUploadError, buildFileMeta } from '../uploads
 import { verifyInitData } from './initData.js';
 import { initialAccessStatus } from './accessControl.js';
 import { createOneTimeInviteLink } from './bot.js';
+import { studentJoin, publicOnline } from '../online.js';
 import {
   findOrCreateConversation, listMessages, addMessage, markRead,
   setTyping, isTyping, getMessageFile, conversationSummaryForParty,
@@ -67,6 +68,7 @@ function lessonsForStudent(student) {
       status: l.status,
       materials: (l.materials || []).map(publicFile),
       attended: l.attendance?.[student.id]?.present ?? null, // null = not marked yet
+      online: publicOnline(l), // { active: true } while an online lesson is running
     }));
 }
 
@@ -303,6 +305,15 @@ export function registerTelegramRoutes(app) {
     const student = selfStudent(req, res);
     if (!student) return;
     res.json({ items: lessonsForStudent(student) });
+  });
+
+  // Join an online lesson: the same signed token the dashboard gets, for a student of the lesson's group.
+  app.get('/api/telegram/student/lessons/:lessonId/online/token', requireAuth, requireRole('student'), (req, res) => {
+    const student = selfStudent(req, res);
+    if (!student) return;
+    const r = studentJoin(student, req.params.lessonId);
+    if (r.status !== 200) return res.status(r.status).json({ error: r.error });
+    res.json(r.body);
   });
 
   app.get('/api/telegram/student/homework', requireAuth, requireRole('student'), (req, res) => {

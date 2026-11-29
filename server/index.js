@@ -28,6 +28,7 @@ import { createEvent, listEvents, getEvent, addEventComment, setEventStatus } fr
 import { unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { registerTelegramRoutes } from './telegram/routes.js';
+import { registerOnlineRoutes } from './online.js';
 import {
   startBot, sendMessage, sendAndPinAppButtonMessage, sendMessageWithAppButton, sendMessageWithUrlButton,
   createInviteLink, createOneTimeInviteLink, getChat, kickMember, migratedChatId,
@@ -1779,6 +1780,7 @@ app.post('/api/notifications/read-all', requireAuth, (req, res) => {
 });
 
 registerTelegramRoutes(app);
+registerOnlineRoutes(app, { canManageGroup });
 
 // Must run before app.listen so the webhook route (if the bot ends up in
 // webhook mode) exists before Telegram can hit it.
