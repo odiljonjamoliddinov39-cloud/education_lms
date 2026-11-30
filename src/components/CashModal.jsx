@@ -138,7 +138,7 @@ export default function CashModal({ student, account, settings, onClose, onSaved
             <div className="section__note" style={{ fontWeight: 700, marginBottom: 4 }}>{c.history}</div>
             {history.slice(0, 5).map((t) => (
               <div key={t.id} className="list__sub" style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between', opacity: t.voidedAt ? 0.55 : 1 }}>
-                <span style={t.voidedAt ? { textDecoration: 'line-through' } : undefined}>{t.createdDate} · <b className="mono">{fmtMoney(t.amount, t.currency)}</b> · {c.lessons(t.lessons || 0)} → {t.dueAfter}</span>
+                <span style={t.voidedAt ? { textDecoration: 'line-through' } : undefined}>{t.createdDate} · <b className="mono">{fmtMoney(t.amount, t.currency)}</b> · {c.lessons(t.lessons || 0)} · {t.dueBefore ? `${t.dueBefore} → ` : '→ '}{t.dueAfter}</span>
                 <span className="row-actions">
                   {t.voidedAt && <Tag scheme="bad">{c.voided}</Tag>}
                   {t.receiptUrl && <a className="iconbtn" title={c.openReceipt} href={t.receiptUrl} target="_blank" rel="noreferrer"><IconLink /></a>}
