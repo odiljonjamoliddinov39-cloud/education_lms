@@ -249,6 +249,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
       const body = { ...form, amountDue: Number(form.amountDue) || 0, discount: Number(form.discount) || 0 };
       // Only what was changed is sent: a payment recorded while this window was open (new date, new status) must not be overwritten.
       const changed = Object.fromEntries(Object.entries(body).filter(([k, v]) => String(v ?? '') !== String(k === 'amountDue' || k === 'discount' ? Number(origForm.current?.[k]) || 0 : origForm.current?.[k] ?? '')));
+      if (changed.dueDate !== undefined) changed.dueDateEdited = true; // typed on purpose: the server keeps it
       if (editingId) await api(`/students/${editingId}`, { method: 'PATCH', body: changed });
       else await api('/students', { method: 'POST', body });
       setShowForm(false);

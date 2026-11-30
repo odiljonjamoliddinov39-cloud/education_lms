@@ -904,7 +904,11 @@ app.patch('/api/students/:id', requireAuth, requirePermission('students'), async
     return res.status(400).json({ error: 'Enter a valid receipt URL' });
   }
   // An edit form that was opened before a payment was recorded still holds the old date and status: it must not undo the payment.
-  if (patch.dueDate !== undefined && staleDueDate(existing, patch.dueDate)) {
+  // A date the person changed on purpose (the dashboard says so with dueDateEdited) is always accepted and remembered as theirs, so
+  // neither this guard nor the bot's daily check puts the payment's date back.
+  if (patch.dueDate !== undefined && req.body?.dueDateEdited === true) {
+    if (patch.dueDate !== existing.dueDate) patch.dueDateManualAt = new Date().toISOString();
+  } else if (patch.dueDate !== undefined && staleDueDate(existing, patch.dueDate)) {
     delete patch.dueDate; delete patch.paymentStatus; delete patch.amountDue;
   }
   if (patch.amountDue !== undefined) patch.amountDue = Number(patch.amountDue) || 0;

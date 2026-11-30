@@ -32,12 +32,16 @@ export function lastPaymentOf(studentId) {
 export function staleDueDate(student, writtenDue) {
   const last = lastPaymentOf(student.id);
   if (!last || !writtenDue || writtenDue === student.dueDate) return null;
+  // someone set the date by hand after that payment: it is theirs, not an old window's
+  if (student.dueDateManualAt && student.dueDateManualAt > String(last.createdAt)) return null;
   return student.dueDate === last.dueAfter && writtenDue <= (last.dueBefore || '') ? last : null;
 }
 // The same kind of overwrite that already happened: the student is on a date from before their latest payment.
 export function paymentDueDateHeal(student) {
   const last = lastPaymentOf(student.id);
   if (!last || !/^\d{4}-\d{2}-\d{2}$/.test(student.dueDate || '')) return null;
+  // a date someone set by hand after the last payment stays
+  if (student.dueDateManualAt && student.dueDateManualAt > String(last.createdAt)) return null;
   return student.dueDate < last.dueAfter && student.dueDate <= (last.dueBefore || '') ? last : null;
 }
 
