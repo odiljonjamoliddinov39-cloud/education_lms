@@ -37,6 +37,7 @@ import { handleJoinRequest, handleMyChatMember, handleAddGroupCommand, handleGro
 import { handleHomeworkMessage } from './telegram/groupHomework.js';
 import { isUtelConfigured, requestCallback, getUtelStatus, connectUtel, disconnectUtel, diagnoseOutboundCalling, getSocketInfo, findFreeExtensions, createExtension } from './utel.js';
 import { applyOverduePayments } from './paymentSweep.js';
+import { runFixedLessonsMigrationOnce, recalcPayments, lastRecalcReport } from './paymentRecalc.js';
 import { installConsoleCapture, getLogs, clearLogs, rawConsole } from './logStore.js';
 import { sendXlsx } from './exportXlsx.js';
 import { getSetting, setSetting } from './settings.js';
@@ -1782,6 +1783,12 @@ app.post('/api/notifications/read-all', requireAuth, (req, res) => {
 registerTelegramRoutes(app);
 registerOnlineRoutes(app, { canManageGroup });
 
+// What the one-time recalculation of old payments did (and, with ?dryRun=1, what it would do now). Payments permission.
+app.get('/api/payments/recalculation', requireAuth, requirePermission('payments'), (req, res) => {
+  if (req.query.dryRun === '1') return res.json({ report: recalcPayments({ dryRun: true }) });
+  res.json({ report: lastRecalcReport() });
+});
+
 // Must run before app.listen so the webhook route (if the bot ends up in
 // webhook mode) exists before Telegram can hit it.
 startBot(app, { onChatJoinRequest: handleJoinRequest, onMyChatMember: handleMyChatMember, onAddGroupCommand: handleAddGroupCommand, onGroupMessage: handleGroupMessage, onHomeworkMessage: handleHomeworkMessage });
@@ -1791,6 +1798,7 @@ startBot(app, { onChatJoinRequest: handleJoinRequest, onMyChatMember: handleMyCh
 // in this app outside the Telegram bot's own polling — an hourly check
 // is far more often than needed for day-granularity dates, but cheap
 // against this dataset size.
+runFixedLessonsMigrationOnce();
 applyOverduePayments();
 setInterval(applyOverduePayments, 60 * 60 * 1000);
 
