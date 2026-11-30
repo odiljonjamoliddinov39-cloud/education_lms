@@ -113,7 +113,7 @@ export default function TariffPlanning() {
               <tr key={t.id}>
                 <td className="who__name cell--full">{t.name} <Tag scheme="neutral">{pl.usedBy(t.usedBy)}</Tag></td>
                 <td data-label={pl.level} data-testid="tariff-level">{t.levelFrom ? <Tag scheme="accent">{tariffLevelLabel(t)}</Tag> : <span className="section__note">{pl.anyLevel}</span>}</td>
-                <td className="amt" data-label={pl.price}>{fmtMoney(t.price, t.currency)}<div className="section__note">{t.lessonsPerPayment === 0 ? pl.perMonth : pl.perLessons(Number.isInteger(t.lessonsPerPayment) ? t.lessonsPerPayment : 12)}</div></td>
+                <td className="amt" data-label={pl.price}>{fmtMoney(t.price, t.currency)}<div className="section__note">{pl.perLessons(Number.isInteger(t.lessonsPerPayment) && t.lessonsPerPayment >= 1 ? t.lessonsPerPayment : 12)}</div></td>
                 <td className="amt" data-label={pl.trialPrice}>{Number.isSafeInteger(t.trialPrice) ? fmtMoney(t.trialPrice, t.currency) : pl.trialNone}</td>
                 <td className="section__note cell--full" data-label={pl.history}>{(t.priceHistory || []).filter((h) => h.from !== '0000-01').map((h) => `${h.from}: ${h.price.toLocaleString()}`).join(' · ') || '—'}</td>
                 <td className="cell--full"><div className="row-actions">
@@ -216,7 +216,7 @@ export default function TariffPlanning() {
                 <select value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select>
               </label>
               <label className="field" style={{ gridColumn: 'span 2' }}><span>{pl.trialPrice}</span><input type="number" min="0" step="1" value={form.trialPrice} onChange={(e) => setForm({ ...form, trialPrice: e.target.value })} /><span className="section__note">{pl.trialHint}</span></label>
-              <label className="field" style={{ gridColumn: 'span 2' }}><span>{pl.lessonsPerPayment}</span><input type="number" min="0" max="31" step="1" data-testid="lessons-per-payment" placeholder="12" value={form.lessonsPerPayment} onChange={(e) => setForm({ ...form, lessonsPerPayment: e.target.value })} /><span className="section__note">{pl.lessonsHint}</span></label>
+              <label className="field" style={{ gridColumn: 'span 2' }}><span>{pl.lessonsPerPayment}</span><input type="number" min="1" max="31" step="1" data-testid="lessons-per-payment" placeholder="12" value={form.lessonsPerPayment} onChange={(e) => setForm({ ...form, lessonsPerPayment: e.target.value })} /><span className="section__note">{pl.lessonsHint}</span></label>
               {priceChanged && (
                 <label className="field" style={{ gridColumn: 'span 2' }}><span>{pl.effectiveFrom}</span><input type="month" value={form.effectiveFrom} onChange={(e) => setForm({ ...form, effectiveFrom: e.target.value })} /></label>
               )}

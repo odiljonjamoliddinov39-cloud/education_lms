@@ -188,7 +188,7 @@ export function readData() {
     if (isOnBreak(s) && s.breakSince) pauses.push({ from: s.breakSince, to: null });
     const tc = s.trialCredit;
     ledgerStudents.push({
-      id: s.id, name: s.name, level: g.level || '', tariff: g.tariffId || '', tariffPrice: t && (t.currency || 'UZS') === 'UZS' ? t.price : 0, packageLessons: t ? lessonsPerPayment(t, 12) : 12,
+      id: s.id, name: s.name, level: g.level || '', tariff: g.tariffId || '', tariffPrice: t && (t.currency || 'UZS') === 'UZS' ? t.price : 0, packageLessons: t ? lessonsPerPayment(t) : 12,
       memberships: [{ groupId: g.id, from: joined, to: s.status === 'archived' ? (s.archivedAt || todayIso()) : null }], assistantDeclines: s.assistantDeclines || [],
       trialUntil: tc?.at ? addDays(tc.at, -1) : null, pauses,
     });

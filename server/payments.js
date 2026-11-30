@@ -50,9 +50,8 @@ const ISO_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const MAX_MONEY = 1_000_000_000;
 const MAX_BACK_MONTHS = 24;
 const MAX_AHEAD_MONTHS = 36;
-// One payment (the tariff price) buys this many lessons, not "the whole month": a month with
-// 13 or 14 lessons costs more than one with 12. A tariff can set its own number, or 0 for
-// the old way (the price covers every lesson of the month).
+// One payment (the tariff price) buys a fixed number of lessons (the tariff's "lessons per payment", 12 when blank), however many
+// days the month has: a lesson costs price ÷ that number, and the paid-until date is the last lesson day the money reaches.
 export const LESSONS_PER_PAYMENT = 12;
 const DAY_INDEX = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 
@@ -90,10 +89,9 @@ export function groupWeekdays(group) {
 // or 14 such days in some months, but only the first 12 are lessons for billing.
 export const MAX_LESSONS_PER_MONTH = 12;
 // How many lessons a month of this group counts: it follows the plan (tariff) the group is linked to. The plan says how many
-// lessons one payment buys; that is also the most a month bills. Blank = the standard 12, 0 = the whole month (every schedule day).
+// lessons one payment buys; that is also the most a month bills. Blank = the standard 12.
 export function monthLessonCap(group) {
   const n = group?.tariffId ? tariffs.get(group.tariffId)?.lessonsPerPayment : undefined;
-  if (n === 0) return 31;
   return Number.isInteger(n) && n >= 1 && n <= 31 ? n : MAX_LESSONS_PER_MONTH;
 }
 // Every weekday of the group's schedule in the month that is not a public holiday.
@@ -134,9 +132,9 @@ const netOf = (price, discount) => Math.max(0, price - Math.min(Math.max(0, disc
 // that paying the shown amount settles it to the last sum.
 const cum = (net, j, L) => Math.round((net * j) / L);
 // How many lessons one payment of the price buys, for a month with L lessons.
-export function lessonsPerPayment(tariff, L) {
+export function lessonsPerPayment(tariff) {
+  // A plan buys a fixed number of lessons. Blank, and the old "whole month" setting (0), count as the standard 12.
   const n = tariff?.lessonsPerPayment;
-  if (n === 0) return Math.max(1, L);
   return Number.isInteger(n) && n >= 1 && n <= 31 ? n : LESSONS_PER_PAYMENT;
 }
 
@@ -200,7 +198,7 @@ export function computeAccount(student, ctx) {
     const L = days.length;
     if (L === 0) continue;
     const covered = days.filter((d) => d <= due).length;
-    const N = lessonsPerPayment(tariff, L);
+    const N = lessonsPerPayment(tariff);
     const remaining = cum(cost(m), L, N) - cum(cost(m), covered, N);
     if (m < month) previousDebt += remaining;
     else currentRemaining += remaining;
@@ -210,13 +208,13 @@ export function computeAccount(student, ctx) {
     const m = monthFromIndex(i);
     const { days, source } = lessonDays(group, m);
     if (source === 'none') return { ...withMoney, status: 'undetermined', reason: 'no_calendar', reasonMonth: m };
-    if (days.length) advance += cum(cost(m), days.filter((d) => d <= due).length, lessonsPerPayment(tariff, days.length));
+    if (days.length) advance += cum(cost(m), days.filter((d) => d <= due).length, lessonsPerPayment(tariff));
   }
   const cur = lessonDays(group, month);
   const status = previousDebt > 0 ? 'overdue' : currentRemaining > 0 ? 'pending' : advance > 0 ? 'advance' : 'paid';
   return {
     ...withMoney, status, previousDebt, currentRemaining, advance, owed: previousDebt + currentRemaining,
-    lessonsThisMonth: cur.days.length, calendarSource: cur.source, lessonsPerPayment: lessonsPerPayment(tariff, cur.days.length),
+    lessonsThisMonth: cur.days.length, calendarSource: cur.source, lessonsPerPayment: lessonsPerPayment(tariff),
   };
 }
 
@@ -243,7 +241,7 @@ export function planPayment(student, amount, ctx) {
     if (L === 0) continue;
     if (net === 0) return { newDue: due, credit: money, lessons: 0 };
     let j = days.filter((d) => d <= newDue).length;
-    const N = lessonsPerPayment(tariff, L);
+    const N = lessonsPerPayment(tariff);
     while (j < L) {
       const step = cum(net, j + 1, N) - cum(net, j, N);
       if (step > money) return { newDue, credit: money, lessons };
@@ -342,13 +340,13 @@ export function registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupI
     }
     const currency = body.currency || existing?.currency || 'UZS';
     if (!CURRENCIES.includes(currency)) return { error: `currency must be one of: ${CURRENCIES.join(', ')}` };
-    // Lessons one payment buys: blank = the standard 12, 0 = the whole month.
+    // Lessons one payment buys: blank = the standard 12. (0, the old "whole month", is no longer accepted.)
     let lessonsPerPay = existing?.lessonsPerPayment ?? null;
     if (body.lessonsPerPayment !== undefined) {
       if (body.lessonsPerPayment === null || body.lessonsPerPayment === '') lessonsPerPay = null;
       else {
         lessonsPerPay = Number(body.lessonsPerPayment);
-        if (!Number.isInteger(lessonsPerPay) || lessonsPerPay < 0 || lessonsPerPay > 31) return { error: 'Lessons per payment must be a whole number from 1 to 31 (0 = the whole month)' };
+        if (!Number.isInteger(lessonsPerPay) || lessonsPerPay < 1 || lessonsPerPay > 31) return { error: 'Lessons per payment must be a whole number from 1 to 31 (leave it empty for 12)' };
       }
     }
     const lv = validLevels(body, existing);
