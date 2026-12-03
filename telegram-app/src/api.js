@@ -25,6 +25,12 @@ function apiBase() {
   return useProxy ? '' : API_BASE;
 }
 
+function looksLikeBackendAnswer(res) {
+  if (res.status === 204) return true;
+  if (res.status === 451) return false;
+  return (res.headers.get('content-type') || '').includes('json');
+}
+
 export class NetworkError extends Error {
   constructor() {
     super('Could not reach the server');
@@ -83,11 +89,21 @@ export async function api(path, { method = 'GET', body } = {}) {
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await apiFetch(path, {
+  const init = {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  };
+  let res = await apiFetch(path, init);
+
+  // Some ISPs don't drop a blocked address — they answer for it with their own
+  // page (or a 403/451). Every real API answer is JSON, so anything else on a
+  // direct call means the request never reached the backend: go through this
+  // origin instead. Safe to resend, because the backend never saw it.
+  if (API_BASE && !useProxy && !looksLikeBackendAnswer(res)) {
+    switchToProxy();
+    res = await apiFetch(path, init);
+  }
 
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
