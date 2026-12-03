@@ -1,7 +1,7 @@
 import path from 'node:path';
 import bcrypt from 'bcryptjs';
 import { requireAuth, requireRole, signPortalToken } from '../auth.js';
-import { groups, students, lessons, homework, tgAccessLog } from '../entities.js';
+import { groups, students, lessons, homework, tgAccessLog, inactiveGroupIds } from '../entities.js';
 import { UPLOAD_DIR, upload, handleUploadError, buildFileMeta } from '../uploads.js';
 import { verifyInitData } from './initData.js';
 import { initialAccessStatus } from './accessControl.js';
@@ -12,15 +12,47 @@ import {
   setTyping, isTyping, getMessageFile, conversationSummaryForParty,
 } from '../conversations.js';
 
-// Telegram self-registration (Online/Offline picker) name matching — case
-// and whitespace insensitive, scoped to one group so a same-named student
-// in a different group is never matched by mistake.
+// Telegram self-registration (Online/Offline picker) name matching — scoped to
+// one group so a same-named student in a different group is never matched by
+// mistake. Two passes: the exact pass ignores case and spacing only; the loose
+// pass additionally ignores accents/diacritics (Turkish ş ğ ç ö ü ı, é, …),
+// apostrophe variants (O'tkir / Oʻtkir / O’tkir / Otkir) and word order
+// (Surname Name / Name Surname), and only counts when it points at exactly one
+// student, so a near-miss can never link someone to the wrong record.
 function normalizeName(value) {
   return (value || '').trim().toLowerCase().replace(/\s+/g, ' ');
 }
+function looseName(value) {
+  const base = String(value || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/ı/g, 'i')
+    .replace(/[ʻʼ’‘`´'ʹ]/g, '')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .trim();
+  return base.split(/\s+/).filter(Boolean).sort().join(' ');
+}
 function findStudentInGroupByName(groupId, name) {
-  const target = normalizeName(name);
-  return students.list().find((s) => s.groupId === groupId && normalizeName(s.name) === target) || null;
+  const inGroup = students.list().filter((s) => s.groupId === groupId);
+  const exactTarget = normalizeName(name);
+  const exact = inGroup.find((s) => normalizeName(s.name) === exactTarget);
+  if (exact) return exact;
+  const looseTarget = looseName(name);
+  if (!looseTarget) return null;
+  const loose = inGroup.filter((s) => looseName(s.name) === looseTarget);
+  return loose.length === 1 ? loose[0] : null;
+}
+
+// A group's mode is stored as 'online' / 'offline'; tolerate stray casing or
+// spaces in older records instead of silently treating them as offline.
+const isOnlineGroup = (g) => String(g?.mode || '').trim().toLowerCase() === 'online';
+
+// Why Telegram's signed data was refused, as a code the Mini App can turn into
+// a message in the student's language (the raw reason stays in the server log).
+function verifyFailureCode(reason) {
+  if (reason === 'no-init-data' || reason === 'missing-hash' || reason === 'stale' || reason === 'bad-user') return 'open-from-bot';
+  return 'verify-failed';
 }
 
 function verifyStudentLogin(email, password) {
@@ -194,10 +226,15 @@ export function registerTelegramRoutes(app) {
   // different group lists.
   app.get('/api/telegram/register/groups', (req, res) => {
     const wantOnline = req.query.mode === 'online';
+    // Brand-new online students are only offered groups that are currently
+    // running; an existing student re-linking keeps seeing every group.
+    const off = wantOnline && req.query.new === '1' ? inactiveGroupIds() : new Set();
     const items = groups
       .list()
-      .filter((g) => (g.mode === 'online') === wantOnline)
+      .filter((g) => isOnlineGroup(g) === wantOnline && !off.has(g.id))
       .map((g) => ({ id: g.id, name: g.name, level: g.level || null }));
+    // Never let a browser, ISP or CDN cache hand out yesterday's list.
+    res.set('Cache-Control', 'no-store');
     res.json({ items });
   });
 
@@ -214,14 +251,14 @@ export function registerTelegramRoutes(app) {
     const verified = verifyInitData(initData, botToken);
     if (!verified.ok) {
       console.warn(`Telegram self-registration rejected (${verified.reason})`);
-      return res.status(400).json({ error: 'Could not verify Telegram data' });
+      return res.status(400).json({ error: 'Could not verify Telegram data', code: verifyFailureCode(verified.reason) });
     }
     const chatId = verified.chatId;
 
     const wantOnline = mode === 'online';
     const group = groups.get(groupId);
-    if (!group || (group.mode === 'online') !== wantOnline) {
-      return res.status(400).json({ error: 'Group not found' });
+    if (!group || isOnlineGroup(group) !== wantOnline) {
+      return res.status(400).json({ error: 'Group not found', code: 'group-not-found' });
     }
 
     const trimmedName = (name || '').trim();
@@ -231,11 +268,11 @@ export function registerTelegramRoutes(app) {
 
     if (student) {
       if (student.telegramChatId && String(student.telegramChatId) !== String(chatId)) {
-        return res.status(409).json({ error: 'This name is already linked to a different Telegram account. Contact the academy for help.' });
+        return res.status(409).json({ error: 'This name is already linked to a different Telegram account. Contact the academy for help.', code: 'linked-elsewhere' });
       }
     } else {
       if (wantOnline && isNew !== true) {
-        return res.status(404).json({ error: "No student with that name found in this group. Check the spelling, or choose “New student” instead." });
+        return res.status(404).json({ error: "No student with that name found in this group. Check the spelling, or choose “New student” instead.", code: 'name-not-found' });
       }
       student = students.create({
         name: trimmedName,

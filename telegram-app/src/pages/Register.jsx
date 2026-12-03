@@ -34,7 +34,7 @@ export default function Register({ onSuccess, onUseLogin }) {
     setLastMode(m);
     setError('');
     try {
-      const res = await api(`/telegram/register/groups?mode=${m}`);
+      const res = await api(`/telegram/register/groups?mode=${m}${m === 'online' && isNew === true ? '&new=1' : ''}`);
       if (!Array.isArray(res?.items)) throw new Error('Unexpected response');
       setGroupItems(res.items);
     } catch {
@@ -94,10 +94,23 @@ export default function Register({ onSuccess, onUseLogin }) {
         onSuccess(res);
       }
     } catch (err) {
-      setError(err.message || t('common.errorGeneric'));
+      setError(registerErrorText(err));
     } finally {
       setBusy(false);
     }
+  }
+
+  // Server answers are English; map the known ones to the student's language.
+  function registerErrorText(err) {
+    if (err?.network || err?.status >= 500) return r.loadError;
+    const known = {
+      'open-from-bot': r.openFromBot,
+      'verify-failed': r.verifyFailed,
+      'name-not-found': r.nameNotFound,
+      'linked-elsewhere': r.linkedElsewhere,
+      'group-not-found': r.groupGone,
+    };
+    return known[err?.code] || err?.message || t('common.errorGeneric');
   }
 
   function chooseOnlineGroup(id) {

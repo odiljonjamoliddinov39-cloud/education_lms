@@ -45,27 +45,53 @@ export class NetworkError extends Error {
 // DIRECT_TIMEOUT_MS; writes only fall back on an outright connection failure,
 // so a slow-but-delivered write is never sent a second time.
 async function apiFetch(path, init = {}) {
-  if (!API_BASE || useProxy) {
+  const isRead = !init.method || init.method === 'GET' || init.method === 'HEAD';
+  // Reads are never served from a cache on the way (browser, ISP, CDN).
+  const opts = isRead ? { ...init, cache: 'no-store' } : init;
+
+  const viaProxy = async () => {
     try {
-      return await fetch(`${apiBase()}/api${path}`, init);
+      return await fetch(`/api${path}`, opts);
     } catch {
+      throw new NetworkError();
+    }
+  };
+  if (!API_BASE) return viaProxy(); // same-origin deployment: nothing to fall back from
+
+  const direct = async () => {
+    const ctrl = isRead ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), DIRECT_TIMEOUT_MS) : null;
+    try {
+      return await fetch(`${API_BASE}/api${path}`, ctrl ? { ...opts, signal: ctrl.signal } : opts);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  if (useProxy) {
+    // Already on the forwarder. If the forwarder itself is down or not set up
+    // (502 from this origin), try the backend directly once, and go back
+    // to direct calls if that works — a one-off blip must not leave the
+    // session stuck on a broken route.
+    let res = null;
+    try { res = await fetch(`/api${path}`, opts); } catch { /* try direct below */ }
+    if (res && res.status !== 502) return res;
+    try {
+      const back = await direct();
+      useProxy = false;
+      try { sessionStorage.removeItem(PROXY_KEY); } catch { /* storage blocked */ }
+      return back;
+    } catch {
+      if (res) return res;
       throw new NetworkError();
     }
   }
-  const isRead = !init.method || init.method === 'GET' || init.method === 'HEAD';
-  const ctrl = isRead ? new AbortController() : null;
-  const timer = ctrl ? setTimeout(() => ctrl.abort(), DIRECT_TIMEOUT_MS) : null;
+
   try {
-    return await fetch(`${API_BASE}/api${path}`, ctrl ? { ...init, signal: ctrl.signal } : init);
+    return await direct();
   } catch {
     switchToProxy();
-    try {
-      return await fetch(`/api${path}`, init);
-    } catch {
-      throw new NetworkError();
-    }
-  } finally {
-    if (timer) clearTimeout(timer);
+    return viaProxy();
   }
 }
 
@@ -78,9 +104,10 @@ export function setToken(token) {
 }
 
 export class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, code) {
     super(message);
     this.status = status;
+    this.code = code || null;
   }
 }
 
@@ -109,7 +136,7 @@ export async function api(path, { method = 'GET', body } = {}) {
   const data = await res.json().catch(() => ({}));
 
   if (!res.ok) {
-    throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
+    throw new ApiError(data.error || `Request failed (${res.status})`, res.status, data.code);
   }
   return data;
 }
