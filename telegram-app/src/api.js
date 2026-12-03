@@ -6,6 +6,63 @@ const TOKEN_KEY = 'launchdeck.tg.token';
 // time in the hosting provider's project settings.
 const API_BASE = import.meta.env.VITE_API_URL || '';
 
+// Some networks (certain countries/ISPs) can open this Mini App's own page
+// but cannot reach the backend's address directly. When a direct call fails
+// at the network level, every call from then on goes through the Mini App's
+// own origin instead (api/[...path].js forwards it to the backend, which the
+// student's phone can already reach). Remembered for the session so a blocked
+// network pays the failed attempt once, not on every request.
+const PROXY_KEY = 'launchdeck.tg.apiProxy';
+let useProxy = false;
+try { useProxy = sessionStorage.getItem(PROXY_KEY) === '1'; } catch { /* storage blocked */ }
+const DIRECT_TIMEOUT_MS = 10000;
+
+function switchToProxy() {
+  useProxy = true;
+  try { sessionStorage.setItem(PROXY_KEY, '1'); } catch { /* storage blocked */ }
+}
+function apiBase() {
+  return useProxy ? '' : API_BASE;
+}
+
+export class NetworkError extends Error {
+  constructor() {
+    super('Could not reach the server');
+    this.network = true;
+    this.status = 0;
+  }
+}
+
+// fetch() against the API with the direct-then-proxy fallback. A reachable
+// server that answers with an error status is NOT a network failure and is
+// returned as-is. Reads give up on a silent direct connection after
+// DIRECT_TIMEOUT_MS; writes only fall back on an outright connection failure,
+// so a slow-but-delivered write is never sent a second time.
+async function apiFetch(path, init = {}) {
+  if (!API_BASE || useProxy) {
+    try {
+      return await fetch(`${apiBase()}/api${path}`, init);
+    } catch {
+      throw new NetworkError();
+    }
+  }
+  const isRead = !init.method || init.method === 'GET' || init.method === 'HEAD';
+  const ctrl = isRead ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), DIRECT_TIMEOUT_MS) : null;
+  try {
+    return await fetch(`${API_BASE}/api${path}`, ctrl ? { ...init, signal: ctrl.signal } : init);
+  } catch {
+    switchToProxy();
+    try {
+      return await fetch(`/api${path}`, init);
+    } catch {
+      throw new NetworkError();
+    }
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY);
 }
@@ -26,7 +83,7 @@ export async function api(path, { method = 'GET', body } = {}) {
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`${API_BASE}/api${path}`, {
+  const res = await apiFetch(path, {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -65,7 +122,7 @@ function uploadOnce(path, file, onProgress) {
   return new Promise((resolve, reject) => {
     const token = getToken();
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', `${API_BASE}/api${path}`);
+    xhr.open('POST', `${apiBase()}/api${path}`);
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
     xhr.timeout = UPLOAD_HARD_TIMEOUT_MS;
 
@@ -112,6 +169,11 @@ export async function uploadFile(path, file, { onProgress, _attempt = 0 } = {}) 
     return await uploadOnce(path, file, onProgress);
   } catch (err) {
     if (err instanceof ApiError) throw err;
+    if (err.message === 'UPLOAD_NETWORK_ERROR' && API_BASE && !useProxy) {
+      // Can't reach the backend directly — retry once through this origin.
+      switchToProxy();
+      return uploadFile(path, file, { onProgress, _attempt });
+    }
     if (err.message === 'UPLOAD_NETWORK_ERROR' && _attempt < UPLOAD_RETRY_DELAYS_MS.length) {
       await new Promise((resolve) => setTimeout(resolve, UPLOAD_RETRY_DELAYS_MS[_attempt]));
       return uploadFile(path, file, { onProgress, _attempt: _attempt + 1 });
@@ -134,7 +196,7 @@ export async function fetchBlobUrl(path) {
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`${API_BASE}/api${path}`, { headers });
+  const res = await apiFetch(path, { headers });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
@@ -150,7 +212,7 @@ export async function fetchArrayBuffer(path) {
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`${API_BASE}/api${path}`, { headers });
+  const res = await apiFetch(path, { headers });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
@@ -165,7 +227,7 @@ export async function downloadFile(path, filename) {
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`${API_BASE}/api${path}`, { headers });
+  const res = await apiFetch(path, { headers });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new ApiError(data.error || `Request failed (${res.status})`, res.status);

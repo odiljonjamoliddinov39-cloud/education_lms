@@ -22,18 +22,26 @@ export default function Register({ onSuccess, onUseLogin }) {
   const [groupItems, setGroupItems] = useState([]);
   const [groupId, setGroupId] = useState('');
   const [loadingGroups, setLoadingGroups] = useState(false);
+  const [groupsFailed, setGroupsFailed] = useState(false);
+  const [lastMode, setLastMode] = useState('offline');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
 
   async function loadGroups(m) {
     setLoadingGroups(true);
+    setGroupsFailed(false);
+    setLastMode(m);
     setError('');
     try {
       const res = await api(`/telegram/register/groups?mode=${m}`);
-      setGroupItems(res.items || []);
+      if (!Array.isArray(res?.items)) throw new Error('Unexpected response');
+      setGroupItems(res.items);
     } catch {
+      // A failed request is not an empty list: say so, and let the student
+      // retry, instead of showing "no groups available".
       setGroupItems([]);
+      setGroupsFailed(true);
     } finally {
       setLoadingGroups(false);
     }
@@ -173,7 +181,15 @@ export default function Register({ onSuccess, onUseLogin }) {
         <>
           <h2>{mode === 'online' ? r.onlineGroupTitle : r.offlineGroupTitle}</h2>
           {loadingGroups && <p className="muted">{t('common.loading')}</p>}
-          {!loadingGroups && groupItems.length === 0 && <p className="empty-state">{r.noGroups}</p>}
+          {!loadingGroups && groupsFailed && (
+            <>
+              <p className="upload-error" style={{ margin: 0 }}>{r.loadError}</p>
+              <button type="button" className="login-submit" style={{ maxWidth: 320 }} onClick={() => loadGroups(lastMode)}>
+                {t('common.retry')}
+              </button>
+            </>
+          )}
+          {!loadingGroups && !groupsFailed && groupItems.length === 0 && <p className="empty-state">{r.noGroups}</p>}
           {!loadingGroups && groupItems.length > 0 && (
             <div className="group-list">
               {groupItems.map((g) => (

@@ -77,6 +77,10 @@ instead of the repo root:
   import screen has an "Edit" link next to Root Directory, set it there
 - Framework preset: Vite (auto-detected once it sees the subfolder)
 - Environment variable: `VITE_API_URL=<the same Render URL from step 1>`
+- Environment variable: `BACKEND_URL=<the same backend URL, no trailing slash>` — used by
+  `telegram-app/api/[...path].js`, a fallback for students whose network can open the Mini App
+  but cannot reach the backend's address directly (some countries/ISPs). The app tries the
+  backend directly first and only switches to this same-origin forwarder when that fails.
 
 Deploy, then copy that URL too (e.g. `https://education-lms-tg.vercel.app`)
 — this is what Telegram will actually load.
