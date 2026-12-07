@@ -271,7 +271,7 @@ function memberEarnings(cfg, data, ledger, userId, period) {
   const r = K.assistantReport({ ledger, sessions: data.supportSessions, assistantId: userId, config: { assistantMode: kpi.assistantMode, assistantRules: toRules(kpi.assistantRules), assistantLoyalty: kpi.assistantLoyalty }, inPeriod: period.has });
   const assistant = {
     total: r.total, sessionsHeld: r.sessionsHeld, mode: r.mode, pending: r.pending,
-    rows: r.rows.map((x) => ({ id: x.student.id, name: x.student.name, group: data.gById.get(data.sById.get(x.student.id)?.groupId)?.name || '', sessions: x.sessions, percent: x.basePercent, bonusPercent: x.bonusPercent, fixedPerLesson: x.fixedPerLesson, amount: x.amount, ruleMissing: x.ruleMissing })),
+    rows: r.rows.map((x) => ({ id: x.student.id, name: x.student.name, groupId: data.sById.get(x.student.id)?.groupId || '', group: data.gById.get(data.sById.get(x.student.id)?.groupId)?.name || '', sessions: x.sessions, percent: x.basePercent, bonusPercent: x.bonusPercent, fixedPerPackage: x.fixedPerPackage, amount: x.amount, ruleMissing: x.ruleMissing })),
   };
   return { ...base, assistant, earned: base.earned + r.total, incomplete: base.incomplete || r.pending };
 }
@@ -284,7 +284,7 @@ function mainEarnings(cfg, data, ledger, userId, period) {
   let amount = 0; let incomplete = false; let rows = []; let lessonsHeld = 0; let lines = [];
   if (kpi.mode === 'lesson') {
     const r = K.teacherReport({ ledger, teacherId: userId, config: { rules: toRules(kpi.rules), loyaltyEnabled: kpi.loyaltyEnabled }, inPeriod: period.has });
-    amount = r.total; incomplete = r.pending; rows = r.rows.map((x) => ({ ...x, group: data.gById.get(x.student.groupId)?.name || '' })); lessonsHeld = r.lessonsHeld;
+    amount = r.total; incomplete = r.pending; rows = r.rows.map((x) => ({ ...x, groupId: x.student.groupId, group: data.gById.get(x.student.groupId)?.name || '' })); lessonsHeld = r.lessonsHeld;
   } else if (kpi.mode === 'sales') {
     const first = (kpi.salesHistory || []).map((v) => v.from).sort()[0] || '';
     // before the operator's first rule: what they were paid by before (e.g. as a teacher), else nothing yet

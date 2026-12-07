@@ -31,9 +31,9 @@ export function kpiSummary(kpi, f, ctx = {}) {
   const rules = (list) => (list || []).filter((r) => (r.tariffs || []).length).map((r) => {
     const ls = r.levels || [];
     const all = allLevels.length > 0 && allLevels.every((l) => ls.includes(l));
-    return s.kRule((r.tariffs || []).map(tName).join(', '), all ? s.kAllLevels : ls.join(', '), r.unit === 'amount' ? money(r.amount, f.money) : `${r.percent}%`);
+    return s.kRule((r.tariffs || []).map(tName).join(', '), all ? s.kAllLevels : ls.join(', '), r.unit === 'amount' ? `${money(r.amount, f.money)} ${s.kPerPackage}` : `${r.percent}%`);
   });
-  if (kpi.assistantEnabled) for (const r of (kpi.assistantRules || [])) if ((r.tariffs || []).length) parts.push(s.kAssistant((r.tariffs || []).map(tName).join(', '), (r.levels || []).join(', '), r.unit === 'amount' ? money(r.amount, f.money) : `${r.percent}%`));
+  if (kpi.assistantEnabled) for (const r of (kpi.assistantRules || [])) if ((r.tariffs || []).length) parts.push(s.kAssistant((r.tariffs || []).map(tName).join(', '), (r.levels || []).join(', '), r.unit === 'amount' ? `${money(r.amount, f.money)} ${s.kPerPackage}` : `${r.percent}%`));
   if (kpi.fixedActive) parts.push(s.kFixed(money(kpi.fixed, f.money)));
   if (kpi.mode === 'creation') parts.push(kpi.creationUnit === 'percent' ? s.kCreationPercent(kpi.creationPercent || 0) : Number(kpi.perStudent) > 0 ? s.kCreationAmount(money(kpi.perStudent, f.money)) : s.kCreationNone);
   if (kpi.mode === 'lesson') parts.push(kpi.loyaltyEnabled ? s.kLessonLoyalty : s.kLesson);

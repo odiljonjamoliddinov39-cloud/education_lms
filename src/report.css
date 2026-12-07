@@ -621,3 +621,7 @@ button.report-line{cursor:pointer}
 
 .member-roles{margin:10px 0 0;padding:10px 14px;border:1px solid #2d3433;border-radius:12px;background:#121615;color:#c9cfcf;font-size:13px;display:flex;flex-direction:column;gap:4px}
 :root[data-theme='light'] .member-roles{background:#fff;border-color:#e6e9e9;color:#17191a}
+
+.member-roles__table{margin-top:8px}
+.lk-tag--main{background:#1d3a31;color:#83cbb4}
+:root[data-theme='light'] .lk-tag--main{background:#dff3ea;color:#16684f}

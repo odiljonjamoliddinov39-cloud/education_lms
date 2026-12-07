@@ -123,7 +123,10 @@ export function buildLedger({ students, lessons, packages, asOf }) {
   return result;
 }
 
-// The first rule (percent or fixed amount per lesson) that fits the student's level and tariff.
+// Lessons in one package of the student's plan (12 unless the tariff says otherwise): a fixed amount is spread over them.
+const packageSize = (student) => Number(student && student.packageLessons) || PACKAGE_LESSONS;
+
+// The first rule (percent, or a fixed amount per student per package) that fits the student's level and tariff.
 export function matchRule(rules, student) {
   return (rules || []).find((r) =>
     (!r.levels || !r.levels.length || r.levels.includes(student.level)) &&
@@ -152,7 +155,8 @@ export function teacherReport({ ledger, teacherId, config, inPeriod, withLines =
       const loyalty = config.loyaltyEnabled && rule.unit !== 'amount' ? loyaltyFor(e.since, e.date, student.pauses) : { level: 0, bonusPercent: 0 };
       const percent = rule.unit === 'amount' ? null : Number(rule.percent) + loyalty.bonusPercent;
       const share = e.teacherIds.length || 1;
-      const value = rule.unit === 'amount' ? Number(rule.amount) / share : (e.price * percent) / 100 / share;
+      // A fixed amount is what ONE student brings for the whole package (a month): each lesson earns its share of it.
+      const value = rule.unit === 'amount' ? Number(rule.amount) / packageSize(student) / share : (e.price * percent) / 100 / share;
       amount += value; base += e.price / share;
       maxBonus = Math.max(maxBonus, loyalty.bonusPercent); minBonus = Math.min(minBonus, loyalty.bonusPercent);
       lines.push({ lessonId: e.lessonId, date: e.date, kind: e.kind, price: e.price, percent, bonusPercent: loyalty.bonusPercent, level: loyalty.level, share, amount: value });
@@ -163,7 +167,7 @@ export function teacherReport({ ledger, teacherId, config, inPeriod, withLines =
       student: { id: student.id, name: student.name, groupId: mine[0].groupId },
       lessons: paidLessons + debtLessons, paidLessons, debtLessons, trialLessons,
       basePercent: rule && rule.unit !== 'amount' ? Number(rule.percent) : null,
-      fixedPerLesson: rule && rule.unit === 'amount' ? Number(rule.amount) : null,
+      fixedPerPackage: rule && rule.unit === 'amount' ? Number(rule.amount) : null,
       bonusPercent: lines.length ? maxBonus : 0, bonusVaries: lines.length ? maxBonus !== minBonus : false,
       avgPrice: lines.length ? Math.round(lines.reduce((t, l) => t + l.price, 0) / lines.length) : 0,
       base: Math.round(base), amount: rounded, ruleMissing: !rule,
@@ -253,10 +257,10 @@ export function assistantReport({ ledger, sessions, assistantId, config, inPerio
       const loyalty = config.assistantLoyalty && rule.unit !== 'amount' && !declined ? loyaltyFor(since, s.date, student.pauses) : { level: 0, bonusPercent: 0 };
       const price = lessonPriceOn(item, s.date);
       const percent = rule.unit === 'amount' ? null : Number(rule.percent) + loyalty.bonusPercent;
-      const value = rule.unit === 'amount' ? Number(rule.amount) : price * percent / 100;
+      const value = rule.unit === 'amount' ? Number(rule.amount) / packageSize(student) : price * percent / 100;
       row.amount += value;
       row.basePercent = rule.unit === 'amount' ? null : Number(rule.percent);
-      row.fixedPerLesson = rule.unit === 'amount' ? Number(rule.amount) : null;
+      row.fixedPerPackage = rule.unit === 'amount' ? Number(rule.amount) : null;
       row.lines.push({ date: s.date, price, percent, bonusPercent: loyalty.bonusPercent, amount: value });
     }
   }

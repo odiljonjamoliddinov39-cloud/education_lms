@@ -7,6 +7,40 @@ const Eye = ({ open }) => (open
   ? <svg className="staff-eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="2.5" /></svg>
   : <svg className="staff-eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M9 6.5a10 10 0 0 1 3-.5c6 0 10 6 10 6a16 16 0 0 1-2.6 2.8M6 8a17 17 0 0 0-4 4s4 6 10 6a10 10 0 0 0 4-.8" /></svg>);
 
+// One line per group the person works in: their role there (main teacher or support), students, lessons and what it pays.
+function RoleBreakdown({ r }) {
+  const { tr } = useLanguage();
+  const f = tr.finance; const m = f.member; const t = m.roles;
+  const mainRows = r.rows || []; const supRows = r.assistant?.rows || [];
+  const line = (g, role) => {
+    const rows = role === 'main' ? mainRows.filter((x) => x.groupId === g.id) : supRows.filter((x) => x.groupId === g.id);
+    return {
+      key: `${role}-${g.id}`, name: g.name, role, students: g.students,
+      lessons: role === 'main' ? Math.max(0, ...rows.map((x) => x.lessons)) : Math.max(0, ...rows.map((x) => x.sessions)),
+      amount: rows.reduce((n, x) => n + (x.amount || 0), 0),
+    };
+  };
+  const lines = [...r.roles.main.map((g) => line(g, 'main')), ...r.roles.support.map((g) => line(g, 'support'))];
+  if (!lines.length) return null;
+  return (
+    <div className="lk-scroll member-roles__table" data-testid="role-breakdown">
+      <table className="lk-table">
+        <thead><tr><th>{t.group}</th><th>{t.role}</th><th className="num">{t.studentsCol}</th><th className="num">{t.lessonsCol}</th><th className="num">{t.amountCol}</th></tr></thead>
+        <tbody>
+          {lines.map((x) => (
+            <tr key={x.key} data-testid="role-row" data-role={x.role}>
+              <td>{x.name}</td>
+              <td><span className={`lk-tag${x.role === 'support' ? '' : ' lk-tag--main'}`}>{x.role === 'main' ? t.mainTag : t.supportTag}</span></td>
+              <td className="num">{x.students}</td><td className="num">{x.lessons}</td><td className="num"><b>{money(x.amount, f.money)}</b></td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot><tr><td colSpan={4}>{m.total2}</td><td className="num"><b>{money(lines.reduce((n, x) => n + x.amount, 0), f.money)}</b></td></tr></tfoot>
+      </table>
+    </div>
+  );
+}
+
 // The teacher's plan for the month: what they are due to earn if every scheduled lesson is taught, how much of it is
 // already earned, and how much rests on students who have not paid yet (those lessons still earn once taught).
 function MonthPlan({ plan, onStudent, hasSupport }) {
@@ -115,6 +149,7 @@ export default function MemberCard({ data, canEdit, onKpi, onRemove, onStudent, 
             {r.roles.support.length > 0 && <div><b>{m.roles.support}</b> {r.roles.support.map((g) => `${g.name} (${g.students})`).join(' · ')}</div>}
             {r.roles.supportNoRate && <small className="lk-warn" data-testid="roles-support-norate">{m.roles.noRate}</small>}
             {r.roles.clash.length > 0 && <small className="lk-warn" data-testid="roles-clash">{m.roles.clash(r.roles.clash.join(', '))}</small>}
+            <RoleBreakdown r={r} />
           </div>
         )}
 
@@ -132,7 +167,7 @@ export default function MemberCard({ data, canEdit, onKpi, onRemove, onStudent, 
                       <tr key={s.student.id} data-testid="member-student-row">
                         <td><button type="button" className="lk-link" data-testid="student-link" onClick={() => onStudent?.(s.student.id)}>{s.student.name}</button>{s.group && <small>{s.group}</small>}</td>
                         <td className="num"><b>{s.lessons}</b> {m.lessonUnit}{s.debtLessons > 0 && <div><span className="lk-tag lk-tag--debt">{m.onCredit(s.debtLessons)}</span></div>}{s.trialLessons > 0 && <div><span className="lk-tag">{m.trial(s.trialLessons)}</span></div>}</td>
-                        <td className="num">{s.ruleMissing ? <span className="lk-warn">{m.noRate}</span> : s.fixedPerLesson != null ? m.perLesson(money(s.fixedPerLesson, f.money)) : <>{s.basePercent}%{s.bonusPercent ? <> <span className="lk-bonus">+{s.bonusPercent}%</span></> : null}</>}</td>
+                        <td className="num">{s.ruleMissing ? <span className="lk-warn">{m.noRate}</span> : s.fixedPerPackage != null ? m.perPackage(money(s.fixedPerPackage, f.money)) : <>{s.basePercent}%{s.bonusPercent ? <> <span className="lk-bonus">+{s.bonusPercent}%</span></> : null}</>}</td>
                         <td className="num"><b>{money(s.amount, f.money)}</b></td>
                       </tr>
                     ))}
@@ -153,7 +188,7 @@ export default function MemberCard({ data, canEdit, onKpi, onRemove, onStudent, 
                   <thead><tr><th>{tr.assistant.member.name}</th><th className="num">{tr.assistant.member.sessions}</th><th className="num">{tr.assistant.member.percent}</th><th className="num">{tr.assistant.member.amount}</th></tr></thead>
                   <tbody>{r.assistant.rows.map((x) => (
                     <tr key={x.id}><td><button type="button" className="lk-link" onClick={() => onStudent?.(x.id)}>{x.name}</button><small>{x.group}</small></td><td className="num">{x.sessions}</td>
-                      <td className="num">{x.ruleMissing ? m.noRate : x.percent != null ? <>{x.percent}%{x.bonusPercent ? <> <span className="lk-bonus">+{x.bonusPercent}%</span></> : null}</> : m.perLesson(money(x.fixedPerLesson, f.money))}</td><td className="num"><b>{money(x.amount, f.money)}</b></td></tr>
+                      <td className="num">{x.ruleMissing ? m.noRate : x.percent != null ? <>{x.percent}%{x.bonusPercent ? <> <span className="lk-bonus">+{x.bonusPercent}%</span></> : null}</> : m.perPackage(money(x.fixedPerPackage, f.money))}</td><td className="num"><b>{money(x.amount, f.money)}</b></td></tr>
                   ))}</tbody>
                   <tfoot><tr><td>{tr.assistant.member.total}</td><td className="num">{r.assistant.rows.reduce((t, x) => t + x.sessions, 0)}</td><td /><td className="num"><b>{money(r.assistant.total, f.money)}</b></td></tr></tfoot>
                 </table>
