@@ -211,7 +211,7 @@ export const translations = {
     },
     groups: {
       activeGroups: 'Active Groups', createGroup: 'Create Group',
-      groupName: 'Group name', level: 'Level', instructor: 'Teacher(s)', weeklySessions: 'Weekly sessions',
+      groupName: 'Group name', level: 'Level', instructor: 'Teacher(s)', supportLabel: 'Support', supportHint: 'Tick for a support teacher: paid by the support rates on every lesson of this group, not as the main teacher.', weeklySessions: 'Weekly sessions',
       mode: 'Format', modeOffline: 'Offline', modeOnline: 'Online',
       noTeachers: 'No teacher assigned',
       addSession: 'Add session', removeSession: 'Remove session', noSessions: 'No sessions scheduled yet',
@@ -522,7 +522,7 @@ export const translations = {
     },
     groups: {
       activeGroups: 'Активные группы', createGroup: 'Создать группу',
-      groupName: 'Название группы', level: 'Уровень', instructor: 'Преподаватель(и)', weeklySessions: 'Занятия по неделям',
+      groupName: 'Название группы', level: 'Уровень', instructor: 'Преподаватель(и)', supportLabel: 'Помощник', supportHint: 'Отметьте, если это помощник: оплачивается по ставкам помощника за каждое занятие группы, а не как основной учитель.', weeklySessions: 'Занятия по неделям',
       mode: 'Формат', modeOffline: 'Офлайн', modeOnline: 'Онлайн',
       noTeachers: 'Преподаватель не назначен',
       addSession: 'Добавить занятие', removeSession: 'Удалить занятие', noSessions: 'Занятия ещё не запланированы',
@@ -830,7 +830,7 @@ export const translations = {
     },
     groups: {
       activeGroups: 'Faol guruhlar', createGroup: 'Guruh yaratish',
-      groupName: 'Guruh nomi', level: 'Daraja', instructor: "O'qituvchi(lar)", weeklySessions: 'Haftalik darslar',
+      groupName: 'Guruh nomi', level: 'Daraja', instructor: "O'qituvchi(lar)", supportLabel: 'Yordamchi', supportHint: "Yordamchi ustoz uchun belgilang: guruhning har bir darsi uchun yordamchi stavkasi bo'yicha hisoblanadi, asosiy ustoz sifatida emas.", weeklySessions: 'Haftalik darslar',
       mode: 'Format', modeOffline: 'Oflayn', modeOnline: 'Onlayn',
       noTeachers: "O'qituvchi tayinlanmagan",
       addSession: "Dars qo'shish", removeSession: "Darsni o'chirish", noSessions: 'Hali darslar rejalashtirilmagan',

@@ -9,7 +9,7 @@ const Eye = ({ open }) => (open
 
 // The teacher's plan for the month: what they are due to earn if every scheduled lesson is taught, how much of it is
 // already earned, and how much rests on students who have not paid yet (those lessons still earn once taught).
-function MonthPlan({ plan, onStudent }) {
+function MonthPlan({ plan, onStudent, hasSupport }) {
   const { tr } = useLanguage();
   const f = tr.finance; const p = f.member.plan;
   const pct = plan.kpiPlanned > 0 ? Math.min(100, Math.round((plan.kpiEarned / plan.kpiPlanned) * 100)) : 0;
@@ -29,6 +29,7 @@ function MonthPlan({ plan, onStudent }) {
         {plan.lessons.waiting > 0 && <span className="lk-warn">{p.waiting(plan.lessons.waiting)}</span>}
       </div>
       {plan.lessons.unmarked > 0 && <small className="member-plan__note">{p.unmarked(plan.lessons.unmarked)}</small>}
+      {hasSupport && <small className="member-plan__note" data-testid="plan-support-note">{p.supportNote}</small>}
       {plan.rows.length ? (
         <details className="staff-student-details member-plan__students">
           <summary><span>{p.students(plan.rows.length)}</span><Eye open /><Eye /></summary>
@@ -112,11 +113,12 @@ export default function MemberCard({ data, canEdit, onKpi, onRemove, onStudent, 
           <div className="member-roles" data-testid="member-roles">
             {r.roles.main.length > 0 && <div><b>{m.roles.main}</b> {r.roles.main.map((g) => `${g.name} (${g.students})`).join(' · ')}</div>}
             {r.roles.support.length > 0 && <div><b>{m.roles.support}</b> {r.roles.support.map((g) => `${g.name} (${g.students})`).join(' · ')}</div>}
+            {r.roles.supportNoRate && <small className="lk-warn" data-testid="roles-support-norate">{m.roles.noRate}</small>}
             {r.roles.clash.length > 0 && <small className="lk-warn" data-testid="roles-clash">{m.roles.clash(r.roles.clash.join(', '))}</small>}
           </div>
         )}
 
-        {r.plan && r.mode === 'lesson' && <MonthPlan plan={r.plan} onStudent={onStudent} />}
+        {r.plan && r.mode === 'lesson' && <MonthPlan plan={r.plan} onStudent={onStudent} hasSupport={Boolean(r.roles && r.roles.support.length)} />}
 
         {r.mode === 'lesson' && (
           <details className="staff-student-details" data-testid="member-students">

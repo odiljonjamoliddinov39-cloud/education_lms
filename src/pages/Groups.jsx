@@ -17,7 +17,7 @@ const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MIN_SESSION_DAYS = 1;
 const MAX_SESSION_DAYS = 7;
 const emptySession = () => ({ days: [], time: '', room: '' });
-const emptyForm = () => ({ name: '', level: '', mode: 'offline', tgChatId: '', teacherIds: [], sessions: [emptySession()], baseId: null, enabled: true, activeFrom: '', activeTo: '' });
+const emptyForm = () => ({ name: '', level: '', mode: 'offline', tgChatId: '', teacherIds: [], supportTeacherIds: [], sessions: [emptySession()], baseId: null, enabled: true, activeFrom: '', activeTo: '' });
 const norm = (s) => String(s || '').trim().toLowerCase();
 // The level is part of an auto-built base's name already; add it only when it is not.
 const baseLabel = (b) => (norm(b.name).includes(norm(b.level)) ? b.name : `${b.name} · ${b.level}`);
@@ -151,6 +151,7 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
       mode: g.mode === 'online' ? 'online' : 'offline',
       tgChatId: g.tgChatId || '',
       teacherIds: g.teacherIds || [],
+      supportTeacherIds: g.supportTeacherIds || [],
       sessions: (g.sessions.length ? g.sessions : [emptySession()]).map(normalizeSession),
       baseId: null,
       enabled: g.enabled !== false,
@@ -179,7 +180,14 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
     setForm((f) => ({
       ...f,
       teacherIds: f.teacherIds.includes(id) ? f.teacherIds.filter((t) => t !== id) : [...f.teacherIds, id],
+      supportTeacherIds: (f.supportTeacherIds || []).filter((t) => t !== id), // a newly added or removed person starts as a main teacher
     }));
+  }
+  function toggleSupport(id) {
+    setForm((f) => {
+      const on = (f.supportTeacherIds || []).includes(id);
+      return { ...f, supportTeacherIds: on ? f.supportTeacherIds.filter((t) => t !== id) : [...(f.supportTeacherIds || []), id] };
+    });
   }
   function addSession() {
     setForm((f) => ({ ...f, sessions: [...f.sessions, emptySession()] }));
@@ -370,14 +378,27 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
             <span>{gr.instructor}</span>
             <div className="checkbox-row">
               {teachers.map((teacher) => (
-                <label key={teacher.id} className="checkbox-chip">
-                  <input
-                    type="checkbox"
-                    checked={form.teacherIds.includes(teacher.id)}
-                    onChange={() => toggleTeacher(teacher.id)}
-                  />
-                  {teacher.name}
-                </label>
+                <span key={teacher.id} className="teacher-pick">
+                  <label className="checkbox-chip">
+                    <input
+                      type="checkbox"
+                      checked={form.teacherIds.includes(teacher.id)}
+                      onChange={() => toggleTeacher(teacher.id)}
+                    />
+                    {teacher.name}
+                  </label>
+                  {form.teacherIds.includes(teacher.id) && (
+                    <label className="checkbox-chip teacher-pick__support" title={gr.supportHint}>
+                      <input
+                        type="checkbox"
+                        data-testid={`support-${teacher.id}`}
+                        checked={(form.supportTeacherIds || []).includes(teacher.id)}
+                        onChange={() => toggleSupport(teacher.id)}
+                      />
+                      {gr.supportLabel}
+                    </label>
+                  )}
+                </span>
               ))}
               {teachers.length === 0 && <span className="section__note">{gr.noTeachers}</span>}
             </div>
@@ -497,7 +518,9 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
                 <div>
                   <div className="group-card__name">{g.name}</div>
                   <div className="group-card__meta" style={{ marginTop: 4 }}>
-                    {g.teacherNames && g.teacherNames.length ? g.teacherNames.join(', ') : gr.noTeachers}
+                    {g.teacherNames && g.teacherNames.length
+                      ? <>{(g.mainNames || g.teacherNames).join(', ')}{g.supportNames && g.supportNames.length > 0 && <span data-testid="group-support-names">{(g.mainNames || []).length ? ' · ' : ''}{gr.supportLabel}: {g.supportNames.join(', ')}</span>}</>
+                      : gr.noTeachers}
                   </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

@@ -407,15 +407,22 @@ function requireManageableGroup(req, groupId, res) {
   return group;
 }
 
+// Which of a group's listed teachers are marked "support" (paid by the support rules instead of the main-teacher rules).
+// Only people who are in the teacher list can be marked.
+const cleanSupportIds = (supportIds, teacherIds) => [...new Set(Array.isArray(supportIds) ? supportIds.map(String) : [])].filter((id) => (teacherIds || []).includes(id));
+
 function withStudentCount(group) {
   const teacherIds = group.teacherIds || [];
+  const supportIds = cleanSupportIds(group.supportTeacherIds, teacherIds);
   const teacherNames = teacherIds.map((id) => findById(id)?.name).filter(Boolean);
+  const mainNames = teacherIds.filter((id) => !supportIds.includes(id)).map((id) => findById(id)?.name).filter(Boolean);
+  const supportNames = supportIds.map((id) => findById(id)?.name).filter(Boolean);
   // Probniy (testing) students are counted on their own, not in studentCount.
   const status = groupStatus(group);
   // An inactive group shows no student numbers at all.
   const here = status.active ? students.list().filter((s) => s.groupId === group.id && !isArchived(s)) : [];
   return {
-    ...group, studentCount: here.filter((s) => !s.isTrial).length, trialCount: here.filter((s) => s.isTrial).length, teacherNames,
+    ...group, studentCount: here.filter((s) => !s.isTrial).length, trialCount: here.filter((s) => s.isTrial).length, teacherNames, mainNames, supportNames, supportTeacherIds: supportIds,
     enabled: group.enabled !== false, activeFrom: group.activeFrom || '', activeTo: group.activeTo || '',
     isActive: status.active, inactiveReason: status.reason,
     // past lesson days still waiting for attendance (shown red on the group card)
@@ -540,7 +547,7 @@ function groupActivityFields(body, existing) {
 }
 
 app.post('/api/groups', requireAuth, requirePermission('groups'), (req, res) => {
-  const { name, level, teacherIds, sessions, mode, tgChatId, baseId } = req.body || {};
+  const { name, level, teacherIds, supportTeacherIds, sessions, mode, tgChatId, baseId } = req.body || {};
   if (!name || !level) return res.status(400).json({ error: 'Name and level are required' });
   if (!GROUP_LEVELS.includes(cleanGroupLevel(level))) return res.status(400).json({ error: `Pick a level from the list (${GROUP_LEVELS.join(', ')})` });
   if (baseId && !lessonBases.get(baseId)) return res.status(400).json({ error: 'That lesson base no longer exists' });
@@ -551,6 +558,7 @@ app.post('/api/groups', requireAuth, requirePermission('groups'), (req, res) => 
     name,
     level: cleanGroupLevel(level),
     teacherIds: Array.isArray(teacherIds) ? teacherIds : [],
+    supportTeacherIds: cleanSupportIds(supportTeacherIds, Array.isArray(teacherIds) ? teacherIds : []),
     sessions: Array.isArray(sessions) ? sessions : [],
     mode: mode === 'online' ? 'online' : 'offline',
     tgChatId: String(tgChatId || '').trim(),
@@ -565,7 +573,7 @@ app.post('/api/groups', requireAuth, requirePermission('groups'), (req, res) => 
 app.patch('/api/groups/:id', requireAuth, requirePermission('groups'), (req, res) => {
   if (!groups.get(req.params.id)) return res.status(404).json({ error: 'Group not found' });
   if (!canManageGroup(req, req.params.id)) return res.status(403).json({ error: 'You are not assigned to this group' });
-  const { name, level, teacherIds, sessions, mode, tgChatId } = req.body || {};
+  const { name, level, teacherIds, supportTeacherIds, sessions, mode, tgChatId } = req.body || {};
   const patch = {};
   const activity = groupActivityFields(req.body || {}, groups.get(req.params.id));
   if (activity.error) return res.status(400).json({ error: activity.error });
@@ -588,6 +596,10 @@ app.patch('/api/groups/:id', requireAuth, requirePermission('groups'), (req, res
     if (supportId && patch.teacherIds.includes(supportId) && !(cur.teacherIds || []).includes(supportId)) {
       return res.status(400).json({ error: `${findById(supportId)?.name || 'This person'} is this group's support teacher. Remove them as support first to make them the main teacher.` });
     }
+  }
+  if (teacherIds !== undefined || supportTeacherIds !== undefined) {
+    const finalTeachers = patch.teacherIds ?? groups.get(req.params.id).teacherIds ?? [];
+    patch.supportTeacherIds = cleanSupportIds(supportTeacherIds !== undefined ? supportTeacherIds : groups.get(req.params.id).supportTeacherIds, finalTeachers);
   }
   if (sessions !== undefined) patch.sessions = Array.isArray(sessions) ? sessions : [];
   if (mode !== undefined) patch.mode = mode === 'online' ? 'online' : 'offline';
