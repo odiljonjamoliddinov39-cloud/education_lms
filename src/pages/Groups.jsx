@@ -152,6 +152,7 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
       tgChatId: g.tgChatId || '',
       teacherIds: g.teacherIds || [],
       supportTeacherIds: g.supportTeacherIds || [],
+      assistantId: g.assistant?.staffId || '',
       sessions: (g.sessions.length ? g.sessions : [emptySession()]).map(normalizeSession),
       baseId: null,
       enabled: g.enabled !== false,
@@ -379,25 +380,15 @@ export default function Groups({ initialHighlightId, onConsumeInitialHighlight }
             <div className="checkbox-row">
               {teachers.map((teacher) => (
                 <span key={teacher.id} className="teacher-pick">
-                  <label className="checkbox-chip">
+                  <label className="checkbox-chip" title={form.assistantId === teacher.id ? gr.isYordamchi : undefined}>
                     <input
                       type="checkbox"
                       checked={form.teacherIds.includes(teacher.id)}
+                      disabled={form.assistantId === teacher.id}
                       onChange={() => toggleTeacher(teacher.id)}
                     />
-                    {teacher.name}
+                    {teacher.name}{form.assistantId === teacher.id && <small> · {gr.yordamchiTag}</small>}
                   </label>
-                  {form.teacherIds.includes(teacher.id) && (
-                    <label className="checkbox-chip teacher-pick__support" title={gr.supportHint}>
-                      <input
-                        type="checkbox"
-                        data-testid={`support-${teacher.id}`}
-                        checked={(form.supportTeacherIds || []).includes(teacher.id)}
-                        onChange={() => toggleSupport(teacher.id)}
-                      />
-                      {gr.supportLabel}
-                    </label>
-                  )}
                 </span>
               ))}
               {teachers.length === 0 && <span className="section__note">{gr.noTeachers}</span>}

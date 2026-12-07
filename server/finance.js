@@ -183,10 +183,16 @@ export function readData() {
     const key = `${g.id}@${date}`;
     if (!heldMap.has(key)) heldMap.set(key, { id: key, groupId: g.id, date, status: 'held', teacherIds: mainTeachersOf(g), present: Object.entries(l.attendance).filter(([, v]) => v === true).map(([id]) => id) });
   }
-  // A support teacher listed in the group's Teachers is paid like an assistant: every held lesson is one support session.
+  // Support pay: the group's Yordamchi (set on the group card) is paid by the support rates on every lesson the group holds,
+  // from the day they started, with no separate marking. (A group saved earlier with a teacher ticked as "support" in its
+  // Teachers list is paid the same way.) Each held lesson is one support session; who came is taken from the attendance.
   const supportSessions = [];
   for (const h of heldMap.values()) {
-    for (const uid of supportTeachersOf(gById.get(h.groupId))) supportSessions.push({ id: `T${h.id}#${uid}`, groupId: h.groupId, date: h.date, assistantId: uid, status: 'held', present: h.present || [] });
+    const g = gById.get(h.groupId);
+    const ids = new Set(supportTeachersOf(g));
+    const a = g?.assistant;
+    if (a?.staffId && (!validDate(a.since) || h.date >= a.since)) ids.add(a.staffId);
+    for (const uid of ids) supportSessions.push({ id: `T${h.id}#${uid}`, groupId: h.groupId, date: h.date, assistantId: uid, status: 'held', present: h.present || [] });
   }
   const ledgerStudents = [];
   const packages = [];
@@ -262,7 +268,7 @@ function memberEarnings(cfg, data, ledger, userId, period) {
   const base = mainEarnings(cfg, data, ledger, userId, period);
   const kpi = cfg.kpi[userId];
   if (base.kept || base.missing || !kpi?.assistantEnabled) return base;
-  const r = K.assistantReport({ ledger, sessions: [...data.assistantSessions, ...data.supportSessions], assistantId: userId, config: { assistantMode: kpi.assistantMode, assistantRules: toRules(kpi.assistantRules), assistantLoyalty: kpi.assistantLoyalty }, inPeriod: period.has });
+  const r = K.assistantReport({ ledger, sessions: data.supportSessions, assistantId: userId, config: { assistantMode: kpi.assistantMode, assistantRules: toRules(kpi.assistantRules), assistantLoyalty: kpi.assistantLoyalty }, inPeriod: period.has });
   const assistant = {
     total: r.total, sessionsHeld: r.sessionsHeld, mode: r.mode, pending: r.pending,
     rows: r.rows.map((x) => ({ id: x.student.id, name: x.student.name, group: data.gById.get(data.sById.get(x.student.id)?.groupId)?.name || '', sessions: x.sessions, percent: x.basePercent, bonusPercent: x.bonusPercent, fixedPerLesson: x.fixedPerLesson, amount: x.amount, ruleMissing: x.ruleMissing })),
@@ -547,7 +553,7 @@ export function memberReport(userId, period, cfg = loadConfig(), opts = {}) {
   const asListed = (g) => supportTeachersOf(g).includes(userId);
   const roles = {
     main: liveGroups.filter((g) => mainTeachersOf(g).includes(userId)).map(lite),
-    support: liveGroups.filter((g) => g.assistant?.staffId === userId || asListed(g)).map((g) => ({ ...lite(g), via: g.assistant?.staffId === userId ? 'sessions' : 'list' })),
+    support: liveGroups.filter((g) => g.assistant?.staffId === userId || asListed(g)).map(lite),
     // saved both ways before this rule existed: paid as support only
     clash: liveGroups.filter((g) => g.assistant?.staffId === userId && (g.teacherIds || []).includes(userId)).map((g) => g.name),
   };

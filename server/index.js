@@ -594,7 +594,7 @@ app.patch('/api/groups/:id', requireAuth, requirePermission('groups'), (req, res
     const cur = groups.get(req.params.id);
     const supportId = cur.assistant?.staffId;
     if (supportId && patch.teacherIds.includes(supportId) && !(cur.teacherIds || []).includes(supportId)) {
-      return res.status(400).json({ error: `${findById(supportId)?.name || 'This person'} is this group's support teacher. Remove them as support first to make them the main teacher.` });
+      return res.status(400).json({ error: `${findById(supportId)?.name || 'This person'} is this group's support teacher (Yordamchi). A person cannot be both: remove them as Yordamchi first to make them the main teacher.` });
     }
   }
   if (teacherIds !== undefined || supportTeacherIds !== undefined) {
