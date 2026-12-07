@@ -38,7 +38,7 @@ function MonthPlan({ plan, onStudent }) {
               <tbody>
                 {plan.rows.map((s) => (
                   <tr key={s.student.id} data-testid="plan-student-row">
-                    <td><button type="button" className="lk-link" onClick={() => onStudent?.(s.student.id)}>{s.student.name}</button></td>
+                    <td><button type="button" className="lk-link" onClick={() => onStudent?.(s.student.id)}>{s.student.name}</button>{s.group && <small>{s.group}</small>}</td>
                     <td className="num"><b>{s.lessons}</b><small>{p.taught(s.held)} · {p.toCome(s.upcoming)}</small>{s.waiting > 0 && <span className="lk-tag lk-tag--debt">{p.waiting(s.waiting)}</span>}</td>
                     <td>{s.paidUntil || <span className="lk-warn">{p.noPayment}</span>}</td>
                     <td className="num"><b>{money(s.amount, f.money)}</b>{s.waitingAmount > 0 && <small>{money(s.waitingAmount, f.money)} {p.unpaidWord}</small>}</td>
@@ -108,6 +108,14 @@ export default function MemberCard({ data, canEdit, onKpi, onRemove, onStudent, 
           </table>
         </div>
 
+        {r.roles && (r.roles.main.length > 0 || r.roles.support.length > 0) && (
+          <div className="member-roles" data-testid="member-roles">
+            {r.roles.main.length > 0 && <div><b>{m.roles.main}</b> {r.roles.main.map((g) => `${g.name} (${g.students})`).join(' · ')}</div>}
+            {r.roles.support.length > 0 && <div><b>{m.roles.support}</b> {r.roles.support.map((g) => `${g.name} (${g.students})`).join(' · ')}</div>}
+            {r.roles.clash.length > 0 && <small className="lk-warn" data-testid="roles-clash">{m.roles.clash(r.roles.clash.join(', '))}</small>}
+          </div>
+        )}
+
         {r.plan && r.mode === 'lesson' && <MonthPlan plan={r.plan} onStudent={onStudent} />}
 
         {r.mode === 'lesson' && (
@@ -120,7 +128,7 @@ export default function MemberCard({ data, canEdit, onKpi, onRemove, onStudent, 
                   <tbody>
                     {r.rows.map((s) => (
                       <tr key={s.student.id} data-testid="member-student-row">
-                        <td><button type="button" className="lk-link" data-testid="student-link" onClick={() => onStudent?.(s.student.id)}>{s.student.name}</button></td>
+                        <td><button type="button" className="lk-link" data-testid="student-link" onClick={() => onStudent?.(s.student.id)}>{s.student.name}</button>{s.group && <small>{s.group}</small>}</td>
                         <td className="num"><b>{s.lessons}</b> {m.lessonUnit}{s.debtLessons > 0 && <div><span className="lk-tag lk-tag--debt">{m.onCredit(s.debtLessons)}</span></div>}{s.trialLessons > 0 && <div><span className="lk-tag">{m.trial(s.trialLessons)}</span></div>}</td>
                         <td className="num">{s.ruleMissing ? <span className="lk-warn">{m.noRate}</span> : s.fixedPerLesson != null ? m.perLesson(money(s.fixedPerLesson, f.money)) : <>{s.basePercent}%{s.bonusPercent ? <> <span className="lk-bonus">+{s.bonusPercent}%</span></> : null}</>}</td>
                         <td className="num"><b>{money(s.amount, f.money)}</b></td>

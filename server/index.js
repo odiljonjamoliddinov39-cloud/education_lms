@@ -579,7 +579,16 @@ app.patch('/api/groups/:id', requireAuth, requirePermission('groups'), (req, res
       patch.level = next;
     }
   }
-  if (teacherIds !== undefined) patch.teacherIds = Array.isArray(teacherIds) ? teacherIds : [];
+  if (teacherIds !== undefined) {
+    patch.teacherIds = Array.isArray(teacherIds) ? teacherIds : [];
+    // A group's support teacher is paid by the support rules; adding them here as well would pay the group's lessons at
+    // the main-teacher rate. (A group already saved that way can still be edited: only a new clash is refused.)
+    const cur = groups.get(req.params.id);
+    const supportId = cur.assistant?.staffId;
+    if (supportId && patch.teacherIds.includes(supportId) && !(cur.teacherIds || []).includes(supportId)) {
+      return res.status(400).json({ error: `${findById(supportId)?.name || 'This person'} is this group's support teacher. Remove them as support first to make them the main teacher.` });
+    }
+  }
   if (sessions !== undefined) patch.sessions = Array.isArray(sessions) ? sessions : [];
   if (mode !== undefined) patch.mode = mode === 'online' ? 'online' : 'offline';
   // Changing the linked Telegram supergroup invalidates whatever join

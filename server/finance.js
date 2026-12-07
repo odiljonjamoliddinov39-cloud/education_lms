@@ -149,6 +149,10 @@ function workShares(period, start, end) {
   return total;
 }
 
+// The people paid as a group's MAIN teachers. The group's support teacher (set with the Yordamchi button) is paid by the
+// support rules instead, so they are never also paid as the main teacher of the same group.
+export const mainTeachersOf = (g) => (g?.teacherIds || []).filter((id) => id !== g?.assistant?.staffId);
+
 // ============================================================ data from the rest of the system
 export function methodAccount(method) {
   if (method === 'transfer') return 'card';
@@ -175,7 +179,7 @@ export function readData() {
     const date = lessonDate(l);
     if (!g || off.has(g.id) || !date) continue;
     const key = `${g.id}@${date}`;
-    if (!heldMap.has(key)) heldMap.set(key, { id: key, groupId: g.id, date, status: 'held', teacherIds: g.teacherIds || [] });
+    if (!heldMap.has(key)) heldMap.set(key, { id: key, groupId: g.id, date, status: 'held', teacherIds: mainTeachersOf(g) });
   }
   const ledgerStudents = [];
   const packages = [];
@@ -267,7 +271,7 @@ function mainEarnings(cfg, data, ledger, userId, period) {
   let amount = 0; let incomplete = false; let rows = []; let lessonsHeld = 0; let lines = [];
   if (kpi.mode === 'lesson') {
     const r = K.teacherReport({ ledger, teacherId: userId, config: { rules: toRules(kpi.rules), loyaltyEnabled: kpi.loyaltyEnabled }, inPeriod: period.has });
-    amount = r.total; incomplete = r.pending; rows = r.rows; lessonsHeld = r.lessonsHeld;
+    amount = r.total; incomplete = r.pending; rows = r.rows.map((x) => ({ ...x, group: data.gById.get(x.student.groupId)?.name || '' })); lessonsHeld = r.lessonsHeld;
   } else if (kpi.mode === 'sales') {
     const first = (kpi.salesHistory || []).map((v) => v.from).sort()[0] || '';
     // before the operator's first rule: what they were paid by before (e.g. as a teacher), else nothing yet
@@ -478,12 +482,12 @@ export function teacherMonthPlan(cfg, data, ledgerNow, userId, month, earnedNow)
   const projected = [];
   let unmarked = 0;
   for (const g of data.groupList) {
-    if (data.off.has(g.id) || !(g.teacherIds || []).includes(userId)) continue;
+    if (data.off.has(g.id) || !mainTeachersOf(g).includes(userId)) continue;
     for (const day of lessonDays(g, month).days) {
       const id = `${g.id}@${day}`;
       if (heldIds.has(id)) continue;
       if (day < today) { unmarked++; continue; } // a past day nobody marked: not counted, shown as "not marked"
-      projected.push({ id, groupId: g.id, date: day, status: 'held', teacherIds: g.teacherIds || [] });
+      projected.push({ id, groupId: g.id, date: day, status: 'held', teacherIds: mainTeachersOf(g) });
     }
   }
   const ledger = K.buildLedger({ students: data.ledgerStudents, lessons: [...data.lessons, ...projected], packages: data.packages, asOf: end });
@@ -501,7 +505,7 @@ export function teacherMonthPlan(cfg, data, ledgerNow, userId, month, earnedNow)
     heldN += held; upcomingN += upcoming; coveredN += covered; waitingN += waiting; coveredAmt += coveredAmount; waitingAmt += waitingAmount;
     const st = data.sById.get(row.student.id);
     const { lines, ...rest } = row;
-    return { ...rest, held, upcoming, covered, waiting, coveredAmount: Math.round(coveredAmount), waitingAmount: Math.round(waitingAmount), paidUntil: st?.dueDate || '' };
+    return { ...rest, group: data.gById.get(row.student.groupId)?.name || '', held, upcoming, covered, waiting, coveredAmount: Math.round(coveredAmount), waitingAmount: Math.round(waitingAmount), paidUntil: st?.dueDate || '' };
   });
   rows.sort((a, b) => b.waitingAmount - a.waitingAmount || a.student.name.localeCompare(b.student.name));
   const fixed = kpi.fixedActive ? Math.round((Number(kpi.fixed) || 0) * workShares(monthPeriod(month), cfg.starts[userId], cfg.ends[userId])) : 0;
@@ -531,9 +535,17 @@ export function memberReport(userId, period, cfg = loadConfig(), opts = {}) {
   }
   const balance = e.earned - paid - advance;
   const monthPast = period.wholeMonth && monthEnd(period.month) < todayIso();
+  const lite = (g) => ({ id: g.id, name: g.name, students: data.studentList.filter((s) => s.groupId === g.id && s.status !== 'archived').length });
+  const liveGroups = data.groupList.filter((g) => !data.off.has(g.id));
+  const roles = {
+    main: liveGroups.filter((g) => mainTeachersOf(g).includes(userId)).map(lite),
+    support: liveGroups.filter((g) => g.assistant?.staffId === userId).map(lite),
+    // saved both ways before this rule existed: paid as support only
+    clash: liveGroups.filter((g) => g.assistant?.staffId === userId && (g.teacherIds || []).includes(userId)).map((g) => g.name),
+  };
   const plan = period.wholeMonth && !e.kept && !e.missing ? teacherMonthPlan(cfg, data, ledger, userId, period.month, e.kpi) : null;
   return {
-    plan,
+    plan, roles,
     userId, name: u?.name || '—', email: u?.email || '', roleName: getRole(u?.role)?.name || '', cat: cfg.assignments[userId] || '', member: userId in cfg.assignments,
     start: cfg.starts[userId] || '', end: cfg.ends[userId] || '', kpi: cfg.kpi[userId] || null,
     period: { from: period.from, to: period.to, wholeMonth: period.wholeMonth },
