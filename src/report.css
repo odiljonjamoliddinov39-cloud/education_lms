@@ -595,3 +595,26 @@ button.report-line{cursor:pointer}
 :root[data-theme='light'] .kpi-description { background: #eef8f4; border-color: #cfe6dc; color: #17191a; }
 :root[data-theme='light'] .lk-table th { background: #f2f5f5; color: #394041; }
 :root[data-theme='light'] .lk-table td, :root[data-theme='light'] .lk-table th { border-color: #e6e9e9; }
+
+/* Teacher's plan for the month */
+.member-plan{margin:12px 0 0;padding:14px 16px;border:1px solid #2d3433;border-radius:12px;background:#121615;color:#c9cfcf}
+.member-plan__head{display:flex;flex-direction:column;gap:2px;margin-bottom:10px}
+.member-plan__head small,.member-plan__note{color:#8f9696;font-size:12px}
+.member-plan__stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.member-plan__stats>div{display:flex;flex-direction:column;gap:2px}
+.member-plan__stats small{color:#8f9696;font-size:12px}
+.member-plan__stats b{font-size:17px;font-variant-numeric:tabular-nums}
+.member-plan__bar{height:8px;border-radius:999px;background:#232828;margin:12px 0 8px;overflow:hidden}
+.member-plan__bar span{display:block;height:100%;background:#83cbb4;border-radius:999px}
+.member-plan__line{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}
+.member-plan__students{margin-top:10px}
+:root[data-theme='light'] .member-plan{background:#fff;border-color:#e6e9e9;color:#17191a}
+:root[data-theme='light'] .member-plan__bar{background:#e6ecea}
+:root[data-theme='light'] .member-plan__bar span{background:#1f8a6b}
+.member-plan .lk-table td:first-child{min-width:120px;overflow-wrap:normal;word-break:normal}
+.member-plan .lk-table td:nth-child(3){white-space:nowrap}
+:root[data-theme='light'] .member-plan .lk-table tfoot td{background:#f2f5f5}
+:root[data-theme='light'] .member-plan .lk-tag--debt{background:#fbefd5;color:#8a5a00}
+:root[data-theme='light'] .member-plan .lk-ok{color:#1f8a6b}
+:root[data-theme='light'] .member-plan .lk-warn{color:#a86a00}
+:root[data-theme='light'] .member-plan__head small,:root[data-theme='light'] .member-plan__note,:root[data-theme='light'] .member-plan__stats small{color:#5d6667}

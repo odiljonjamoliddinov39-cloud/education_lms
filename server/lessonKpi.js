@@ -132,7 +132,7 @@ export function matchRule(rules, student) {
 }
 
 /** One teacher's KPI over the days `inPeriod(date)` accepts. */
-export function teacherReport({ ledger, teacherId, config, inPeriod }) {
+export function teacherReport({ ledger, teacherId, config, inPeriod, withLines = false }) {
   const rows = [];
   const lessonIds = new Set();
   let total = 0;
@@ -155,7 +155,7 @@ export function teacherReport({ ledger, teacherId, config, inPeriod }) {
       const value = rule.unit === 'amount' ? Number(rule.amount) / share : (e.price * percent) / 100 / share;
       amount += value; base += e.price / share;
       maxBonus = Math.max(maxBonus, loyalty.bonusPercent); minBonus = Math.min(minBonus, loyalty.bonusPercent);
-      lines.push({ date: e.date, kind: e.kind, price: e.price, percent, bonusPercent: loyalty.bonusPercent, level: loyalty.level, share, amount: value });
+      lines.push({ lessonId: e.lessonId, date: e.date, kind: e.kind, price: e.price, percent, bonusPercent: loyalty.bonusPercent, level: loyalty.level, share, amount: value });
     }
     const rounded = Math.round(amount);
     total += rounded;
@@ -167,6 +167,7 @@ export function teacherReport({ ledger, teacherId, config, inPeriod }) {
       bonusPercent: lines.length ? maxBonus : 0, bonusVaries: lines.length ? maxBonus !== minBonus : false,
       avgPrice: lines.length ? Math.round(lines.reduce((t, l) => t + l.price, 0) / lines.length) : 0,
       base: Math.round(base), amount: rounded, ruleMissing: !rule,
+      ...(withLines ? { lines } : {}),
     });
   }
   rows.sort((a, b) => a.student.name.localeCompare(b.student.name));

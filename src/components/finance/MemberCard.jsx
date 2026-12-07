@@ -7,6 +7,53 @@ const Eye = ({ open }) => (open
   ? <svg className="staff-eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="2.5" /></svg>
   : <svg className="staff-eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M9 6.5a10 10 0 0 1 3-.5c6 0 10 6 10 6a16 16 0 0 1-2.6 2.8M6 8a17 17 0 0 0-4 4s4 6 10 6a10 10 0 0 0 4-.8" /></svg>);
 
+// The teacher's plan for the month: what they are due to earn if every scheduled lesson is taught, how much of it is
+// already earned, and how much rests on students who have not paid yet (those lessons still earn once taught).
+function MonthPlan({ plan, onStudent }) {
+  const { tr } = useLanguage();
+  const f = tr.finance; const p = f.member.plan;
+  const pct = plan.kpiPlanned > 0 ? Math.min(100, Math.round((plan.kpiEarned / plan.kpiPlanned) * 100)) : 0;
+  return (
+    <section className="member-plan" data-testid="member-plan">
+      <div className="member-plan__head"><b>{p.title}</b><small>{p.hint}</small></div>
+      <div className="member-plan__stats">
+        <div><small>{p.planned}</small><b data-testid="plan-total">{money(plan.totalPlanned, f.money)}</b>{plan.fixed > 0 && <small>{p.fixedPart(money(plan.fixed, f.money))}</small>}</div>
+        <div><small>{p.earned}</small><b data-testid="plan-earned">{money(plan.kpiEarned, f.money)}</b></div>
+        <div><small>{p.left}</small><b data-testid="plan-left">{money(plan.kpiRemaining, f.money)}</b></div>
+        <div><small>{p.waitingPay}</small><b data-testid="plan-waiting" className={plan.waitingAmount > 0 ? 'lk-warn' : ''}>{money(plan.waitingAmount, f.money)}</b></div>
+      </div>
+      <div className="member-plan__bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${pct}%` }} /></div>
+      <div className="member-plan__line">
+        <span>{p.lessons(plan.lessons.held, plan.lessons.planned)}</span>
+        <span className="lk-ok">{p.covered(plan.lessons.covered)}</span>
+        {plan.lessons.waiting > 0 && <span className="lk-warn">{p.waiting(plan.lessons.waiting)}</span>}
+      </div>
+      {plan.lessons.unmarked > 0 && <small className="member-plan__note">{p.unmarked(plan.lessons.unmarked)}</small>}
+      {plan.rows.length ? (
+        <details className="staff-student-details member-plan__students">
+          <summary><span>{p.students(plan.rows.length)}</span><Eye open /><Eye /></summary>
+          <div className="lk-scroll staff-student-scroll">
+            <table className="lk-table">
+              <thead><tr><th>{p.student}</th><th className="num">{p.lessonsCol}</th><th>{p.paidUntil}</th><th className="num">{p.kpiCol}</th></tr></thead>
+              <tbody>
+                {plan.rows.map((s) => (
+                  <tr key={s.student.id} data-testid="plan-student-row">
+                    <td><button type="button" className="lk-link" onClick={() => onStudent?.(s.student.id)}>{s.student.name}</button></td>
+                    <td className="num"><b>{s.lessons}</b><small>{p.taught(s.held)} · {p.toCome(s.upcoming)}</small>{s.waiting > 0 && <span className="lk-tag lk-tag--debt">{p.waiting(s.waiting)}</span>}</td>
+                    <td>{s.paidUntil || <span className="lk-warn">{p.noPayment}</span>}</td>
+                    <td className="num"><b>{money(s.amount, f.money)}</b>{s.waitingAmount > 0 && <small>{money(s.waitingAmount, f.money)} {p.unpaidWord}</small>}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot><tr><td>{f.member.total2}</td><td className="num">{plan.lessons.planned}</td><td /><td className="num"><b>{money(plan.kpiPlanned, f.money)}</b></td></tr></tfoot>
+            </table>
+          </div>
+        </details>
+      ) : <div className="rempty">{p.empty}</div>}
+    </section>
+  );
+}
+
 // One person's salary, as in the report prototype: who and how the KPI works, the fixed part / KPI / total (and what was paid),
 // then the students behind the KPI. `canEdit` adds the ⋮ menu (salary/KPI settings, remove from the report).
 export default function MemberCard({ data, canEdit, onKpi, onRemove, onStudent, salesCtx, onChanged, kpiCtx }) {
@@ -60,6 +107,8 @@ export default function MemberCard({ data, canEdit, onKpi, onRemove, onStudent, 
             </tr></tbody>
           </table>
         </div>
+
+        {r.plan && r.mode === 'lesson' && <MonthPlan plan={r.plan} onStudent={onStudent} />}
 
         {r.mode === 'lesson' && (
           <details className="staff-student-details" data-testid="member-students">

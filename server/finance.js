@@ -462,6 +462,58 @@ function salaryCarryInto(cfg, data, userId, month, memo = new Map()) {
   return carry;
 }
 
+
+// ============================================================ a teacher's plan for the month
+// What the teacher is due to earn this month if every scheduled lesson is taught: the lessons already held plus the
+// group calendar's days still to come (the same calendar, and the same lessons-per-plan cap, that billing uses), run
+// through the very same package accounting as the real figures — so a student who pays in the middle of the month
+// only brings the lessons their payment covers as "paid", the rest are "waiting for payment" (still earned when taught).
+export function teacherMonthPlan(cfg, data, ledgerNow, userId, month, earnedNow) {
+  const kpi = cfg.kpi[userId];
+  if (!kpi || kpi.mode !== 'lesson') return null;
+  const today = todayIso();
+  const end = monthEnd(month);
+  if (end < today) return null; // a month that is over has nothing left to plan
+  const heldIds = new Set(data.lessons.map((l) => l.id));
+  const projected = [];
+  let unmarked = 0;
+  for (const g of data.groupList) {
+    if (data.off.has(g.id) || !(g.teacherIds || []).includes(userId)) continue;
+    for (const day of lessonDays(g, month).days) {
+      const id = `${g.id}@${day}`;
+      if (heldIds.has(id)) continue;
+      if (day < today) { unmarked++; continue; } // a past day nobody marked: not counted, shown as "not marked"
+      projected.push({ id, groupId: g.id, date: day, status: 'held', teacherIds: g.teacherIds || [] });
+    }
+  }
+  const ledger = K.buildLedger({ students: data.ledgerStudents, lessons: [...data.lessons, ...projected], packages: data.packages, asOf: end });
+  const inMonth = (d) => d.startsWith(month);
+  const r = K.teacherReport({ ledger, teacherId: userId, config: { rules: toRules(kpi.rules), loyaltyEnabled: kpi.loyaltyEnabled }, inPeriod: inMonth, withLines: true });
+  const projectedIds = new Set(projected.map((l) => l.id));
+  let heldN = 0; let upcomingN = 0; let coveredAmt = 0; let waitingAmt = 0; let coveredN = 0; let waitingN = 0;
+  const rows = r.rows.map((row) => {
+    let held = 0; let upcoming = 0; let covered = 0; let waiting = 0; let coveredAmount = 0; let waitingAmount = 0;
+    for (const ln of row.lines || []) {
+      if (ln.kind === 'trial') continue;
+      if (projectedIds.has(ln.lessonId)) upcoming++; else held++;
+      if (ln.kind === 'paid') { covered++; coveredAmount += ln.amount; } else { waiting++; waitingAmount += ln.amount; }
+    }
+    heldN += held; upcomingN += upcoming; coveredN += covered; waitingN += waiting; coveredAmt += coveredAmount; waitingAmt += waitingAmount;
+    const st = data.sById.get(row.student.id);
+    const { lines, ...rest } = row;
+    return { ...rest, held, upcoming, covered, waiting, coveredAmount: Math.round(coveredAmount), waitingAmount: Math.round(waitingAmount), paidUntil: st?.dueDate || '' };
+  });
+  rows.sort((a, b) => b.waitingAmount - a.waitingAmount || a.student.name.localeCompare(b.student.name));
+  const fixed = kpi.fixedActive ? Math.round((Number(kpi.fixed) || 0) * workShares(monthPeriod(month), cfg.starts[userId], cfg.ends[userId])) : 0;
+  const kpiPlanned = Math.max(r.total, earnedNow);
+  return {
+    month, today,
+    lessons: { planned: heldN + upcomingN, held: heldN, upcoming: upcomingN, unmarked, covered: coveredN, waiting: waitingN },
+    fixed, kpiPlanned, kpiEarned: earnedNow, kpiRemaining: Math.max(0, kpiPlanned - earnedNow), totalPlanned: fixed + kpiPlanned,
+    coveredAmount: Math.round(coveredAmt), waitingAmount: Math.round(waitingAmt), incomplete: r.pending, rows,
+  };
+}
+
 // ============================================================ a person's report
 export function memberReport(userId, period, cfg = loadConfig(), opts = {}) {
   const data = readData();
@@ -479,7 +531,9 @@ export function memberReport(userId, period, cfg = loadConfig(), opts = {}) {
   }
   const balance = e.earned - paid - advance;
   const monthPast = period.wholeMonth && monthEnd(period.month) < todayIso();
+  const plan = period.wholeMonth && !e.kept && !e.missing ? teacherMonthPlan(cfg, data, ledger, userId, period.month, e.kpi) : null;
   return {
+    plan,
     userId, name: u?.name || '—', email: u?.email || '', roleName: getRole(u?.role)?.name || '', cat: cfg.assignments[userId] || '', member: userId in cfg.assignments,
     start: cfg.starts[userId] || '', end: cfg.ends[userId] || '', kpi: cfg.kpi[userId] || null,
     period: { from: period.from, to: period.to, wholeMonth: period.wholeMonth },
