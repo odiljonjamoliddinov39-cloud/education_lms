@@ -6,7 +6,7 @@ import RModal from './RModal.jsx';
 // **bold** in the strings
 const bold = (text) => String(text).split('**').map((x, i) => (i % 2 ? <b key={i}>{x}</b> : x));
 
-const EXT_STAGES = ['NEW', 'TRIAL_SET', 'JUNK'];
+const EXT_STAGES = ['NEW', 'QUALIFIED', 'TRIAL_SET', 'JUNK'];
 
 // "Ulanishlar": Bitrix24, amoCRM and the API key for any other system. Secrets are typed here once and stay on the server.
 export function IntegrationsModal({ onClose }) {
@@ -76,7 +76,7 @@ export function IntegrationsModal({ onClose }) {
       <>
         {step(1, t.bx.webhookTitle, <><ol className="lk-int-ol">{t.bx.webhookSteps.map((x, i) => <li key={i}>{x}</li>)}</ol>
           <div className="lk-int-row"><input className="rinput" data-testid="int-url" placeholder={cur.urlMasked ? t.savedValue(cur.urlMasked) : 'https://academy.bitrix24.uz/rest/1/xxxxxxxxxxxx/'} value={draft.url} onChange={(e) => { setDraft({ ...draft, url: e.target.value }); setVerified(false); }} /><button type="button" className="rbtn" data-testid="int-verify" disabled={busy} onClick={verify}>{t.verify}</button></div>{msgBox}</>)}
-        {step(2, t.bx.stagesTitle, <><p className="rmuted">{t.bx.stagesHint}</p>{stageTable({ NEW: 'NEW', TRIAL_SET: 'UC_…', JUNK: 'JUNK' })}
+        {step(2, t.bx.stagesTitle, <><p className="rmuted">{t.bx.stagesHint}</p>{stageTable({ NEW: 'NEW', QUALIFIED: 'UC_…', TRIAL_SET: 'UC_…', JUNK: 'JUNK' })}
           <label className="field"><span>{t.bx.trialField}</span><input className="rinput" data-testid="int-trial-field" placeholder="UF_CRM_…" value={draft.trialDateField} onChange={(e) => setDraft({ ...draft, trialDateField: e.target.value.trim().toUpperCase() })} /></label></>)}
         {step(3, t.operators, <><p className="rmuted">{t.bx.usersHint}</p>{userTable('12')}</>)}
         {step(4, t.bx.eventsTitle, <><p className="rmuted">{t.bx.eventsHint}</p>{row(t.address, `${base}/api/integrations/bitrix24/events?token=${cur.eventToken || ''}`, t.bx.eventsNote)}
@@ -90,7 +90,7 @@ export function IntegrationsModal({ onClose }) {
         {step(1, t.amo.title, <><ol className="lk-int-ol">{t.amo.steps.map((x, i) => <li key={i}>{x}</li>)}</ol>
           <div className="lk-int-row"><input className="rinput" data-testid="int-subdomain" placeholder="academy" value={draft.subdomain} onChange={(e) => { setDraft({ ...draft, subdomain: e.target.value.trim() }); setVerified(false); }} /><span className="rmuted">.amocrm.ru</span></div>
           <div className="lk-int-row"><input className="rinput" data-testid="int-secret" placeholder={cur.secretMasked ? t.savedValue(cur.secretMasked) : t.amo.secret} value={draft.secret} onChange={(e) => { setDraft({ ...draft, secret: e.target.value }); setVerified(false); }} /><button type="button" className="rbtn" data-testid="int-verify" disabled={busy} onClick={verify}>{t.verify}</button></div>{msgBox}</>)}
-        {step(2, t.amo.stagesTitle, <>{stageTable({ NEW: 'status_id', TRIAL_SET: 'status_id', JUNK: 'status_id' })}</>)}
+        {step(2, t.amo.stagesTitle, <>{stageTable({ NEW: 'status_id', QUALIFIED: 'status_id', TRIAL_SET: 'status_id', JUNK: 'status_id' })}</>)}
         {step(3, t.operators, userTable(t.amo.userId))}
         {step(4, t.amo.eventsTitle, <>{row(t.address, `${base}/api/integrations/amocrm/events?token=${cur.eventToken || ''}`)}</>)}
       </>

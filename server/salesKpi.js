@@ -67,6 +67,14 @@ function uniqueByPhone(list) {
  */
 function normalizePart(part) {
   if (!part) return null;
+  // By conversion: the rate depends on the month's conversion percent ('from' = percent, "from this percent up", 0 first).
+  // metric 'qualified' = students who stayed / qualified leads; 'trial' = students who stayed / students who came to the trial.
+  if (part.mode === 'conversion') {
+    const tiers = (part.tiers || []).map(t => ({ from: Math.max(0, Number(t.from) || 0), unit: t.unit === 'percent' ? 'percent' : 'amount', value: Number(t.value) || 0 }))
+      .sort((a, b) => a.from - b.from);
+    if (!tiers.length || tiers[0].from !== 0) tiers.unshift({ from: 0, unit: (tiers[0] && tiers[0].unit) || 'amount', value: 0 });
+    return { mode: 'conversion', metric: part.metric === 'trial' ? 'trial' : 'qualified', tiers, basis: part.basis === 'registration' ? 'registration' : 'payment' };
+  }
   if (part.mode === 'tiered') {
     const tiers = (part.tiers || []).map(t => ({ from: Math.max(0, Number(t.from) || 0), unit: t.unit === 'percent' ? 'percent' : 'amount', value: Number(t.value) || 0 }))
       .sort((a, b) => a.from - b.from);
@@ -80,13 +88,20 @@ function tierFor(part, n) { // n-o'quvchi (1 dan) yoki jami soni uchun bosqich
   for (const t of part.tiers) if (n > t.from) found = t;
   return found;
 }
-/** items: [{base}] sanaga ko'ra tartiblangan; base — foiz olinadigan summa. */
-function payFor(part, items) {
+/** The tier a conversion percent falls in: the highest step whose 'from' it has reached. */
+function conversionTier(part, pct) {
+  let found = part.tiers[0];
+  for (const t of part.tiers) if (pct >= t.from) found = t;
+  return found;
+}
+/** items: [{base}] sanaga ko'ra tartiblangan; base — foiz olinadigan summa. ctx.conv = { qualified, trial } (percents) for conversion steps. */
+function payFor(part, items, ctx = {}) {
   part = normalizePart(part);
   if (!part) return { amount: 0, lines: [] };
   const rateOf = (rate, base) => rate.unit === 'percent' ? base * rate.value / 100 : rate.value;
+  const convRate = part.mode === 'conversion' ? conversionTier(part, Number(ctx.conv && ctx.conv[part.metric]) || 0) : null;
   const lines = items.map((it, i) => {
-    const rate = part.mode === 'fixed' ? part : tierFor(part, part.apply === 'all' ? items.length : i + 1);
+    const rate = part.mode === 'fixed' ? part : part.mode === 'conversion' ? convRate : tierFor(part, part.apply === 'all' ? items.length : i + 1);
     return { ...it, rate, amount: rateOf(rate, Number(it.base) || 0) };
   });
   return { amount: Math.round(lines.reduce((t, l) => t + l.amount, 0)), lines, part };
@@ -104,9 +119,12 @@ function nextStep(part, count, daysLeft) {
 }
 
 /** Operatorning oylik KPI kartasi. month = 'YYYY-MM'. today — maslahat uchun (ixtiyoriy). */
-function sellerMonth({ leads, sellerId, month, config, today }) {
+function sellerMonth({ leads, sellerId, month, config, today, admins }) {
   const inMonth = d => Boolean(d) && d.startsWith(month);
-  const mine = leads.filter(l => l.sellerId === sellerId);
+  const rule = ruleFor(config, month);
+  // An admin's KPI looks at the trials of their own format (online / offline), an operator's at the leads they brought in.
+  const asAdmin = Boolean(rule && rule.role === 'admin');
+  const mine = asAdmin ? leads.filter(l => responsibleAdmin(l, admins || {}) === sellerId) : leads.filter(l => l.sellerId === sellerId);
   const credited = creditedSets(leads);
   const leadsGiven = uniqueByPhone(mine.filter(l => inMonth(l.createdAt) && l.stage !== 'JUNK')).length;
   const trialsSet = uniqueByPhone(mine.filter(l => inMonth(l.trialDate) && l.stage !== 'JUNK' && STAGE_INDEX[l.stage] >= STAGE_INDEX.TRIAL_SET)).length;
@@ -117,16 +135,25 @@ function sellerMonth({ leads, sellerId, month, config, today }) {
   const firstPaymentsSum = paidList.reduce((t, l) => t + Number(l.firstPayment.amount), 0);
   const registeredList = mine.filter(l => credited.registered.has(l.id) && inMonth(l.registeredAt))
     .sort((a, b) => a.registeredAt.localeCompare(b.registeredAt) || String(a.id).localeCompare(String(b.id)));
-  const rule = ruleFor(config, month);
   // "Qoldi" qanday sanaladi: 1-to'lov (foiz 1-to'lovdan) yoki ro'yxatdan o'tish (faqat summa; foiz uchun asos yo'q)
   const saleBasis = rule && rule.sale && rule.sale.basis === 'registration' ? 'registration' : 'payment';
   const stayedList = saleBasis === 'registration' ? registeredList : paidList;
-  const trial = payFor(rule && rule.trial, attendedList.map(l => ({ id: l.id, base: l.coursePrice })));
+  const pct = (a, b) => b ? Math.round(a / b * 1000) / 10 : 0;
+  // Conversion figures: all leads of the month (junk too), the qualified ones, and the students who stayed.
+  const leadsAll = uniqueByPhone(mine.filter(l => inMonth(l.createdAt))).length;
+  const qualifiedList = uniqueByPhone(mine.filter(l => inMonth(l.createdAt) && l.stage !== 'JUNK' && STAGE_INDEX[l.stage] >= STAGE_INDEX.QUALIFIED));
+  const convQualified = pct(stayedList.length, qualifiedList.length);
+  const convTrial = pct(stayedList.length, attendedList.length);
+  const convOverall = pct(stayedList.length, leadsAll);
+  const ctx = { conv: { qualified: convQualified, trial: convTrial } };
+  const trial = payFor(rule && rule.trial, attendedList.map(l => ({ id: l.id, base: l.coursePrice })), ctx);
   const sale = payFor(rule && rule.sale, saleBasis === 'registration'
     ? registeredList.map(l => ({ id: l.id, base: 0 }))
-    : paidList.map(l => ({ id: l.id, base: l.firstPayment.amount })));
+    : paidList.map(l => ({ id: l.id, base: l.firstPayment.amount })), ctx);
+  // Trials of the month that did not (yet) count: the student did not come, or the trial is not finished.
+  const attendedIds = new Set(attendedList.map(l => l.id));
+  const missedList = uniqueByPhone(mine.filter(l => inMonth(l.trialDate) && l.stage !== 'JUNK' && STAGE_INDEX[l.stage] >= STAGE_INDEX.TRIAL_SET && !attendedIds.has(l.id)));
   const fixed = rule ? Number(rule.fixed) || 0 : 0;
-  const pct = (a, b) => b ? Math.round(a / b * 1000) / 10 : 0;
   let daysLeft = null;
   if (today && today.startsWith(month)) {
     const [y, m] = month.split('-').map(Number);
@@ -134,7 +161,7 @@ function sellerMonth({ leads, sellerId, month, config, today }) {
   }
   return {
     month, rule,
-    leadsGiven, trialsSet,
+    leadsGiven, trialsSet, leadsAll, qualifiedCount: qualifiedList.length, convQualified, convTrial, convOverall, role: asAdmin ? 'admin' : 'operator', missedLeads: missedList,
     attended: attendedList.length,
     conversion: pct(attendedList.length, leadsGiven),          // lid → probnikka keldi
     conversions: { leadToTrial: pct(attendedList.length, leadsGiven), leadToSale: pct(stayedList.length, leadsGiven), trialToSale: pct(stayedList.length, attendedList.length) },
@@ -160,6 +187,7 @@ function describeRule(rule, money) {
     const p = normalizePart(raw); if (!p) return null;
     if (p.mode === 'fixed') return p.value > 0 ? `${what} ${rateText(p, pctBase)}` : null;
     if (!p.tiers.some(t => t.value > 0)) return null;
+    if (p.mode === 'conversion') return `${p.metric === 'trial' ? 'probnikdan to‘lovga' : 'sifatli'} konversiyaga qarab, 1 o‘quvchi uchun: ` + p.tiers.map(t => `${t.from}% dan → ${rateText(t, pctBase)}`).join(', ');
     const steps = p.tiers.map((t, i) => (i === 0 ? '' : `${t.from} tadan oshsa `) + rateText(t, pctBase)).join(', ');
     return `${what} ${steps} (${p.apply === 'all' ? 'chegara oshsa butun oyga' : 'chegaradan keyingilarga'})`;
   };

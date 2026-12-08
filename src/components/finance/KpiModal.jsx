@@ -25,6 +25,7 @@ export default function KpiModal({ userId, name, cfg, tariffs, levels, onClose, 
   const [salesTrial, setSalesTrial] = useState(() => draftPart(ver?.trial, 'amount'));
   const [salesSale, setSalesSale] = useState(() => draftPart(ver?.sale, 'percent'));
   const [salesSource, setSalesSource] = useState(saved.salesSource || 'internal');
+  const [salesRole, setSalesRole] = useState(ver?.role === 'admin' ? 'admin' : 'operator');
   const [asst, setAsst] = useState({ enabled: Boolean(saved.assistantEnabled), mode: saved.assistantMode || 'all', loyalty: Boolean(saved.assistantLoyalty), rules: assistantRulesForm(saved.assistantRules) });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -37,8 +38,8 @@ export default function KpiModal({ userId, name, cfg, tariffs, levels, onClose, 
     mode: form.mode, fixedActive: form.fixedActive, fixed: Number(form.fixed) || 0, perStudent: Number(form.perStudent) || 0, creationUnit: form.creationUnit, creationPercent: Number(form.creationPercent) || 0,
     loyaltyEnabled: form.loyaltyEnabled, rules: form.rules.map((r) => ({ unit: r.unit, percent: Number(r.percent) || 0, amount: Number(r.amount) || 0, tariffs: r.tariffs, levels: r.levels })),
     assistantEnabled: asst.enabled, assistantRules: asst.enabled ? assistantRulesBody(asst.rules) : [],
-    salesHistory: form.mode === 'sales' ? [{ from: month, trial: partBody(salesTrial), sale: partBody(salesSale) }] : [],
-  }, f, { tariffs, levels }), [form, asst, salesTrial, salesSale]); // eslint-disable-line react-hooks/exhaustive-deps
+    salesHistory: form.mode === 'sales' ? [{ from: month, role: salesRole, trial: partBody(salesTrial), sale: partBody(salesSale) }] : [],
+  }, f, { tariffs, levels }), [form, asst, salesTrial, salesSale, salesRole]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function submit(e) {
     e.preventDefault();
@@ -49,7 +50,7 @@ export default function KpiModal({ userId, name, cfg, tariffs, levels, onClose, 
       const body = {
         mode: form.mode, fixed: Number(form.fixed) || 0, fixedActive: form.fixedActive, perStudent: Number(form.perStudent) || 0, creationUnit: form.creationUnit, creationPercent: Number(form.creationPercent) || 0, loyaltyEnabled: form.loyaltyEnabled,
         ...(asst.enabled ? { assistantEnabled: true, assistantMode: asst.mode, assistantLoyalty: asst.loyalty, assistantRules: assistantRulesBody(asst.rules) } : {}),
-        ...(form.mode === 'sales' ? { salesSource, salesTrial: partBody(salesTrial), salesSale: partBody(salesSale) } : {}),
+        ...(form.mode === 'sales' ? { salesSource, salesRole, salesTrial: partBody(salesTrial), salesSale: partBody(salesSale) } : {}),
         rules: form.mode === 'lesson' ? form.rules.map((r) => ({ unit: r.unit, percent: Number(r.percent) || 0, amount: Number(r.amount) || 0, tariffs: r.tariffs, levels: r.levels })) : [],
       };
       await api(`/finance/kpi/${userId}`, { method: 'PUT', body });
@@ -109,6 +110,9 @@ export default function KpiModal({ userId, name, cfg, tariffs, levels, onClose, 
           <div className="lk-sales-kpi" data-testid="sales-kpi">
             <div className="compact-field"><label>{tr.sales.kpi.source}</label>
               <select className="rinput" data-testid="sales-source" value={salesSource} onChange={(e) => setSalesSource(e.target.value)}><option value="internal">{tr.sales.kpi.internal}</option><option value="bitrix24">{tr.sales.kpi.external}</option></select></div>
+            <div className="compact-field"><label>{tr.sales.kpi.role}</label>
+              <select className="rinput" data-testid="sales-role" value={salesRole} onChange={(e) => setSalesRole(e.target.value)}><option value="operator">{tr.sales.kpi.roleOperator}</option><option value="admin">{tr.sales.kpi.roleAdmin}</option></select>
+              <small className="rmuted">{salesRole === 'admin' ? tr.sales.kpi.roleAdminHint : tr.sales.kpi.roleOperatorHint}</small></div>
             <SalesPart id="trial" title={tr.sales.kpi.trialTitle} part={salesTrial} onChange={setSalesTrial} hintFixed={(u) => tr.sales.kpi.hintTrialFixed(u)} hintTier={tr.sales.kpi.hintTrialTier} />
             <SalesPart id="sale" title={tr.sales.kpi.saleTitle} part={salesSale} onChange={setSalesSale} showBasis hintFixed={(u, b) => tr.sales.kpi.hintSaleFixed(u, b)} hintTier={tr.sales.kpi.hintSaleTier} />
             <small className="rmuted">{tr.sales.kpi.note(month)}</small>

@@ -6,7 +6,7 @@ import { createCollection } from './collection.js';
 import { todayIso } from './payments.js';
 import { loadConfig, saveConfig, accessIds } from './finance.js';
 import * as S from './salesKpi.js';
-import { leads, loadSales, saveSales, effectiveLeads, sellerCard, validDate, SELLER_CAT, conversionViewerIds } from './sales.js';
+import { leads, loadSales, saveSales, effectiveLeads, sellerCard, validDate, SELLER_CAT, conversionViewerIds, trialAdminIds } from './sales.js';
 import { getSetting, setSetting } from './settings.js';
 
 // Leads, trials and the operator's own report, plus the connections that bring leads in from other systems.
@@ -34,14 +34,6 @@ const FORMATS = ['online', 'offline'];
 
 // ---------------------------------------------------------------- who is who
 const activeUsers = () => listUsers().filter((u) => u.active !== false);
-export function trialAdminIds(sales = loadSales()) {
-  const users = activeUsers();
-  const valid = new Set(users.map((u) => u.id));
-  const first = users.find((u) => u.role === 'administrator')?.id || null;
-  const offline = valid.has(sales.trialAdmins?.offline) ? sales.trialAdmins.offline : first;
-  const online = valid.has(sales.trialAdmins?.online) ? sales.trialAdmins.online : offline;
-  return { online, offline };
-}
 export const conversionViewers = (cfg = loadConfig(), sales = loadSales()) => conversionViewerIds(accessIds(cfg), sales);
 function viewer(req) {
   const cfg = loadConfig(); const sales = loadSales(); const id = req.auth.sub;
@@ -90,7 +82,7 @@ const TEST_ORIGIN = process.env.INTEGRATION_TEST_ORIGIN || '';
 const amoBase = (c) => (TEST_ORIGIN ? `${TEST_ORIGIN}/amo` : `https://${c.subdomain}.amocrm.ru`);
 const bitrixUrlOk = (u) => BITRIX_RE.test(u) || Boolean(TEST_ORIGIN && u.startsWith(`${TEST_ORIGIN}/rest/`));
 const AMO_SUB_RE = /^[a-z0-9-]+$/;
-export const EXTERNAL_STAGES = ['NEW', 'TRIAL_SET', 'JUNK'];
+export const EXTERNAL_STAGES = ['NEW', 'QUALIFIED', 'TRIAL_SET', 'JUNK'];
 
 function publicView(key, c = {}) {
   const base = { key, status: c.status === 'on' ? 'on' : 'off', connectedAt: c.connectedAt || '', connectedBy: c.connectedBy || '' };

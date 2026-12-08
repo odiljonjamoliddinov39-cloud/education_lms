@@ -8,9 +8,9 @@ const stageNames = {
   uz: { NEW: 'Yangi lid', QUALIFIED: 'Sifatli lid', INFORMED: 'Probnik haqida aytildi', AGREED: 'Qo‘shilaman dedi', TRIAL_SET: 'Probnik kuni belgilandi', NO_SHOW: 'Kelmadi', ATTENDED: 'Probnikka keldi', PAID: 'To‘lov qildi', JUNK: 'Chiqitga chiqdi' },
 };
 const extStages = {
-  en: { NEW: 'New lead', TRIAL_SET: 'Trial day set → "on the way" here', JUNK: 'Junk' },
-  ru: { NEW: 'Новый лид', TRIAL_SET: 'Назначен пробный → здесь «в пути»', JUNK: 'Брак' },
-  uz: { NEW: 'Tushgan lid', TRIAL_SET: 'Probnik belgilandi → LMSda «yo‘lda»', JUNK: 'Chiqitga chiqdi' },
+  en: { NEW: 'New lead', QUALIFIED: 'Qualified lead → counts for the conversion', TRIAL_SET: 'Trial day set → "on the way" here', JUNK: 'Junk' },
+  ru: { NEW: 'Новый лид', QUALIFIED: 'Качественный лид → считается в конверсии', TRIAL_SET: 'Назначен пробный → здесь «в пути»', JUNK: 'Брак' },
+  uz: { NEW: 'Tushgan lid', QUALIFIED: 'Sifatli lid → konversiyada hisoblanadi', TRIAL_SET: 'Probnik belgilandi → LMSda «yo‘lda»', JUNK: 'Chiqitga chiqdi' },
 };
 const hist = (v, t) => `${t.fixed} ${Math.round(v.fixed || 0).toLocaleString('en-US').replace(/,/g, ' ')} · ${t.trial} ${partShort(v.trial)} · ${t.stay} ${partShort(v.sale)}`;
 
@@ -24,11 +24,13 @@ export const salesStrings = {
       hintSaleFixed: (u, b) => (b === 'registration' ? 'This amount for each student who joined a group.' : u === 'amount' ? 'This amount for each student who made the first payment.' : 'A percent of the first payments.'),
       hintSaleTier: 'By how many stayed in the month. Counting starts from zero every month.',
       note: (m) => `The fixed salary is the "Fixed salary" field above. A change applies from ${m}; closed months keep their rates. One student (by phone number) is counted once.`,
+      conversionMode: 'By conversion', convMetric: 'Conversion is', metricQualified: 'students who stayed ÷ qualified leads', metricTrial: 'students who stayed ÷ students who came to the trial', convFrom: '% and above', convFromZero: 'from 0%', convHint: 'The rate is set by the month\'s conversion: the highest step it has reached applies to every student. Steps start at 0% and grow.', role: 'KPI of', roleOperator: 'Operator (the leads they bring)', roleAdmin: 'Admin (the trials they confirm)', roleOperatorHint: 'Conversion is counted over the leads this operator brought in.', roleAdminHint: 'Counted over the trials of the admin\'s own format (online or offline), as set in "Team and roles".',
       history: (n) => `Rate history (${n})`, historyRow: (v) => hist(v, { fixed: 'fixed', trial: 'trial', stay: 'stayed' }),
       unit: 'Unit', unitAmount: 'Amount (UZS)', unitPercent: 'Percent (%)', sum: 'Amount, UZS', fixedMode: 'One rate', tieredMode: 'By count', basis: 'Counted as stayed', basisPayment: 'On the first payment', basisRegistration: 'On joining a group (amount only)',
       apply: 'The higher rate applies', marginal: 'Only to those after the step', applyAll: 'When the step is passed — to the whole month', fromZero: 'from 0', after: 'and more', addStep: '+ Add a step', removeStep: 'Remove the step',
     },
     card: {
+      conv: { leads: 'Total leads', qualified: 'Qualified leads', sales: 'Sales', overall: 'Overall conversion', attended: 'Came to the trial', paid: 'Paid', qualConv: 'Qualified conversion', trialConv: 'Trial → payment', gauge: 'Rate by conversion', now: 'now', paidTrial: (n) => `Came to the trial / took part (${n})`, paidSales: (n) => `Students who paid (${n})`, missed: (n) => `Did not come or trial not finished (${n})`, studentsAmount: (n, a) => `${n} student(s): ${a}`, none: 'Nobody yet' },
       cardTitle: 'Operator KPI', cTrial: 'Came to the trial', cSale: 'Stayed (sale)', cTotal: 'TOTAL pay', withFixed: 'fixed included', noFixed: 'no fixed part', convTitle: 'Conversion', goalTitle: 'Daily goal', reminder: 'Reminder', goalHead: 'Daily goal', month: 'Month',
       noRule: 'The operator rates are not set yet.', leads: 'Leads', trialsSet: 'Trials set', attended: 'Came to the trial', stayed: 'Stayed', leadToTrial: 'Lead → trial', leadToSale: 'Lead → stayed', trialToSale: 'Trial → stayed',
       chekTrial: 'Trial rate', chekSale: 'Stay rate', nextChek: (r, n) => `next rate ${r} — ${n} more`, topChek: 'highest rate', onWay: 'On the way', sales: 'Sales',
@@ -73,11 +75,13 @@ export const salesStrings = {
       hintSaleFixed: (u, b) => (b === 'registration' ? 'Эта сумма за каждого, принятого в группу.' : u === 'amount' ? 'Эта сумма за каждого, кто сделал первую оплату.' : 'Процент от первых оплат.'),
       hintSaleTier: 'По числу оставшихся за месяц. Счёт каждый месяц начинается с нуля.',
       note: (m) => `Фиксированная часть — поле «Фикс» выше. Изменение действует с ${m}; закрытые месяцы сохраняют свои ставки. Один ученик (по номеру телефона) считается один раз.`,
+      conversionMode: 'По конверсии', convMetric: 'Конверсия', metricQualified: 'оставшиеся ученики ÷ качественные лиды', metricTrial: 'оставшиеся ученики ÷ пришедшие на пробное', convFrom: '% и выше', convFromZero: 'от 0%', convHint: 'Ставку определяет конверсия месяца: достигнутая высшая ступень действует для каждого ученика. Ступени начинаются с 0% и растут.', role: 'KPI для', roleOperator: 'Оператор (приведённые лиды)', roleAdmin: 'Админ (подтверждённые пробные)', roleOperatorHint: 'Конверсия считается по лидам, которых привёл этот оператор.', roleAdminHint: 'Считается по пробным своего формата (онлайн или офлайн), как задано в «Команде и ролях».',
       history: (n) => `История ставок (${n})`, historyRow: (v) => hist(v, { fixed: 'фикс', trial: 'пробное', stay: 'остался' }),
       unit: 'Единица', unitAmount: 'Сумма (сум)', unitPercent: 'Процент (%)', sum: 'Сумма, сум', fixedMode: 'Одна ставка', tieredMode: 'По количеству', basis: 'Считать «остался»', basisPayment: 'При первой оплате', basisRegistration: 'При приёме в группу (только сумма)',
       apply: 'Высокая ставка действует', marginal: 'Только для тех, кто после порога', applyAll: 'При превышении порога — на весь месяц', fromZero: 'с 0', after: 'и больше', addStep: '+ Добавить порог', removeStep: 'Убрать порог',
     },
     card: {
+      conv: { leads: 'Всего лидов', qualified: 'Качественные лиды', sales: 'Продажи', overall: 'Общая конверсия', attended: 'Пришли на пробное', paid: 'Оплатили', qualConv: 'Конверсия качественных', trialConv: 'Пробное → оплата', gauge: 'Ставка по конверсии', now: 'сейчас', paidTrial: (n) => `Пришли на пробное / участвовали (${n})`, paidSales: (n) => `Оплатившие ученики (${n})`, missed: (n) => `Не пришли или пробное не завершено (${n})`, studentsAmount: (n, a) => `учеников: ${n} · ${a}`, none: 'Пока никого' },
       cardTitle: 'KPI оператора', cTrial: 'Пришли на пробное', cSale: 'Чек продаж', cTotal: 'ИТОГО зарплата', withFixed: 'с фиксой', noFixed: 'без фиксы', convTitle: 'Конверсия', goalTitle: 'Дневная цель', reminder: 'Напоминание', goalHead: 'Дневная цель', month: 'Месяц',
       noRule: 'Ставки оператора ещё не заданы.', leads: 'Лиды', trialsSet: 'Назначено пробных', attended: 'Пришли на пробное', stayed: 'Остались', leadToTrial: 'Лид → пробное', leadToSale: 'Лид → остался', trialToSale: 'Пробное → остался',
       chekTrial: 'Ставка за пробное', chekSale: 'Ставка за оставшегося', nextChek: (r, n) => `следующая ставка ${r} — ещё ${n}`, topChek: 'высшая ставка', onWay: 'В пути', sales: 'Продажи',
@@ -122,11 +126,13 @@ export const salesStrings = {
       hintSaleFixed: (u, b) => (b === 'registration' ? 'Guruhga qabul qilingan har bir o‘quvchi uchun shu summa.' : u === 'amount' ? '1-to‘lov qilgan har bir o‘quvchi uchun shu summa.' : '1-to‘lovlar summasining shu foizi.'),
       hintSaleTier: 'Oyda o‘qishda qolganlar soniga qarab. Sanash har oy noldan boshlanadi.',
       note: (m) => `Fiksa — yuqoridagi «Fiksa» maydoni. O‘zgarish ${m} oyidan kuchga kiradi; yopilgan oylar o‘z stavkasini saqlaydi. Bir o‘quvchi (telefon raqami bo‘yicha) bir marta sanaladi.`,
+      conversionMode: 'Konversiyaga qarab', convMetric: 'Konversiya', metricQualified: 'qolgan o‘quvchilar ÷ sifatli lidlar', metricTrial: 'qolgan o‘quvchilar ÷ probnikka kelganlar', convFrom: '% va undan yuqori', convFromZero: '0% dan', convHint: 'Stavkani oyning konversiyasi belgilaydi: erishilgan eng yuqori bosqich har bir o‘quvchiga qo‘llanadi. Bosqichlar 0% dan boshlanadi va o‘sib boradi.', role: 'KPI kim uchun', roleOperator: 'Operator (olib kelgan lidlari)', roleAdmin: 'Admin (tasdiqlagan probniklari)', roleOperatorHint: 'Konversiya shu operator olib kelgan lidlar bo‘yicha hisoblanadi.', roleAdminHint: 'Adminning o‘z formatidagi (onlayn yoki oflayn) probniklari bo‘yicha, «Jamoa va rollar»da belgilanganidek.',
       history: (n) => `Stavka tarixi (${n})`, historyRow: (v) => hist(v, { fixed: 'fiksa', trial: 'probnik', stay: 'qoldi' }),
       unit: 'Birlik', unitAmount: 'Summa (so‘m)', unitPercent: 'Foiz (%)', sum: 'Summa, so‘m', fixedMode: 'Doimiy', tieredMode: 'Soniga qarab', basis: 'Qoldi deb sanash', basisPayment: '1-to‘lov qilganda', basisRegistration: 'Guruhga qabul qilinganda (faqat summa)',
       apply: 'Yuqori stavka qo‘llanadi', marginal: 'Faqat chegaradan keyingilarga', applyAll: 'Chegara oshsa — oyning hammasiga', fromZero: '0 dan', after: 'tadan oshsa', addStep: '+ Bosqich qo‘shish', removeStep: 'Bosqichni o‘chirish',
     },
     card: {
+      conv: { leads: 'Umumiy lid', qualified: 'Sifatli lid', sales: 'Sotuv', overall: 'Umumiy konversiya', attended: 'Probnikka keldi', paid: 'To‘lov qildi', qualConv: 'Sifatli konversiya', trialConv: 'Probnik → to‘lov', gauge: 'Konversiyaga qarab stavka', now: 'hozir', paidTrial: (n) => `Probnikka kelgan / qatnashganlar (${n})`, paidSales: (n) => `To‘lov qilgan o‘quvchilar (${n})`, missed: (n) => `Kelmagan yoki probnik tugamaganlar (${n})`, studentsAmount: (n, a) => `${n} o‘quvchi: ${a}`, none: 'Hozircha hech kim' },
       cardTitle: 'Operator KPI', cTrial: 'Probnikka keldi', cSale: 'Chek sotuv', cTotal: 'JAMI maosh', withFixed: 'fiksa bilan', noFixed: 'fiksa yo‘q', convTitle: 'Konversiya', goalTitle: 'Kunlik maqsad', reminder: 'Eslatma', goalHead: 'Kunlik maqsad', month: 'Oy',
       noRule: 'Operator stavkalari hali kiritilmagan.', leads: 'Lidlar', trialsSet: 'Probnik belgilandi', attended: 'Probnikka keldi', stayed: 'Qoldi', leadToTrial: 'Lid → probnik', leadToSale: 'Lid → qoldi', trialToSale: 'Probnik → qoldi',
       chekTrial: 'Probnik stavkasi', chekSale: 'Qolgan stavkasi', nextChek: (r, n) => `keyingi stavka ${r} — yana ${n} ta`, topChek: 'eng yuqori stavka', onWay: 'Probnik yo‘lda', sales: 'Sotuv',

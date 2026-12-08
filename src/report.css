@@ -625,3 +625,29 @@ button.report-line{cursor:pointer}
 .member-roles__table{margin-top:8px}
 .lk-tag--main{background:#1d3a31;color:#83cbb4}
 :root[data-theme='light'] .lk-tag--main{background:#dff3ea;color:#16684f}
+
+/* Operator / admin conversion card: the counts and the rate-by-conversion gauge */
+.lk-conv-card{display:flex;justify-content:space-between;gap:24px;align-items:center;margin:12px 0;padding:18px 20px;border:1px solid #2d3433;border-radius:12px;background:#121615;color:#c9cfcf}
+.lk-conv-card h4{margin:0 0 8px;font-size:16px}
+.lk-conv-card__stats p{margin:2px 0;font-size:13px;display:flex;gap:6px;color:#9aa1a1}
+.lk-conv-card__stats p b{color:inherit;font-weight:600}
+.lk-gauge{position:relative;display:grid;grid-template-columns:auto 44px auto;column-gap:12px;align-items:start;font-variant-numeric:tabular-nums;flex:0 0 auto}
+.lk-gauge__mid{position:relative}
+.lk-gauge__col>div{white-space:nowrap}
+.lk-gauge__col>div{display:flex;align-items:center;font-size:13px;color:#7f8888}
+.lk-gauge__amounts>div{justify-content:flex-end}
+.lk-gauge__col>div.on{color:#47d6a5;font-weight:700}
+.lk-gauge__track{position:absolute;left:50%;transform:translateX(-50%);width:6px;border-radius:999px;background:#232828}
+.lk-gauge__fill{position:absolute;left:0;bottom:0;width:100%;border-radius:999px;background:#2fb386}
+.lk-gauge__thumb{position:absolute;left:50%;width:22px;height:34px;border-radius:999px;background:#47d6a5;transform:translate(-50%,50%);box-shadow:0 0 0 3px #121615}
+.lk-gauge__thumb em{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);font-style:normal;font-size:12px;font-weight:700;color:#e8ecec;white-space:nowrap;background:#121615;padding:0 4px;border-radius:6px}
+.lk-conv-lists{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+:root[data-theme='light'] .lk-conv-card{background:#fff;border-color:#e6e9e9;color:#17191a}
+:root[data-theme='light'] .lk-conv-card__stats p{color:#5d6667}
+:root[data-theme='light'] .lk-gauge__col>div{color:#7a8384}
+:root[data-theme='light'] .lk-gauge__col>div.on{color:#16805f}
+:root[data-theme='light'] .lk-gauge__track{background:#e6ecea}
+:root[data-theme='light'] .lk-gauge__fill{background:#1f8a6b}
+:root[data-theme='light'] .lk-gauge__thumb{background:#1f8a6b;box-shadow:0 0 0 3px #fff}
+:root[data-theme='light'] .lk-gauge__thumb em{background:#fff;color:#17191a}
+@media (max-width:640px){.lk-conv-card{flex-direction:column;align-items:flex-start}}

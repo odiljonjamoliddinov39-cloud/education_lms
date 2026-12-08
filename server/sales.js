@@ -59,8 +59,17 @@ export function effectiveLeads() {
 }
 
 // ---- one operator, one month
+// The admins who confirm the trials: one for online, one for offline (the manager picks; else the first administrator).
+export function trialAdminIds(sales = loadSales()) {
+  const users = listUsers().filter((u) => u.active !== false);
+  const valid = new Set(users.map((u) => u.id));
+  const first = users.find((u) => u.role === 'administrator')?.id || null;
+  const offline = valid.has(sales.trialAdmins?.offline) ? sales.trialAdmins.offline : first;
+  const online = valid.has(sales.trialAdmins?.online) ? sales.trialAdmins.online : offline;
+  return { online, offline };
+}
 export function sellerReport(kpi, sellerId, month, list = effectiveLeads()) {
-  return S.sellerMonth({ leads: list, sellerId, month, config: kpi, today: todayIso() });
+  return S.sellerMonth({ leads: list, sellerId, month, config: kpi, today: todayIso(), admins: trialAdminIds() });
 }
 const firstRuleMonth = (kpi) => ((kpi?.salesHistory || []).map((v) => v.from).sort()[0]) || '';
 
@@ -113,6 +122,13 @@ export function sellerCard(kpi, sellerId, month, { withConversion = false } = {}
   const byId = new Map(list.map((l) => [l.id, l]));
   const r = sellerReport(kpi, sellerId, month, list);
   const goal = kpi?.dailyGoal || { enabled: false };
+  const convParts = ['trial', 'sale'].map((k) => {
+    const p = r.rule && S.normalizePart(r.rule[k]);
+    if (!p || p.mode !== 'conversion') return null;
+    const value = p.metric === 'trial' ? r.convTrial : r.convQualified;
+    let index = 0; p.tiers.forEach((t, i) => { if (value >= t.from) index = i; });
+    return { part: k, metric: p.metric, value, index, tiers: p.tiers.map((t) => ({ from: t.from, unit: t.unit, value: t.value })) };
+  }).filter(Boolean);
   const todaySale = r.stayedLeads.filter((l) => (r.saleBasis === 'registration' ? l.registeredAt : l.firstPayment?.date) === todayIso()).length;
   const named = (lines) => lines.map((x) => ({ date: byId.get(x.id)?.trialDate || '', student: byId.get(x.id)?.name || '', base: x.base, rate: { unit: x.rate.unit, value: x.rate.value }, amount: Math.round(x.amount) }));
   return {
@@ -120,6 +136,10 @@ export function sellerCard(kpi, sellerId, month, { withConversion = false } = {}
     leadsGiven: r.leadsGiven, trialsSet: r.trialsSet, attended: r.attended, stayedCount: r.stayedCount, saleBasis: r.saleBasis,
     paidCount: r.paidCount, firstPaymentsSum: r.firstPaymentsSum, trialPay: r.trialPay, saleBonus: r.saleBonus, fixed: r.fixed, total: r.total,
     conversions: withConversion ? r.conversions : null,
+    role: r.role, hasConversion: convParts.length > 0,
+    // The conversion basis of the pay (leads, qualified, sales, percents) and the tier table it is read from: shown to those who may see conversion.
+    conv: withConversion ? { leads: r.leadsAll, qualified: r.qualifiedCount, sales: r.stayedCount, attended: r.attended, qualifiedPct: r.convQualified, trialPct: r.convTrial, overallPct: r.convOverall, parts: convParts } : null,
+    missed: r.missedLeads.map((l) => ({ date: l.trialDate || '', student: l.name || '' })),
     trialLines: named(r.trialLines), saleLines: named(r.saleLines),
     chek: checkInfo(r), daysLeft: r.daysLeft, next: r.next,
     today: { onWay: onWayToday(sellerId), sales: todaySale, goal: { enabled: Boolean(goal.enabled), trial: goal.trial ?? null, sale: goal.sale ?? null } },

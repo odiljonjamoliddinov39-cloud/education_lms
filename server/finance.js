@@ -627,6 +627,18 @@ function salesPart(d, name, { noPercent = false } = {}) {
     if (tiers[0].from !== 0 || tiers.slice(1).some((t, i) => !(t.from > tiers[i].from))) return { error: `${name}: the steps must grow (for example 60, 120, 180)` };
     return { part: { mode: 'tiered', basis, apply: d.apply === 'all' ? 'all' : 'marginal', tiers } };
   }
+  if (d.mode === 'conversion') {
+    if (!Array.isArray(d.tiers) || !d.tiers.length || d.tiers.length > 12) return { error: `${name}: add from 1 to 12 conversion steps` };
+    const tiers = [];
+    for (const t of d.tiers) {
+      const r = rate(t); if (r.error) return { error: r.error };
+      const from = Number(t.from) || 0;
+      if (!Number.isFinite(from) || from < 0 || from > 100) return { error: `${name}: a conversion step is a percent from 0 to 100` };
+      tiers.push({ from: Math.round(from * 10) / 10, ...r });
+    }
+    if (tiers[0].from !== 0 || tiers.slice(1).some((t, i) => !(t.from > tiers[i].from))) return { error: `${name}: the conversion steps must start at 0% and grow (for example 0, 5, 10, 15)` };
+    return { part: { mode: 'conversion', basis, metric: d.metric === 'trial' ? 'trial' : 'qualified', tiers } };
+  }
   const r = rate(d); if (r.error) return { error: r.error };
   return { part: { mode: 'fixed', basis, ...r } };
 }
@@ -683,7 +695,7 @@ export function validateKpi(raw, prev = null) {
     const sale = salesPart(k.salesSale, 'Stay rate', { noPercent: k.salesSale?.basis === 'registration' });
     const trial = salesPart(k.salesTrial, 'Trial rate');
     if (trial.error || sale.error) return { error: trial.error || sale.error };
-    const version = { from: todayIso().slice(0, 7), fixed: k.fixedActive ? fixed.value : 0, trial: trial.part, sale: sale.part };
+    const version = { from: todayIso().slice(0, 7), role: k.salesRole === 'admin' ? 'admin' : 'operator', fixed: k.fixedActive ? fixed.value : 0, trial: trial.part, sale: sale.part };
     const keepPrev = prev && prev.mode !== 'sales' ? { mode: prev.mode, rules: prev.rules || [], loyaltyEnabled: Boolean(prev.loyaltyEnabled), perStudent: prev.perStudent || 0, creationUnit: prev.creationUnit, creationPercent: prev.creationPercent } : prev?.prev || null;
     sales = {
       salesSource: k.salesSource === 'bitrix24' ? 'bitrix24' : 'internal',

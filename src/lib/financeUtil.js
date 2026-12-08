@@ -38,7 +38,14 @@ export function kpiSummary(kpi, f, ctx = {}) {
   if (kpi.mode === 'creation') parts.push(kpi.creationUnit === 'percent' ? s.kCreationPercent(kpi.creationPercent || 0) : Number(kpi.perStudent) > 0 ? s.kCreationAmount(money(kpi.perStudent, f.money)) : s.kCreationNone);
   if (kpi.mode === 'lesson') parts.push(kpi.loyaltyEnabled ? s.kLessonLoyalty : s.kLesson);
   if (kpi.mode === 'lesson') parts.push(...rules(kpi.rules));
-  if (kpi.mode === 'sales') { const v = (kpi.salesHistory || []).slice().sort((a, b) => a.from.localeCompare(b.from)).pop(); if (v) parts.push(`${partShort(v.trial)} / ${partShort(v.sale)}`); }
+  if (kpi.mode === 'sales') {
+    const v = (kpi.salesHistory || []).slice().sort((a, b) => a.from.localeCompare(b.from)).pop();
+    if (v) {
+      const conv = [v.trial, v.sale].filter((x) => x && x.mode === 'conversion');
+      if (conv.length) for (const x of conv) parts.push(s.kConv(x.metric, x.tiers.map((t) => s.kConvStep(t.from, t.unit === 'percent' ? `${t.value}%` : money(t.value, f.money))).join(', ')));
+      else parts.push(`${partShort(v.trial)} / ${partShort(v.sale)}`);
+    }
+  }
   return parts.length ? `${parts.join('. ')}.` : s.none;
 }
 export const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || '?';
@@ -47,6 +54,7 @@ export const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map(
 export function partShort(part) {
   if (!part) return '—';
   const r = (x) => (x.unit === 'percent' ? `${x.value}%` : money(x.value));
+  if (part.mode === 'conversion') return part.tiers.map((t) => `${t.from}%: ${r(t)}`).join(' · ');
   if (part.mode === 'tiered') return part.tiers.map((t, i) => (i === 0 ? r(t) : `${r(t)} (>${t.from})`)).join(' → ');
   return r(part);
 }
