@@ -651,3 +651,17 @@ button.report-line{cursor:pointer}
 :root[data-theme='light'] .lk-gauge__thumb{background:#1f8a6b;box-shadow:0 0 0 3px #fff}
 :root[data-theme='light'] .lk-gauge__thumb em{background:#fff;color:#17191a}
 @media (max-width:640px){.lk-conv-card{flex-direction:column;align-items:flex-start}}
+
+.lk-conv-card__empty{margin:0;max-width:260px;font-size:13px}
+/* The operator card in the light theme (it had no light colors: dark panels with dark text) */
+:root[data-theme='light'] .lk-seller-card{background:#fff;border-color:#e6e9e9;color:#17191a}
+:root[data-theme='light'] .lk-seller-card h4{color:#17191a}
+:root[data-theme='light'] .lk-seller-head label,:root[data-theme='light'] .lk-goal-in{color:#5d6667}
+:root[data-theme='light'] .lk-metric,:root[data-theme='light'] .lk-check-card{background:#f7f9f9;border-color:#e6e9e9}
+:root[data-theme='light'] .lk-metric span,:root[data-theme='light'] .lk-check-card span{color:#5d6667}
+:root[data-theme='light'] .lk-metric small,:root[data-theme='light'] .lk-check-card small{color:#6b7475}
+:root[data-theme='light'] .lk-check-card--total{background:#e8f6f0;border-color:#9fd5c0}
+:root[data-theme='light'] .lk-goal{background:#f7f9f9;border-color:#e6e9e9}
+:root[data-theme='light'] .lk-tip{background:#eaf5ee;border-color:#bfe0cb;color:#1d3d2a}
+:root[data-theme='light'] .lk-tip--ok{background:#dff3ea;border-color:#9fd5c0}
+:root[data-theme='light'] .lk-tip--off{background:#f2f5f5;border-color:#e6e9e9;color:#5d6667}

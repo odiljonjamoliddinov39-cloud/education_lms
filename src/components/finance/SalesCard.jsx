@@ -44,6 +44,7 @@ function ConvGauge({ part, moneyUnit }) {
 export default function SalesCard({ data, sales, ctx, manager, onChanged }) {
   const { tr, lang } = useLanguage();
   const f = tr.finance; const s = tr.sales.card; const cv = s.conv;
+  const isConv = sales.layout === 'conversion';
   const [goal, setGoal] = useState({ trial: sales.today.goal.trial ?? '', sale: sales.today.goal.sale ?? '' });
   const [err, setErr] = useState('');
   const rate = (r) => (r.unit === 'percent' ? `${r.value}%` : money(r.value, f.money));
@@ -64,13 +65,13 @@ export default function SalesCard({ data, sales, ctx, manager, onChanged }) {
     <div className="lk-seller-card" data-testid="sales-card">
       <div className="lk-seller-head"><b>{s.cardTitle}</b></div>
       {sales.ruleMissing
-        ? <p className="rmuted" data-testid="sales-norule">{s.noRule}</p>
-        : !sales.hasConversion && <p className="rmuted" data-testid="sales-desc">{tr.sales.kpi.historyRow(sales.rule)}</p>}
-      {sales.hasConversion && sales.conv && (
+        ? <p className="rmuted" data-testid="sales-norule">{s.noRule}{manager ? ` ${cv.setRates}` : ''}</p>
+        : !isConv && <p className="rmuted" data-testid="sales-desc">{tr.sales.kpi.historyRow(sales.rule)}</p>}
+      {isConv && sales.conv && (
         <div className="lk-conv-card" data-testid="conv-card">
           <div className="lk-conv-card__stats">
             <h4>{s.convTitle}</h4>
-            {sales.conv.parts[0].metric === 'trial' ? (
+            {sales.conv.parts[0]?.metric === 'trial' ? (
               <>
                 <p><span>{cv.attended}</span> <b data-testid="conv-attended">{sales.conv.attended}</b></p>
                 <p><span>{cv.paid}</span> <b data-testid="conv-sales">{sales.conv.sales}</b></p>
@@ -85,10 +86,10 @@ export default function SalesCard({ data, sales, ctx, manager, onChanged }) {
               </>
             )}
           </div>
-          <ConvGauge part={sales.conv.parts[0]} moneyUnit={f.money} />
+          {sales.conv.parts[0] ? <ConvGauge part={sales.conv.parts[0]} moneyUnit={f.money} /> : <p className="rmuted lk-conv-card__empty" data-testid="conv-norates">{cv.gaugeEmpty}</p>}
         </div>
       )}
-      {sales.hasConversion && manager && !sales.ruleMissing && (
+      {isConv && manager && (
         <div className="lk-conv-lists" data-testid="conv-lists">
           {['trial', 'sale'].map((k) => {
             const part = sales.conv?.parts.find((x) => x.part === k);
@@ -107,7 +108,7 @@ export default function SalesCard({ data, sales, ctx, manager, onChanged }) {
           </details>
         </div>
       )}
-      {!sales.hasConversion && <div className="lk-checks">
+      {!isConv && <div className="lk-checks">
         <div className="lk-check-card"><span>{s.cTrial}</span><b>{sales.attended} · {money(sales.trialPay, f.money)}</b>{chek(s.chekTrial, sales.chek?.trial)}</div>
         <div className="lk-check-card"><span>{s.cSale}</span><b>{sales.stayedCount} · {money(sales.saleBonus, f.money)}</b>{chek(s.chekSale, sales.chek?.sale)}</div>
         <div className="lk-check-card lk-check-card--total"><span>{s.cTotal}</span><b>{sales.ruleMissing ? '—' : money(sales.total, f.money)}</b><small>{sales.fixed ? `${s.withFixed} ${money(sales.fixed, f.money)}` : s.noFixed}</small></div>
@@ -124,15 +125,15 @@ export default function SalesCard({ data, sales, ctx, manager, onChanged }) {
           {sales.today.goal.enabled && <div className="lk-tips">{lamp(s.onWay, sales.today.onWay, sales.today.goal.trial)}{lamp(s.sales, sales.today.sales, sales.today.goal.sale)}</div>}
         </div>
       )}
-      {!sales.hasConversion && <h4>{s.convTitle}</h4>}
-      {!sales.hasConversion && <div className="lk-metrics">
+      {!isConv && <h4>{s.convTitle}</h4>}
+      {!isConv && <div className="lk-metrics">
         {cell(s.leads, sales.leadsGiven, '', 'stat-leads')}
         {cell(s.trialsSet, sales.trialsSet, '', 'stat-trials')}
         {cell(s.attended, sales.attended, c ? `${sales.leadsGiven} · ${pct(c.leadToTrial)}` : '', 'stat-attended')}
         {cell(s.stayed, sales.stayedCount, c ? `${sales.leadsGiven} · ${pct(c.leadToSale)}` : '', 'stat-stayed')}
         {c && <div className="lk-metric" data-testid="sales-conv"><span>{s.trialToSale}</span><b>{pct(c.trialToSale)}</b></div>}
       </div>}
-      {!sales.hasConversion && manager && !sales.ruleMissing && hasLines && (
+      {!isConv && manager && !sales.ruleMissing && hasLines && (
         <details className="staff-student-details" data-testid="sales-check">
           <summary><span>{s.check}</span>
             <svg className="staff-eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="2.5" /></svg>
