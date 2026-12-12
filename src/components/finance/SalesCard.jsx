@@ -110,9 +110,10 @@ export default function SalesCard({ data, sales, ctx, manager, onChanged }) {
           </details>
         </div>
       )}
-      {!isConv && <div className="lk-checks">
-        <div className="lk-check-card"><span>{s.cTrial}</span><b>{sales.attended} · {money(sales.trialPay, f.money)}</b>{chek(s.chekTrial, sales.chek?.trial)}</div>
-        <div className="lk-check-card"><span>{s.cSale}</span><b>{sales.stayedCount} · {money(sales.saleBonus, f.money)}</b>{chek(s.chekSale, sales.chek?.sale)}</div>
+      {/* The pay cards: always on the count-based layout; on the conversion layout for whoever may not see the conversion itself (the operator on their own page). */}
+      {(!isConv || (!sales.conv && !sales.ruleMissing)) && <div className="lk-checks" data-testid="sales-pay-cards">
+        {(!isConv || !isAdmin) && <div className="lk-check-card"><span>{s.cTrial}</span><b>{sales.attended} · {money(sales.trialPay, f.money)}</b>{chek(s.chekTrial, sales.chek?.trial)}</div>}
+        {(!isConv || isAdmin || sales.saleBonus > 0) && <div className="lk-check-card"><span>{isAdmin ? cv.paid : s.cSale}</span><b>{sales.stayedCount} · {money(sales.saleBonus, f.money)}</b>{chek(s.chekSale, sales.chek?.sale)}</div>}
         <div className="lk-check-card lk-check-card--total"><span>{s.cTotal}</span><b>{sales.ruleMissing ? '—' : money(sales.total, f.money)}</b><small>{sales.fixed ? `${s.withFixed} ${money(sales.fixed, f.money)}` : s.noFixed}</small></div>
       </div>}
       {!isAdmin && (sales.today.goal.enabled || manager) && (

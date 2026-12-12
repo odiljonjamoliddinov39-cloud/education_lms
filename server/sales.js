@@ -96,6 +96,7 @@ export function checkInfo(report) {
   const one = (raw, count) => {
     const p = raw && S.normalizePart(raw);
     if (!p) return null;
+    if (p.mode === 'conversion') return null; // the steps are conversion percents, not counts: the gauge shows them (to whoever may see conversion)
     if (p.mode === 'fixed') return p.value ? { rate: { unit: p.unit, value: p.value }, next: null } : null;
     const cur = p.tiers.filter((t) => (p.apply === 'all' ? count : count + 1) > t.from).pop() || p.tiers[0];
     const next = p.tiers.find((t) => t.from > cur.from);
