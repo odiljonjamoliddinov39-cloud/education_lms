@@ -8,7 +8,7 @@ import { groups, students, lessons, inactiveGroupIds, isOnBreak, presentOf } fro
 import { LEVELS } from './levels.js';
 import { lessonDays, lessonsPerPayment } from './payments.js';
 import { heldAssistantSessions, declinedOn } from './assistants.js';
-import { sellerEarnings, sellerCard, SELLER_CAT, conversionViewerIds, loadSales } from './sales.js';
+import { sellerEarnings, sellerCard, SELLER_CAT, conversionViewerIds, loadSales, trialAdminIds } from './sales.js';
 import * as K from './lessonKpi.js';
 import { sendXlsx } from './exportXlsx.js';
 
@@ -565,7 +565,13 @@ export function memberReport(userId, period, cfg = loadConfig(), opts = {}) {
     userId, name: u?.name || '—', email: u?.email || '', roleName: getRole(u?.role)?.name || '', cat: cfg.assignments[userId] || '', member: userId in cfg.assignments,
     start: cfg.starts[userId] || '', end: cfg.ends[userId] || '', kpi: cfg.kpi[userId] || null,
     period: { from: period.from, to: period.to, wholeMonth: period.wholeMonth },
-    sales: cfg.kpi[userId]?.mode === 'sales' ? sellerCard(cfg.kpi[userId], userId, period.wholeMonth ? period.month : period.to.slice(0, 7), { withConversion: Boolean(opts.withConversion) }) : null,
+    // An operator / admin on the Sales KPI gets their card. A person who is the responsible admin for online or offline trials
+    // sees the admin view of their trials even before the KPI is switched to Sales (it only shows; their pay is unchanged).
+    sales: cfg.kpi[userId]?.mode === 'sales'
+      ? sellerCard(cfg.kpi[userId], userId, period.wholeMonth ? period.month : period.to.slice(0, 7), { withConversion: Boolean(opts.withConversion) })
+      : (() => { const a = trialAdminIds(); return a.online === userId || a.offline === userId; })()
+        ? sellerCard({ forceRole: 'admin', salesHistory: [] }, userId, period.wholeMonth ? period.month : period.to.slice(0, 7), { withConversion: Boolean(opts.withConversion) })
+        : null,
     assistant: e.assistant || null,
     fixed: e.fixed, kpiTotal: e.kpi, total: e.earned, incomplete: e.incomplete, missing: e.missing, mode: e.mode, lessonsHeld: e.lessonsHeld, rows: e.rows, lines: e.lines || [],
     payments: paidRows.map((t) => ({ id: t.id, date: t.date, amount: t.amount, salaryMonth: salaryMonthOf(t) })).sort((a, b) => a.date.localeCompare(b.date)),

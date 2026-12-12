@@ -123,7 +123,8 @@ function sellerMonth({ leads, sellerId, month, config, today, admins }) {
   const inMonth = d => Boolean(d) && d.startsWith(month);
   const rule = ruleFor(config, month);
   // An admin's KPI looks at the trials of their own format (online / offline), an operator's at the leads they brought in.
-  const asAdmin = Boolean(rule && rule.role === 'admin');
+  // forceRole: a trial admin whose KPI is not set to Sales yet still gets the admin view of their trials (no pay from it).
+  const asAdmin = Boolean((rule && rule.role === 'admin') || (!rule && config && config.forceRole === 'admin'));
   const mine = asAdmin ? leads.filter(l => responsibleAdmin(l, admins || {}) === sellerId) : leads.filter(l => l.sellerId === sellerId);
   const credited = creditedSets(leads);
   const leadsGiven = uniqueByPhone(mine.filter(l => inMonth(l.createdAt) && l.stage !== 'JUNK')).length;

@@ -66,7 +66,7 @@ export default function SalesCard({ data, sales, ctx, manager, onChanged }) {
     <div className="lk-seller-card" data-testid="sales-card">
       <div className="lk-seller-head"><b>{isAdmin ? cv.adminTitle : s.cardTitle}</b></div>
       {sales.ruleMissing
-        ? <p className="rmuted" data-testid="sales-norule">{s.noRule}{manager ? ` ${cv.setRates}` : ''}</p>
+        ? <p className="rmuted" data-testid="sales-norule">{isAdmin ? cv.adminNoRates : s.noRule}{manager ? ` ${cv.setRates}` : ''}</p>
         : !isConv && <p className="rmuted" data-testid="sales-desc">{tr.sales.kpi.historyRow(sales.rule)}</p>}
       {isAdmin && sales.trialAdmin && !sales.trialAdmin.online && !sales.trialAdmin.offline && <p className="lk-warn" data-testid="admin-not-assigned">{cv.adminNotAssigned}</p>}
       {isConv && sales.conv && (
