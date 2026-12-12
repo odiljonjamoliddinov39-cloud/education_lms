@@ -23,6 +23,11 @@ export function partBody(d) {
 export function coercePart(part, modes) {
   if (!part || modes.includes(part.mode)) return part;
   const unit = part.unit || part.tiers?.[0]?.unit || 'amount';
+  // Only conversion is allowed: every step starts with the rate the person had, so the pay does not change until they edit the steps.
+  if (modes.length === 1 && modes[0] === 'conversion') {
+    const value = part.mode === 'fixed' ? (part.value ?? '') : (part.tiers?.[0]?.value ?? '');
+    return { ...part, mode: 'conversion', metric: part.metric || 'qualified', tiers: CONV_STEPS(part.tiers?.[0]?.unit || unit).map((t) => ({ ...t, value })) };
+  }
   if (modes.includes('tiered')) {
     const first = part.mode === 'fixed' ? { from: 0, unit, value: part.value ?? '' } : { from: 0, unit: part.tiers?.[0]?.unit || unit, value: part.tiers?.[0]?.value ?? '' };
     return { ...part, mode: 'tiered', apply: 'marginal', tiers: [first] };
