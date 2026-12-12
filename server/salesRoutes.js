@@ -228,6 +228,8 @@ export function registerSalesRoutes(app) {
     const v = viewer(req);
     let list = effectiveLeads().filter((l) => canSee(v, l));
     if (req.query.seller) list = list.filter((l) => l.sellerId === String(req.query.seller));
+    // An admin's page lists the trials of their own format (the ones they confirm), not leads they brought in.
+    if (req.query.admin && v.manager) { const admins = trialAdminIds(v.sales); list = list.filter((l) => S.responsibleAdmin(l, admins) === String(req.query.admin) && l.stage !== 'JUNK' && (l.trialDate || S.STAGE_INDEX[l.stage] >= S.STAGE_INDEX.TRIAL_SET)); }
     if (/^\d{4}-\d{2}$/.test(req.query.month || '')) list = list.filter((l) => (l.createdAt || '').startsWith(req.query.month) || (l.trialDate || '').startsWith(req.query.month) || (l.firstPayment?.date || '').startsWith(req.query.month));
     list.sort((a, b) => (b.trialDate || b.createdAt).localeCompare(a.trialDate || a.createdAt));
     res.json({ items: ready(v, list) });

@@ -45,6 +45,7 @@ export default function SalesCard({ data, sales, ctx, manager, onChanged }) {
   const { tr, lang } = useLanguage();
   const f = tr.finance; const s = tr.sales.card; const cv = s.conv;
   const isConv = sales.layout === 'conversion';
+  const isAdmin = sales.role === 'admin';
   const [goal, setGoal] = useState({ trial: sales.today.goal.trial ?? '', sale: sales.today.goal.sale ?? '' });
   const [err, setErr] = useState('');
   const rate = (r) => (r.unit === 'percent' ? `${r.value}%` : money(r.value, f.money));
@@ -63,15 +64,16 @@ export default function SalesCard({ data, sales, ctx, manager, onChanged }) {
   const hasLines = sales.trialLines.length > 0 || sales.saleLines.length > 0 || sales.fixed > 0;
   return (
     <div className="lk-seller-card" data-testid="sales-card">
-      <div className="lk-seller-head"><b>{s.cardTitle}</b></div>
+      <div className="lk-seller-head"><b>{isAdmin ? cv.adminTitle : s.cardTitle}</b></div>
       {sales.ruleMissing
         ? <p className="rmuted" data-testid="sales-norule">{s.noRule}{manager ? ` ${cv.setRates}` : ''}</p>
         : !isConv && <p className="rmuted" data-testid="sales-desc">{tr.sales.kpi.historyRow(sales.rule)}</p>}
+      {isAdmin && sales.trialAdmin && !sales.trialAdmin.online && !sales.trialAdmin.offline && <p className="lk-warn" data-testid="admin-not-assigned">{cv.adminNotAssigned}</p>}
       {isConv && sales.conv && (
         <div className="lk-conv-card" data-testid="conv-card">
           <div className="lk-conv-card__stats">
             <h4>{s.convTitle}</h4>
-            {sales.conv.parts[0]?.metric === 'trial' ? (
+            {(sales.conv.parts[0]?.metric || (isAdmin ? 'trial' : 'qualified')) === 'trial' ? (
               <>
                 <p><span>{cv.attended}</span> <b data-testid="conv-attended">{sales.conv.attended}</b></p>
                 <p><span>{cv.paid}</span> <b data-testid="conv-sales">{sales.conv.sales}</b></p>
@@ -113,7 +115,7 @@ export default function SalesCard({ data, sales, ctx, manager, onChanged }) {
         <div className="lk-check-card"><span>{s.cSale}</span><b>{sales.stayedCount} · {money(sales.saleBonus, f.money)}</b>{chek(s.chekSale, sales.chek?.sale)}</div>
         <div className="lk-check-card lk-check-card--total"><span>{s.cTotal}</span><b>{sales.ruleMissing ? '—' : money(sales.total, f.money)}</b><small>{sales.fixed ? `${s.withFixed} ${money(sales.fixed, f.money)}` : s.noFixed}</small></div>
       </div>}
-      {(sales.today.goal.enabled || manager) && (
+      {!isAdmin && (sales.today.goal.enabled || manager) && (
         <div className="lk-goal" data-testid="sales-goal-box">
           <div className="lk-goal-head"><b>{sales.today.goal.enabled ? s.goalHead : s.reminder}</b>
             {manager && (
@@ -144,7 +146,7 @@ export default function SalesCard({ data, sales, ctx, manager, onChanged }) {
           <h4>{s.total} · {money(sales.total, f.money)}</h4>
         </details>
       )}
-      <LeadsPanel ctx={ctx} sellerId={data.userId} canAdd={manager || ctx.seller} onChanged={onChanged} />
+      <LeadsPanel ctx={ctx} sellerId={isAdmin ? null : data.userId} adminId={isAdmin ? data.userId : null} canAdd={!isAdmin && (manager || ctx.seller)} onChanged={onChanged} />
     </div>
   );
 }

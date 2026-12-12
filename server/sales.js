@@ -137,8 +137,10 @@ export function sellerCard(kpi, sellerId, month, { withConversion = false } = {}
     paidCount: r.paidCount, firstPaymentsSum: r.firstPaymentsSum, trialPay: r.trialPay, saleBonus: r.saleBonus, fixed: r.fixed, total: r.total,
     conversions: withConversion ? r.conversions : null,
     role: r.role, hasConversion: convParts.length > 0,
+    // For an admin's card: which trials they are responsible for (set under Team and roles); with neither, no trial counts for them.
+    trialAdmin: r.role === 'admin' ? { online: trialAdminIds().online === sellerId, offline: trialAdminIds().offline === sellerId } : null,
     // The Conversion card is the page of an operator or admin: also while the rates are not entered yet (then it asks for them).
-    layout: convParts.length > 0 || r.ruleMissing ? 'conversion' : 'classic',
+    layout: convParts.length > 0 || r.ruleMissing || r.role === 'admin' ? 'conversion' : 'classic',
     // The conversion basis of the pay (leads, qualified, sales, percents) and the tier table it is read from: shown to those who may see conversion.
     conv: withConversion ? { leads: r.leadsAll, qualified: r.qualifiedCount, sales: r.stayedCount, attended: r.attended, qualifiedPct: r.convQualified, trialPct: r.convTrial, overallPct: r.convOverall, parts: convParts } : null,
     missed: r.missedLeads.map((l) => ({ date: l.trialDate || '', student: l.name || '' })),

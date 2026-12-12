@@ -8,7 +8,7 @@ import { formatDay } from '../DatePicker.jsx';
 // Trial students of operators. Operators add them and move them through their own stages; the responsible admin
 // confirms who came and records the first payment. `sellerId` limits the list to one operator, `admin` shows
 // only the trials this person has to confirm.
-export default function LeadsPanel({ ctx, sellerId = null, admin = false, canAdd = false, showSeller = false, onChanged }) {
+export default function LeadsPanel({ ctx, sellerId = null, adminId = null, admin = false, canAdd = false, showSeller = false, onChanged }) {
   const { tr, lang } = useLanguage();
   const s = tr.sales.leads;
   const [items, setItems] = useState(null);
@@ -18,8 +18,8 @@ export default function LeadsPanel({ ctx, sellerId = null, admin = false, canAdd
   const [busy, setBusy] = useState(false);
   const today = ctx.today;
   const load = useCallback(async () => {
-    try { const r = await api(`/sales/leads${sellerId ? `?seller=${sellerId}` : ''}`); setItems(r.items); setError(''); } catch (e) { setError(e.message); }
-  }, [sellerId]);
+    try { const r = await api(`/sales/leads${sellerId ? `?seller=${sellerId}` : adminId ? `?admin=${adminId}` : ''}`); setItems(r.items); setError(''); } catch (e) { setError(e.message); }
+  }, [sellerId, adminId]);
   useEffect(() => { load(); }, [load]);
   useLiveRefresh(load);
 

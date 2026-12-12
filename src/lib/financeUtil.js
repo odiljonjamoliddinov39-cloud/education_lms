@@ -43,7 +43,7 @@ export function kpiSummary(kpi, f, ctx = {}) {
     if (v) {
       const conv = [v.trial, v.sale].filter((x) => x && x.mode === 'conversion');
       if (conv.length) for (const x of conv) parts.push(s.kConv(x.metric, x.tiers.map((t) => s.kConvStep(t.from, t.unit === 'percent' ? `${t.value}%` : money(t.value, f.money))).join(', ')));
-      else parts.push(`${partShort(v.trial)} / ${partShort(v.sale)}`);
+      else if (v.trial || v.sale) parts.push(`${partShort(v.trial)} / ${partShort(v.sale)}`);
     }
   }
   return parts.length ? `${parts.join('. ')}.` : s.none;
