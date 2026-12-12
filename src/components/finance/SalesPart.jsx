@@ -18,7 +18,19 @@ export function partBody(d) {
   return { mode: 'fixed', basis: d.basis, unit: d.unit, value: num(d.value) };
 }
 
-export default function SalesPart({ id, title, part, onChange, showBasis = false, hintFixed, hintTier }) {
+// A part may only be one of `modes`. A saved rate in another mode becomes the nearest allowed one without losing the rate:
+// one rate -> a single step from 0, conversion -> its first step.
+export function coercePart(part, modes) {
+  if (!part || modes.includes(part.mode)) return part;
+  const unit = part.unit || part.tiers?.[0]?.unit || 'amount';
+  if (modes.includes('tiered')) {
+    const first = part.mode === 'fixed' ? { from: 0, unit, value: part.value ?? '' } : { from: 0, unit: part.tiers?.[0]?.unit || unit, value: part.tiers?.[0]?.value ?? '' };
+    return { ...part, mode: 'tiered', apply: 'marginal', tiers: [first] };
+  }
+  return { ...part, mode: modes[0] };
+}
+
+export default function SalesPart({ id, title, part, onChange, showBasis = false, hintFixed, hintTier, modes = ['fixed', 'tiered', 'conversion'] }) {
   const { tr } = useLanguage();
   const k = tr.sales.kpi;
   const noPct = showBasis && part.basis === 'registration';
@@ -33,7 +45,13 @@ export default function SalesPart({ id, title, part, onChange, showBasis = false
   return (
     <div className="compact-field lk-part" data-testid={`part-${id}`}>
       <div className="lk-part__head"><label>{title}</label>
-        <div className="lk-seg" role="radiogroup"><button type="button" className={part.mode === 'fixed' ? 'on' : ''} data-testid={`${id}-fixed`} onClick={() => set({ mode: 'fixed' })}>{k.fixedMode}</button><button type="button" className={part.mode === 'tiered' ? 'on' : ''} data-testid={`${id}-tiered`} onClick={() => set({ mode: 'tiered' })}>{k.tieredMode}</button><button type="button" className={part.mode === 'conversion' ? 'on' : ''} data-testid={`${id}-conversion`} onClick={() => set({ mode: 'conversion', tiers: part.mode === 'conversion' && part.tiers.length ? part.tiers : CONV_STEPS(part.unit || 'amount') })}>{k.conversionMode}</button></div>
+        {modes.length > 1 && (
+          <div className="lk-seg" role="radiogroup">
+            {modes.includes('fixed') && <button type="button" className={part.mode === 'fixed' ? 'on' : ''} data-testid={`${id}-fixed`} onClick={() => set({ mode: 'fixed' })}>{k.fixedMode}</button>}
+            {modes.includes('tiered') && <button type="button" className={part.mode === 'tiered' ? 'on' : ''} data-testid={`${id}-tiered`} onClick={() => set({ mode: 'tiered' })}>{k.tieredMode}</button>}
+            {modes.includes('conversion') && <button type="button" className={part.mode === 'conversion' ? 'on' : ''} data-testid={`${id}-conversion`} onClick={() => set({ mode: 'conversion', tiers: part.mode === 'conversion' && part.tiers.length ? part.tiers : CONV_STEPS(part.unit || 'amount') })}>{k.conversionMode}</button>}
+          </div>
+        )}
       </div>
       {showBasis && (
         <label className="lk-apply">{k.basis}
@@ -64,7 +82,6 @@ export default function SalesPart({ id, title, part, onChange, showBasis = false
       )}
       {part.mode === 'tiered' && (
         <>
-          <label className="lk-apply">{k.apply} <select className="rinput" data-testid={`${id}-apply`} value={part.apply} onChange={(e) => set({ apply: e.target.value })}><option value="marginal">{k.marginal}</option><option value="all">{k.applyAll}</option></select></label>
           <div className="lk-tiers">
             {part.tiers.map((t, i) => (
               <div key={i} className="lk-tier" data-testid={`${id}-tier`}>

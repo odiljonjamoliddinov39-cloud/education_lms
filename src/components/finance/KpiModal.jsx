@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from '../../api.js';
 import { useLanguage } from '../../i18n/LanguageContext.jsx';
 import RModal from './RModal.jsx';
-import SalesPart, { draftPart, partBody } from './SalesPart.jsx';
+import SalesPart, { draftPart, partBody, coercePart } from './SalesPart.jsx';
 import AssistantKpi, { assistantRulesBody, assistantRulesForm } from './AssistantKpi.jsx';
 import { EmploymentDate, RuleRow } from './ReportControls.jsx';
 import { kpiSummary } from '../../lib/financeUtil.js';
@@ -26,6 +26,11 @@ export default function KpiModal({ userId, name, cfg, tariffs, levels, onClose, 
   const [salesSale, setSalesSale] = useState(() => draftPart(ver?.sale, 'percent'));
   const [salesSource, setSalesSource] = useState(saved.salesSource || 'internal');
   const [salesRole, setSalesRole] = useState(ver?.role === 'admin' ? 'admin' : 'operator');
+  // An operator: the trial part may be one rate, by count or by conversion; the "stayed" part only by the number of students.
+  // An admin is paid per student who paid, at a rate by conversion, so every mode stays open for them.
+  const trialModes = ['fixed', 'tiered', 'conversion'];
+  const saleModes = salesRole === 'admin' ? ['fixed', 'tiered', 'conversion'] : ['tiered'];
+  useEffect(() => { setSalesSale((p) => coercePart(p, saleModes)); }, [salesRole]); // eslint-disable-line react-hooks/exhaustive-deps
   const [asst, setAsst] = useState({ enabled: Boolean(saved.assistantEnabled), mode: saved.assistantMode || 'all', loyalty: Boolean(saved.assistantLoyalty), rules: assistantRulesForm(saved.assistantRules) });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -113,8 +118,8 @@ export default function KpiModal({ userId, name, cfg, tariffs, levels, onClose, 
             <div className="compact-field"><label>{tr.sales.kpi.role}</label>
               <select className="rinput" data-testid="sales-role" value={salesRole} onChange={(e) => setSalesRole(e.target.value)}><option value="operator">{tr.sales.kpi.roleOperator}</option><option value="admin">{tr.sales.kpi.roleAdmin}</option></select>
               <small className="rmuted">{salesRole === 'admin' ? tr.sales.kpi.roleAdminHint : tr.sales.kpi.roleOperatorHint}</small></div>
-            <SalesPart id="trial" title={tr.sales.kpi.trialTitle} part={salesTrial} onChange={setSalesTrial} hintFixed={(u) => tr.sales.kpi.hintTrialFixed(u)} hintTier={tr.sales.kpi.hintTrialTier} />
-            <SalesPart id="sale" title={tr.sales.kpi.saleTitle} part={salesSale} onChange={setSalesSale} showBasis hintFixed={(u, b) => tr.sales.kpi.hintSaleFixed(u, b)} hintTier={tr.sales.kpi.hintSaleTier} />
+            <SalesPart id="trial" title={tr.sales.kpi.trialTitle} part={salesTrial} onChange={setSalesTrial} modes={trialModes} hintFixed={(u) => tr.sales.kpi.hintTrialFixed(u)} hintTier={tr.sales.kpi.hintTrialTier} />
+            <SalesPart id="sale" title={tr.sales.kpi.saleTitle} part={coercePart(salesSale, saleModes)} onChange={setSalesSale} modes={saleModes} showBasis hintFixed={(u, b) => tr.sales.kpi.hintSaleFixed(u, b)} hintTier={tr.sales.kpi.hintSaleTier} />
             <small className="rmuted">{tr.sales.kpi.note(month)}</small>
             {(saved.salesHistory || []).length > 0 && (
               <details className="lk-hist"><summary>{tr.sales.kpi.history(saved.salesHistory.length)}</summary>
