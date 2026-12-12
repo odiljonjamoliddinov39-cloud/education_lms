@@ -4,7 +4,7 @@ import { requireAuth } from './auth.js';
 import { hasPermission, getRole } from './roles.js';
 import { getSetting, setSetting, clearSetting } from './settings.js';
 import { listUsers, findById } from './store.js';
-import { groups, students, lessons, inactiveGroupIds, isOnBreak } from './entities.js';
+import { groups, students, lessons, inactiveGroupIds, isOnBreak, presentOf } from './entities.js';
 import { LEVELS } from './levels.js';
 import { lessonDays, lessonsPerPayment } from './payments.js';
 import { heldAssistantSessions, declinedOn } from './assistants.js';
@@ -181,7 +181,7 @@ export function readData() {
     const date = lessonDate(l);
     if (!g || off.has(g.id) || !date) continue;
     const key = `${g.id}@${date}`;
-    if (!heldMap.has(key)) heldMap.set(key, { id: key, groupId: g.id, date, status: 'held', teacherIds: mainTeachersOf(g), present: Object.entries(l.attendance).filter(([, v]) => v === true).map(([id]) => id) });
+    if (!heldMap.has(key)) heldMap.set(key, { id: key, groupId: g.id, date, status: 'held', teacherIds: mainTeachersOf(g), present: Object.entries(l.attendance).filter(([, v]) => presentOf(v) === true).map(([id]) => id) });
   }
   // Support pay: the group's Yordamchi (set on the group card) is paid by the support rates on every lesson the group holds,
   // from the day they started, with no separate marking. (A group saved earlier with a teacher ticked as "support" in its
@@ -601,6 +601,52 @@ export function studentCard(studentId) {
     packages: item.packages.map((p) => ({ id: p.id, paidAt: p.paidAt, paidAmount: p.paidAmount, lessons: p.lessons, used: p.used, lessonPrice: Math.round(p.lessonPrice), remaining: p.remaining })),
     monthLessons: item.entries.filter((e) => e.date.startsWith(thisMonth)).map((e) => ({ date: e.date, kind: e.kind })),
     assistant: g?.assistant?.staffId ? { name: data.users.get(g.assistant.staffId)?.name || '', declined: declinedOn(s, todayIso()) } : null,
+  };
+}
+
+
+// ============================================================ a student's current package, lesson by lesson (the student card)
+// The lessons of the package the student is on: those already held (came / absent, from the attendance), then the days still to
+// come from the group's calendar, up to the lessons one package has. A fully used package shows as it was.
+export function studentPackageView(studentId) {
+  const data = readData();
+  const today = todayIso();
+  const s = data.sById.get(studentId);
+  const g = s && data.gById.get(s.groupId);
+  const item = ledgerAt(data, today).get(studentId);
+  if (!s || !g || !item) return null;
+  const N = item.student.packageLessons || 12;
+  const pkg = item.currentPackage || item.packages[item.packages.length - 1] || null;
+  const paidEntries = item.entries.filter((e) => e.kind !== 'trial');
+  const inWindow = pkg ? paidEntries.filter((e) => e.packageId === pkg.id) : paidEntries.filter((e) => e.kind === 'debt');
+  // who came: the attendance of every held day of the group
+  const att = new Map();
+  for (const l of lessons.list()) {
+    if (l.groupId !== g.id || l.baseOnly || !l.attendance || !Object.keys(l.attendance).length) continue;
+    const d = lessonDate(l); if (d && !att.has(d)) att.set(d, l.attendance);
+  }
+  const out = inWindow.slice(0, N).map((e, i) => {
+    const a = att.get(e.date);
+    return { n: i + 1, date: e.date, status: a && presentOf(a[studentId]) === false ? 'absent' : 'came', kind: e.kind };
+  });
+  // the days still to come (or not marked yet) from the group's calendar
+  const after = out.length ? out[out.length - 1].date : (s.createdAt ? tashkentDay(s.createdAt) : today);
+  const seen = new Set(out.map((x) => x.date));
+  for (let m = after.slice(0, 7), k = 0; out.length < N && k < 6; m = nextMonth(m), k++) {
+    for (const d of lessonDays(g, m).days) {
+      if (out.length >= N) break;
+      if (d <= after || seen.has(d)) continue;
+      seen.add(d);
+      out.push({ n: out.length + 1, date: d, status: d < today ? 'unmarked' : d === today ? 'today' : 'upcoming', kind: pkg && item.currentPackage ? 'paid' : 'debt' });
+    }
+  }
+  const came = out.filter((x) => x.status === 'came').length;
+  const absent = out.filter((x) => x.status === 'absent').length;
+  return {
+    size: N, lessons: out, came, absent, held: came + absent,
+    state: item.currentPackage ? 'running' : pkg ? 'used' : 'none',
+    paidAt: pkg ? pkg.paidAt : null, debtLessons: item.debtLessons, remaining: item.remainingLessons,
+    from: out[0]?.date || null, to: out[out.length - 1]?.date || null,
   };
 }
 

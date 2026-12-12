@@ -4,6 +4,7 @@ import { registerPaymentRoutes, todayIso, staleDueDate } from './payments.js';
 import { registerArchiveRoutes } from './archive.js';
 import { registerLessonBellRoute } from './lessonBell.js';
 import { registerAssistantRoutes, assistantMissed } from './assistants.js';
+import { registerStudentCardRoutes, raterOf } from './studentCard.js';
 import { registerSalesRoutes, startSalesSync } from './salesRoutes.js';
 import { registerAttendanceRoutes, attendanceBlock, missedDays } from './attendance.js';
 import { registerFinanceRoutes, loadConfig as loadFinanceConfig, accessIds as financeAccessIds } from './finance.js';
@@ -508,6 +509,7 @@ registerSalesRoutes(app);
 registerAttendanceRoutes(app, { canManageGroup, sendMessage });
 registerLessonBellRoute(app, { isScopedToOwnGroups, assignedGroupIds });
 registerAssistantRoutes(app, { canManageGroup, isManager: (req) => financeAccessIds().includes(req.auth.sub) });
+registerStudentCardRoutes(app, { isScopedToOwnGroups, readableGroupIds });
 buildBasesOnceAtStartup();
 registerScheduleRoutes(app, { isScopedToOwnGroups, assignedGroupIds, canManageGroup });
 
@@ -1452,7 +1454,7 @@ app.patch('/api/lessons/:id/rating/:studentId', requireAuth, requirePermission('
 
   const ratedAt = new Date().toISOString();
   const ratings = { ...(lesson.ratings || {}) };
-  ratings[req.params.studentId] = { stars, ratedAt };
+  ratings[req.params.studentId] = { stars, ratedAt, by: raterOf(groups.get(lesson.groupId), req.auth.sub) };
   const updated = lessons.update(req.params.id, { ratings });
   students.update(student.id, { rating: stars, ratedAt });
 
@@ -1614,6 +1616,14 @@ app.patch('/api/homework/:id/submissions/:studentId', requireAuth, requireAnyPer
     const submitted = Boolean(req.body.submitted);
     next.submitted = submitted;
     next.submittedAt = submitted ? (current.submittedAt || new Date().toISOString()) : null;
+  }
+  // Stars for the homework (1-5; null clears them), with who gave them, for the student card.
+  if (req.body?.stars !== undefined) {
+    const stars = req.body.stars === null ? null : Number(req.body.stars);
+    if (stars !== null && (!Number.isInteger(stars) || stars < 1 || stars > 5)) return res.status(400).json({ error: 'stars must be a whole number from 1 to 5' });
+    next.stars = stars;
+    next.starsAt = stars ? new Date().toISOString() : null;
+    next.starsBy = stars ? raterOf(groups.get(hw.groupId), req.auth.sub) : null;
   }
   if (req.body?.comment !== undefined) {
     next.comment = String(req.body.comment);

@@ -7,6 +7,7 @@ import { lessonDays, monthLessonCap, todayIso } from './payments.js';
 import { groupLessonsLeft } from './finance.js';
 import { getConfig, parseTimeRange, overlaps, DAYS } from './schedule.js';
 import { isHoliday } from './holidays.js';
+import { raterOf } from './studentCard.js';
 
 // Attendance of a group, day by day.
 //   * It is marked only on the group's lesson days, and never ahead of time.
@@ -314,7 +315,7 @@ export function registerAttendanceRoutes(app, { canManageGroup, sendMessage }) {
     const now = new Date().toISOString();
     const attendance = Object.fromEntries(roster.map((s) => [s.id, { present: att[s.id], markedAt: now }]));
     const ratings = { ...(lesson.ratings || {}) };
-    for (const [id, v] of Object.entries(rates)) { ratings[id] = { stars: Number(v), ratedAt: now }; students.update(id, { rating: Number(v), ratedAt: now }); }
+    for (const [id, v] of Object.entries(rates)) { ratings[id] = { stars: Number(v), ratedAt: now, by: raterOf(group, req.auth.sub) }; students.update(id, { rating: Number(v), ratedAt: now }); }
     lessons.update(lesson.id, { attendance, ratings });
     for (const m of misses.list().filter((x) => x.groupId === group.id && x.date === date)) misses.remove(m.id);
     res.json(dayView(group, date, req));

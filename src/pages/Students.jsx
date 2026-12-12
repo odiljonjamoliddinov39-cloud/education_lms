@@ -13,6 +13,7 @@ import ContinueModal from '../components/ContinueModal.jsx';
 import ArchiveModal from '../components/ArchiveModal.jsx';
 import { usePaymentInfo } from '../hooks/usePayments.js';
 import CalendarModal from '../components/CalendarModal.jsx';
+import StudentCardModal from '../components/StudentCardModal.jsx';
 import { fmtMoney, monthName, weekdayLabels, thisMonth, thisDate } from '../lib/money.js';
 import { IconArchive, IconWallet, IconCalendar, IconPlus, IconEdit, IconTrash, IconLink, IconSheet, IconPhone, IconMessage, IconSend, IconCheckCircle, IconX } from '../components/icons.jsx';
 
@@ -162,6 +163,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [loginPanelId, setLoginPanelId] = useState(null);
+  const [cardId, setCardId] = useState(null);
   const [messagingId, setMessagingId] = useState(null);
 
   async function onExport() {
@@ -349,6 +351,9 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
 
       {showForm && (
         <Modal title={editingId ? form.name : st.addStudent} onClose={() => setShowForm(false)}>
+          {editingId && (
+            <div className="sc-backlink"><button type="button" className="sc-link" data-testid="open-card-from-edit" onClick={() => { const id = editingId; setShowForm(false); setCardId(id); }}>← {tr.studentCard.backToCard}</button></div>
+          )}
         <form className="panel-form" onSubmit={onSubmit}>
           <div className="panel-form__grid">
             <label className="field">
@@ -437,6 +442,13 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
         </Modal>
       )}
 
+      {cardId && (
+        <StudentCardModal
+          studentId={cardId}
+          onClose={() => setCardId(null)}
+          onEdit={() => { const s = students.find((x) => x.id === cardId); setCardId(null); if (s) startEdit(s); }}
+        />
+      )}
       {loginPanelId && students.find((s) => s.id === loginPanelId) && (
         <StudentLoginPanel
           student={students.find((s) => s.id === loginPanelId)}
@@ -500,7 +512,7 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                           <div className="who">
                             <Avatar tint={tintFor(s.id)} initials={initialsFor(s.name)} />
                             <div className="who__name" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                              {s.name}
+                              <button type="button" className="linklike who__open" data-testid="open-student-card" title={tr.studentCard.open} onClick={() => setCardId(s.id)} style={{ font: 'inherit', fontWeight: 'inherit', background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'inherit', textAlign: 'left' }}>{s.name}</button>
                               {s.trialCredit?.amount > 0 && s.status !== 'archived' && <Tag scheme="good">{ch.creditTag(fmtMoney(s.trialCredit.amount, s.trialCredit.currency))}</Tag>}
                               {isBreakS(s) && s.status !== 'archived' && <span title={s.breakSince ? sy.since(s.breakSince) : undefined}><Tag scheme="neutral">{sy.tag}{s.breakSince ? ` · ${s.breakSince.slice(5)}` : ''}</Tag></span>}
                               {s.admissionStatus === 'pending' && <Tag scheme="warn">{st.pendingAdmission}</Tag>}

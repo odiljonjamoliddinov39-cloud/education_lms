@@ -6,6 +6,7 @@ import { activityStrings } from './activityStrings.js';
 import { financeStrings } from './financeStrings.js';
 import { attendanceStrings } from './attendanceStrings.js';
 import { salesStrings } from './salesStrings.js';
+import { studentCardStrings } from './studentCardStrings.js';
 import { assistantStrings } from './assistantStrings.js';
 import { lessonDayStrings } from './lessonDayStrings.js';
 import { breakStrings } from './breakStrings.js';
@@ -258,6 +259,7 @@ export const translations = {
     finance: financeStrings.en,
     attendance: attendanceStrings.en,
     sales: salesStrings.en,
+    studentCard: studentCardStrings.en,
     assistant: assistantStrings.en,
     lessonDay: lessonDayStrings.en,
     online: { start: 'Start online lesson', join: 'Join online lesson', end: 'End the lesson', leave: 'Leave', openBrowser: 'Open in browser', scriptFailed: 'The video service could not be reached.' },
@@ -285,7 +287,7 @@ export const translations = {
       confirmDelete: (title) => `Delete "${title}"? This can't be undone.`,
       errorGeneric: 'Could not save the assignment',
       viewSubmission: 'View submission', noSubmissionFiles: 'No files uploaded yet.',
-      commentBy: (n) => `Comment by ${n}`,
+      commentBy: (n) => `Comment by ${n}`, rate: 'Stars for the homework', ratedBy: (n) => `Stars by ${n}`,
       comment: 'Feedback for the student', commentPlaceholder: 'Add a note the student will see…',
       saveComment: 'Save feedback',
     },
@@ -569,6 +571,7 @@ export const translations = {
     finance: financeStrings.ru,
     attendance: attendanceStrings.ru,
     sales: salesStrings.ru,
+    studentCard: studentCardStrings.ru,
     assistant: assistantStrings.ru,
     lessonDay: lessonDayStrings.ru,
     online: { start: 'Начать онлайн-урок', join: 'Войти в онлайн-урок', end: 'Завершить урок', leave: 'Выйти', openBrowser: 'Открыть в браузере', scriptFailed: 'Не удалось подключиться к видеосервису.' },
@@ -596,7 +599,7 @@ export const translations = {
       confirmDelete: (title) => `Удалить «${title}»? Это действие необратимо.`,
       errorGeneric: 'Не удалось сохранить задание',
       viewSubmission: 'Посмотреть работу', noSubmissionFiles: 'Файлы ещё не загружены.',
-      commentBy: (n) => `Комментарий: ${n}`,
+      commentBy: (n) => `Комментарий: ${n}`, rate: 'Оценка за домашнее задание', ratedBy: (n) => `Оценку поставил(а): ${n}`,
       comment: 'Комментарий для студента', commentPlaceholder: 'Заметка, которую увидит студент…',
       saveComment: 'Сохранить комментарий',
     },
@@ -877,6 +880,7 @@ export const translations = {
     finance: financeStrings.uz,
     attendance: attendanceStrings.uz,
     sales: salesStrings.uz,
+    studentCard: studentCardStrings.uz,
     assistant: assistantStrings.uz,
     lessonDay: lessonDayStrings.uz,
     online: { start: 'Onlayn darsni boshlash', join: 'Onlayn darsga kirish', end: 'Darsni tugatish', leave: 'Chiqish', openBrowser: 'Brauzerda ochish', scriptFailed: 'Video xizmatiga ulanib bo‘lmadi.' },
@@ -904,7 +908,7 @@ export const translations = {
       confirmDelete: (title) => `"${title}" o'chirilsinmi? Buni ortga qaytarib bo'lmaydi.`,
       errorGeneric: "Topshiriqni saqlab bo'lmadi",
       viewSubmission: "Ishni ko'rish", noSubmissionFiles: "Hali fayl yuklanmagan.",
-      commentBy: (n) => `Izoh muallifi: ${n}`,
+      commentBy: (n) => `Izoh muallifi: ${n}`, rate: 'Uy vazifasi uchun baho', ratedBy: (n) => `Bahoni qo‘ygan: ${n}`,
       comment: "O'quvchi uchun izoh", commentPlaceholder: "O'quvchi ko'radigan izoh qoldiring…",
       saveComment: 'Izohni saqlash',
     },

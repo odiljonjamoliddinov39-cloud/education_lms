@@ -10,6 +10,7 @@ import FileManager from '../components/FileManager.jsx';
 import FilePreviewModal from '../components/FilePreviewModal.jsx';
 import Modal from '../components/Modal.jsx';
 import { IconPlus, IconEdit, IconTrash, IconDownload, IconSheet } from '../components/icons.jsx';
+import StarRating from '../components/StarRating.jsx';
 
 const emptyForm = { title: '', groupId: '', assignedDate: '', dueDate: '', topic: '' };
 
@@ -27,6 +28,19 @@ function SubmissionDetail({ hw, student, submission, onSaved }) {
       await downloadFile(`/homework/${hw.id}/submissions/${student.id}/files/${f.id}`, f.originalName);
     } catch (err) {
       alert(err.message);
+    }
+  }
+
+  async function saveStars(n) {
+    setBusy(true);
+    try {
+      // tapping the same star again takes the stars back
+      const { item } = await api(`/homework/${hw.id}/submissions/${student.id}`, { method: 'PATCH', body: { stars: submission.stars === n ? null : n } });
+      onSaved(item);
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -68,6 +82,11 @@ function SubmissionDetail({ hw, student, submission, onSaved }) {
           onClose={() => setPreviewFile(null)}
         />
       )}
+      <div className="field" data-testid="homework-stars">
+        <span>{hw_.rate}</span>
+        <StarRating value={submission.stars || 0} busy={busy} onRate={saveStars} />
+        {submission.stars && submission.starsBy?.name ? <div className="section__note">{hw_.ratedBy(submission.starsBy.name)}</div> : null}
+      </div>
       <label className="field">
         <span>{hw_.comment}</span>
         <textarea rows={2} value={comment} onChange={(e) => setComment(e.target.value)} placeholder={hw_.commentPlaceholder} />

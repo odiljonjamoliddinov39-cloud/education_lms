@@ -37,3 +37,11 @@ export function inactiveGroupIds() {
   const today = tashkentToday();
   return new Set(groups.list().filter((g) => !groupStatus(g, today).active).map((g) => g.id));
 }
+
+// One student's mark in a lesson's attendance: stored as { present, markedAt } (older rows: a plain boolean).
+// true = came, false = absent, undefined = not marked for this student.
+export function presentOf(mark) {
+  if (mark === true || mark === false) return mark;
+  if (mark && typeof mark === 'object' && typeof mark.present === 'boolean') return mark.present;
+  return undefined;
+}
