@@ -15,7 +15,7 @@ import { usePaymentInfo } from '../hooks/usePayments.js';
 import CalendarModal from '../components/CalendarModal.jsx';
 import StudentCardModal from '../components/StudentCardModal.jsx';
 import { fmtMoney, monthName, weekdayLabels, thisMonth, thisDate } from '../lib/money.js';
-import { IconArchive, IconWallet, IconCalendar, IconPlus, IconEdit, IconTrash, IconLink, IconSheet, IconPhone, IconMessage, IconSend, IconCheckCircle, IconX } from '../components/icons.jsx';
+import { IconArchive, IconCalendar, IconPlus, IconEdit, IconTrash, IconLink, IconSheet, IconPhone, IconMessage, IconSend, IconCheckCircle, IconX } from '../components/icons.jsx';
 
 function initialsFor(name) {
   return name.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
@@ -354,6 +354,25 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
           {editingId && (
             <div className="sc-backlink"><button type="button" className="sc-link" data-testid="open-card-from-edit" onClick={() => { const id = editingId; setShowForm(false); setCardId(id); }}>← {tr.studentCard.backToCard}</button></div>
           )}
+          {editingId && canPay && newMode && (() => {
+            const es = students.find((x) => x.id === editingId);
+            const acc = es && es.status !== 'archived' ? account(es) : null;
+            if (!acc) return null;
+            const none = acc.status === 'undetermined' || acc.status === 'break';
+            const tone = { overdue: 'bad', pending: 'warn', advance: 'accent', paid: 'good', undetermined: 'neutral' };
+            const amount = none ? '—' : acc.status === 'advance' ? `+${fmtMoney(acc.advance, acc.currency)}` : acc.status === 'overdue' ? `−${fmtMoney(acc.owed, acc.currency)}` : fmtMoney(acc.owed, acc.currency);
+            return (
+              <div className="edit-pay" data-testid="edit-pay">
+                <div className="edit-pay__info">
+                  <small>{pp.cols.debt}</small>
+                  <b data-testid="edit-pay-amount">{amount}</b>
+                  <Tag scheme={acc.status === 'break' ? 'neutral' : tone[acc.status]} dot>{acc.status === 'break' ? sy.tag : pp.status[acc.status]}</Tag>
+                  {es.dueDate && <small>{pp.cols.deadline}: {es.dueDate}</small>}
+                </div>
+                <button type="button" className="btn btn--primary btn--sm" data-testid="edit-open-cash" onClick={() => setPayForId(editingId)}>{pp.openCash}</button>
+              </div>
+            );
+          })()}
         <form className="panel-form" onSubmit={onSubmit}>
           <div className="panel-form__grid">
             <label className="field">
@@ -553,9 +572,6 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                                 {acc.lastReceiptUrl && (
                                   <a className="iconbtn" title={st.viewReceipt} href={acc.lastReceiptUrl} target="_blank" rel="noreferrer"><IconLink /></a>
                                 )}
-                                {acc.status !== 'undetermined' && acc.status !== 'break' && (
-                                  <button type="button" className="iconbtn" title={pp.openCash} onClick={() => setPayForId(s.id)}><IconEdit /></button>
-                                )}
                               </div>
                             </td>
                           </>
@@ -607,9 +623,6 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
                             )}
                             {canPay && s.isTrial && s.status !== 'archived' && (
                               <button type="button" className="btn btn--sm btn--primary" data-testid="continue-btn" onClick={() => setContinueFor(s)}>{ch.button} →</button>
-                            )}
-                            {canPay && newMode && s.status !== 'archived' && (
-                              <button className="iconbtn" title={pp.openCash} onClick={() => setPayForId(s.id)}><IconWallet /></button>
                             )}
                             {canMessage && (
                               <button className="iconbtn" title={st.message} disabled={messagingId === s.id} onClick={() => onMessage(s)}>
