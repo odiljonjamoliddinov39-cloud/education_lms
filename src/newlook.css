@@ -108,10 +108,10 @@
 .dash-card header p { margin: 4px 0 0; font-size: 13px; opacity: 0.65; }
 .dash-link { background: none; border: 0; padding: 0; font: 600 13px 'Inter', sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; color: var(--ink); white-space: nowrap; }
 .dash-empty { margin: 0; color: var(--muted); font-size: 13px; }
-.dash-card--dark { position: relative; overflow: hidden; background: radial-gradient(520px 260px at 100% 0%, rgba(138, 92, 246, 0.35), transparent 70%), radial-gradient(480px 260px at 0% 100%, rgba(25, 211, 176, 0.22), transparent 70%), linear-gradient(160deg, #0a2230, #07141d 70%); border-color: rgba(255, 255, 255, 0.08); color: #eaf2f8; min-height: 340px; box-shadow: 0 24px 50px -26px rgba(15, 40, 120, 0.7); }
+.dash-card--dark { position: relative; overflow: hidden; background: radial-gradient(520px 260px at 100% 0%, rgba(138, 92, 246, 0.35), transparent 70%), radial-gradient(480px 260px at 0% 100%, rgba(25, 211, 176, 0.22), transparent 70%), linear-gradient(160deg, #0a2230, #07141d 70%); border-color: rgba(255, 255, 255, 0.08); color: #eaf2f8; box-shadow: 0 24px 50px -26px rgba(15, 40, 120, 0.7); }
 .dash-card--dark h3 { color: #fff; }
 .dash-lime { font: 700 34px/1 'Space Grotesk', sans-serif; letter-spacing: -0.02em; background: linear-gradient(90deg, #4cf0cf, #7fa2ff 60%, #b79bff); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.dash-bars { flex: 1; display: flex; align-items: flex-end; gap: 6px; min-height: 160px; padding-top: 12px; }
+.dash-bars { flex: none; display: flex; align-items: flex-end; gap: 6px; height: 150px; padding-top: 12px; }
 .dash-bars span { flex: 1 1 0; min-width: 4px; background: rgba(255, 255, 255, 0.13); border-radius: 7px; transition: background 0.15s ease, transform 0.15s ease; }
 .dash-bars span:hover { background: rgba(124, 163, 255, 0.55); transform: scaleY(1.03); transform-origin: bottom; }
 .dash-bars span[data-last='true'] { background: linear-gradient(180deg, #7fa2ff, #19d3b0); box-shadow: 0 0 26px rgba(79, 123, 255, 0.6); }
