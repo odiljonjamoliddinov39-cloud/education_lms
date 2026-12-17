@@ -170,3 +170,9 @@
 .daily-seg--cash { background: var(--aurora-1); }
 .daily-seg--card { background: var(--aurora-2); }
 .daily-seg--terminal { background: var(--aurora-3); }
+
+/* top bar "Add student" */
+.topbar__add { white-space: nowrap; border-radius: 14px; padding: 10px 16px; font-weight: 600; flex-shrink: 0; }
+.topbar__add svg { width: 16px; height: 16px; }
+@media (max-width: 900px) { .topbar__add span { display: none; } .topbar__add { padding: 10px 12px; } }
+.search { width: clamp(150px, 16vw, 260px); }

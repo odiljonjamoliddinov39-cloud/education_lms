@@ -89,7 +89,7 @@ function StudentLoginPanel({ student, lg, onClose, onRefresh }) {
   );
 }
 
-export default function Students({ initialFilter, onConsumeInitialFilter, initialHighlightId, onConsumeInitialHighlight, openConversation }) {
+export default function Students({ initialFilter, onConsumeInitialFilter, initialAction, onConsumeInitialAction, initialHighlightId, onConsumeInitialHighlight, openConversation }) {
   const { role } = useAuth();
   const canExport = Boolean(role?.permissions?.students);
   const canMessage = Boolean(role?.permissions?.messages);
@@ -142,6 +142,17 @@ export default function Students({ initialFilter, onConsumeInitialFilter, initia
     setFilter(initialFilter);
     onConsumeInitialFilter?.();
   }, [initialFilter, onConsumeInitialFilter]);
+
+  // The top bar's "Add student" opens the add form, once the groups are there to choose from.
+  const [pendingAdd, setPendingAdd] = useState(false);
+  useEffect(() => {
+    if (initialAction !== 'add') return;
+    setPendingAdd(true);
+    onConsumeInitialAction?.();
+  }, [initialAction, onConsumeInitialAction]);
+  useEffect(() => {
+    if (pendingAdd && groups.length > 0) { setPendingAdd(false); startCreate(); }
+  }, [pendingAdd, groups]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Arriving from the topbar search briefly flashes and scrolls to the
   // matched student's row once the list has actually loaded.

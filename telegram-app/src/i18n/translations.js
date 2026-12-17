@@ -50,7 +50,7 @@ export const translations = {
       joinGroupOnce: 'Join group',
       continueToApp: 'Continue to the app',
     },
-    tabs: { lessons: 'Lessons', homework: 'Homework' },
+    tabs: { home: 'Home', lessons: 'Lessons', homework: 'Homework', chat: 'Chat', profile: 'Profile' },
     online: { join: 'Join the online lesson', openBrowser: 'Open in browser', leave: 'Leave', hint: 'If the camera or microphone does not work here, tap “Open in browser”.', scriptFailed: 'The video service could not be reached. Try “Open in browser”.' },
     lesson: {
       attended: 'Attended',
@@ -163,7 +163,7 @@ export const translations = {
       joinGroupOnce: 'Вступить в группу',
       continueToApp: 'Перейти в приложение',
     },
-    tabs: { lessons: 'Занятия', homework: 'Домашние задания' },
+    tabs: { home: 'Главная', lessons: 'Занятия', homework: 'Задания', chat: 'Чат', profile: 'Профиль' },
     online: { join: 'Войти на онлайн-урок', openBrowser: 'Открыть в браузере', leave: 'Выйти', hint: 'Если камера или микрофон здесь не работают, нажмите «Открыть в браузере».', scriptFailed: 'Не удалось подключиться к видеосервису. Попробуйте «Открыть в браузере».' },
     lesson: {
       attended: 'Присутствовал(а)',
@@ -276,7 +276,7 @@ export const translations = {
       joinGroupOnce: "Guruhga qo'shilish",
       continueToApp: "Ilovaga o'tish",
     },
-    tabs: { lessons: 'Darslar', homework: 'Uy vazifalari' },
+    tabs: { home: 'Bosh sahifa', lessons: 'Darslar', homework: 'Vazifalar', chat: 'Chat', profile: 'Profil' },
     online: { join: 'Onlayn darsga kirish', openBrowser: 'Brauzerda ochish', leave: 'Chiqish', hint: 'Agar kamera yoki mikrofon bu yerda ishlamasa, «Brauzerda ochish» tugmasini bosing.', scriptFailed: 'Video xizmatiga ulanib bo‘lmadi. «Brauzerda ochish» ni sinab ko‘ring.' },
     lesson: {
       attended: 'Qatnashdi',

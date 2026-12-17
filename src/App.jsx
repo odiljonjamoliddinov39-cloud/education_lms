@@ -51,6 +51,7 @@ function Dashboard() {
   const [navOpen, setNavOpen] = useState(false);
   const [messagesTarget, setMessagesTarget] = useState(null);
   const [studentsFilterTarget, setStudentsFilterTarget] = useState(null);
+  const [studentsAction, setStudentsAction] = useState(null);
   const [searchTarget, setSearchTarget] = useState(null);
 
   useEffect(() => {
@@ -81,6 +82,12 @@ function Dashboard() {
     navigate('students');
   }
 
+  // The top bar's "Add student": the Students page opens with its add form.
+  function openAddStudent() {
+    setStudentsAction('add');
+    navigate('students');
+  }
+
   // Lets the topbar search jump straight to a matched student/group/lesson
   // and have that page scroll to and briefly highlight the exact record.
   function openSearchResult(type, id) {
@@ -94,7 +101,7 @@ function Dashboard() {
       <div className="app">
         <Sidebar active={active} onNavigate={navigate} allowedPages={allowedPages} open={navOpen} onClose={() => setNavOpen(false)} />
         <div className="main">
-          <Topbar title={t(`nav.${navKey}`)} home={active === 'overview'} onMenuClick={() => setNavOpen(true)} openConversation={openConversation} onNavigate={navigate} onSearchSelect={openSearchResult} />
+          <Topbar title={t(`nav.${navKey}`)} home={active === 'overview'} onMenuClick={() => setNavOpen(true)} openConversation={openConversation} onNavigate={navigate} onSearchSelect={openSearchResult} onAddStudent={openAddStudent} />
           <Component
             openConversation={openConversation}
             initialConversationId={active === 'messages' ? messagesTarget : null}
@@ -102,6 +109,8 @@ function Dashboard() {
             openStudentsFilter={openStudentsFilter}
             initialFilter={active === 'students' ? studentsFilterTarget : null}
             onConsumeInitialFilter={() => setStudentsFilterTarget(null)}
+            initialAction={active === 'students' ? studentsAction : null}
+            onConsumeInitialAction={() => setStudentsAction(null)}
             onNavigate={navigate}
             initialHighlightId={active === searchTarget?.type ? searchTarget?.id : null}
             onConsumeInitialHighlight={() => setSearchTarget(null)}

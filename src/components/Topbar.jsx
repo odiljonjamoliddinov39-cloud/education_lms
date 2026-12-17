@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { IconSearch, IconSun, IconMoon, IconMenu } from './icons.jsx';
+import { IconSearch, IconSun, IconMoon, IconMenu, IconPlus } from './icons.jsx';
 import { useLanguage } from '../i18n/LanguageContext.jsx';
 import { useTheme } from '../theme/ThemeContext.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -53,7 +53,7 @@ function useTodayLabel(lang) {
   return formatDateLabel(now, lang);
 }
 
-export default function Topbar({ title, home, onMenuClick, openConversation, onNavigate, onSearchSelect }) {
+export default function Topbar({ title, home, onAddStudent, onMenuClick, openConversation, onNavigate, onSearchSelect }) {
   const { t, tr, lang } = useLanguage();
   const { theme, toggleTheme } = useTheme();
   const { role, user } = useAuth();
@@ -169,6 +169,11 @@ export default function Topbar({ title, home, onMenuClick, openConversation, onN
         {isDark ? <IconSun /> : <IconMoon />}
       </button>
       <NotificationBell openConversation={openConversation} onNavigate={onNavigate} />
+      {canSearchStudents && onAddStudent && (
+        <button type="button" className="btn btn--primary topbar__add" data-testid="topbar-add-student" onClick={onAddStudent}>
+          <IconPlus /> <span>{tr.dash.addStudent}</span>
+        </button>
+      )}
     </header>
   );
 }

@@ -8,13 +8,14 @@ import Register from './pages/Register.jsx';
 import Login from './pages/Login.jsx';
 import StudentView from './pages/StudentView.jsx';
 import Chat from './pages/Chat.jsx';
+import TabBar from './components/TabBar.jsx';
 
 const SPLASH_MS = 5000;
 
 export default function App() {
   const { t } = useLanguage();
   const [state, setState] = useState({ status: 'loading', role: null });
-  const [view, setView] = useState('main');
+  const [view, setView] = useState('home');
   const [unread, setUnread] = useState(0);
   const [showSplash, setShowSplash] = useState(true);
   const [showEmailLogin, setShowEmailLogin] = useState(false);
@@ -79,7 +80,7 @@ export default function App() {
   function logOut() {
     setToken(null);
     setState({ status: 'login', role: null });
-    setView('main');
+    setView('home');
     setShowEmailLogin(false);
   }
 
@@ -99,7 +100,7 @@ export default function App() {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           <LangToggle />
-          {state.status === 'ready' && (
+          {state.status === 'ready' && state.role !== 'student' && (
             <button className="logout-btn" onClick={logOut}>{t('common.logOut')}</button>
           )}
         </div>
@@ -117,14 +118,15 @@ export default function App() {
       )}
 
       {state.status === 'ready' && view === 'chat' && <Chat onUnreadChange={setUnread} />}
-      {state.status === 'ready' && view === 'main' && state.role === 'student' && <StudentView />}
+      {state.status === 'ready' && view !== 'chat' && state.role === 'student' && <StudentView page={view} onLogOut={logOut} />}
 
       {/* Fixed to the viewport (not the scrolling page), bottom-right —
           same spot a chat widget sits on any normal site. */}
-      {state.status === 'ready' && (
+      {state.status === 'ready' && state.role === 'student' && <TabBar view={view} onChange={setView} unread={unread} />}
+      {state.status === 'ready' && state.role !== 'student' && (
         <button
           className="chat-fab"
-          onClick={() => setView((v) => (v === 'chat' ? 'main' : 'chat'))}
+          onClick={() => setView((v) => (v === 'chat' ? 'home' : 'chat'))}
           aria-label={t('chat.title')}
           data-active={view === 'chat'}
         >

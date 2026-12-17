@@ -89,3 +89,19 @@ export function IconSlides(props) {
     </svg>
   );
 }
+
+export function IconHome(props) {
+  return (<svg viewBox="0 0 24 24" {...base} {...props}><path d="M4 11 12 4l8 7" /><path d="M6 10v9h4v-5h4v5h4v-9" /></svg>);
+}
+export function IconLessons(props) {
+  return (<svg viewBox="0 0 24 24" {...base} {...props}><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v15H5.5C4.7 19 4 18.3 4 17.5v-12Z" /><path d="M20 5.5c0-.8-.7-1.5-1.5-1.5H13v15h5.5c.8 0 1.5-.7 1.5-1.5v-12Z" /></svg>);
+}
+export function IconHomework(props) {
+  return (<svg viewBox="0 0 24 24" {...base} {...props}><rect x="5" y="4.5" width="14" height="16" rx="2.2" /><path d="M9 4.5V3.4c0-.5.4-.9.9-.9h4.2c.5 0 .9.4.9.9v1.1" /><path d="m9 13 2.2 2.2L15.2 11" /></svg>);
+}
+export function IconChat(props) {
+  return (<svg viewBox="0 0 24 24" {...base} {...props}><path d="M5 5h14c.6 0 1 .4 1 1v9c0 .6-.4 1-1 1h-8l-4.5 3.5V16H5c-.6 0-1-.4-1-1V6c0-.6.4-1 1-1Z" /></svg>);
+}
+export function IconUser(props) {
+  return (<svg viewBox="0 0 24 24" {...base} {...props}><circle cx="12" cy="8.5" r="3.6" /><path d="M5 20c.7-3.7 3.5-5.6 7-5.6s6.3 1.9 7 5.6" /></svg>);
+}

@@ -185,9 +185,10 @@ function HomeworkRow({ item, homeworkPath, onSubmissionUpdate, t }) {
   );
 }
 
-export default function ProgressPanel({ lessonsPath, homeworkPath }) {
+export default function ProgressPanel({ lessonsPath, homeworkPath, section }) {
   const { t } = useLanguage();
-  const [tab, setTab] = useState('lessons');
+  const [ownTab, setTab] = useState('lessons');
+  const tab = section || ownTab; // the bottom bar can choose the section; otherwise the panel has its own tabs
   const [lessons, setLessons] = useState(null);
   const [homework, setHomework] = useState(null);
   const [error, setError] = useState('');
@@ -218,10 +219,10 @@ export default function ProgressPanel({ lessonsPath, homeworkPath }) {
 
   return (
     <div>
-      <div className="tabs">
+      {!section && <div className="tabs">
         <button className={tab === 'lessons' ? 'active' : ''} onClick={() => setTab('lessons')}>{t('tabs.lessons')}</button>
         <button className={tab === 'homework' ? 'active' : ''} onClick={() => setTab('homework')}>{t('tabs.homework')}</button>
-      </div>
+      </div>}
 
       <div className="list" style={{ marginTop: 12 }}>
         {error && <div className="empty-state">{error}</div>}
