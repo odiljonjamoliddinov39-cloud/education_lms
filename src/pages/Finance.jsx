@@ -11,6 +11,7 @@ import KpiModal from '../components/finance/KpiModal.jsx';
 import MemberCard from '../components/finance/MemberCard.jsx';
 import Tip from '../components/Tip.jsx';
 import FinanceHistory from '../components/finance/FinanceHistory.jsx';
+import DailyIncome from '../components/finance/DailyIncome.jsx';
 import { RecurringModal, NameModal, AccessModal, OpeningModal, StudentCardModal, ImportModal } from '../components/finance/FinanceModals.jsx';
 import { IntegrationsModal } from '../components/finance/SalesModals.jsx';
 import { IconSheet } from '../components/icons.jsx';
@@ -124,6 +125,8 @@ export default function Finance() {
                 </div>
               )}
             </div>
+
+            <DailyIncome days={r.revenue.daily} unit={unit} />
 
             <div className="rbox report-table obligations" data-testid="obligations-box">
               <div className="rrow table-head"><span className="label">{f.obl.kind}</span><span className="due">{f.obl.due}</span><span className="paid">{f.obl.given}</span><span className="action-space" /></div>

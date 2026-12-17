@@ -12,6 +12,7 @@ export const financeStrings = {
       openingUnknown: 'Opening balance unknown · counted from 0', splitNote: 'How the money received was split between cash, card and terminal (from the payment method chosen on each payment).',
       cashNote: 'From the opening balance and the cash book.', cashUnknown: 'The opening balance is not entered, so it is counted from 0.', enterOpening: 'Enter the opening balance',
     },
+    daily: { title: 'Daily income', total: 'Received', average: 'Average per day', best: 'Best day', payments: 'Payments', activeDays: (a, n) => `${a} of ${n} days`, paymentsN: (n) => `${n} payment${n === 1 ? '' : 's'}`, showTable: 'Show by day', hideTable: 'Hide the table', day: 'Day', none: 'No days in this period yet.' },
     obl: { kind: 'Payment type', calculated: 'Calculated', given: 'Given', salaries: 'Salaries', expenses: 'Expenses', addCategory: '+ Add category', addExpense: '+ New expense', due: 'To be paid', usually: (a) => `we usually pay · ${a} a month`, kpiMissing: 'KPI not calculated', settingsMissing: 'Salary not set', recurringTag: 'monthly' },
     menu: { edit: 'Edit', recurring: 'We usually pay', remove: 'Remove', confirmRemove: 'Remove from the report?', yes: 'Yes', no: 'No', removeNote: 'The account is not deleted. When added again its KPI link is kept; earlier expenses do not come back.' },
     result: {
@@ -66,6 +67,7 @@ export const financeStrings = {
       openingUnknown: 'Начальный остаток неизвестен · считается с 0', splitNote: 'Как полученные деньги разделились между наличными, картой и терминалом (по способу оплаты в каждом платеже).',
       cashNote: 'По начальному остатку и кассовым операциям.', cashUnknown: 'Начальный остаток не введён, поэтому считается с 0.', enterOpening: 'Ввести начальный остаток',
     },
+    daily: { title: 'Доход по дням', total: 'Получено', average: 'В среднем за день', best: 'Лучший день', payments: 'Платежи', activeDays: (a, n) => `${a} из ${n} дн.`, paymentsN: (n) => `платежей: ${n}`, showTable: 'Показать по дням', hideTable: 'Скрыть таблицу', day: 'День', none: 'В этом периоде ещё нет дней.' },
     obl: { kind: 'Тип платежа', calculated: 'Начислено', given: 'Выдано', salaries: 'Зарплаты', expenses: 'Расходы', addCategory: '+ Добавить категорию', addExpense: '+ Новый расход', due: 'К выплате', usually: (a) => `обычно платим · ${a} в месяц`, kpiMissing: 'KPI не рассчитан', settingsMissing: 'Зарплата не задана', recurringTag: 'в месяц' },
     menu: { edit: 'Изменить', recurring: 'Обычно платим', remove: 'Удалить', confirmRemove: 'Убрать из отчёта?', yes: 'Да', no: 'Нет', removeNote: 'Аккаунт не удаляется. При повторном добавлении связь с KPI сохранится, прежние расходы не вернутся.' },
     result: {
@@ -120,6 +122,7 @@ export const financeStrings = {
       openingUnknown: 'Boshlang‘ich qoldiq noma’lum · 0 dan hisoblandi', splitNote: 'Tushgan pul naqd, karta va terminal bo‘yicha qanday taqsimlangani (har to‘lovda tanlangan usulga qarab).',
       cashNote: 'Boshlang‘ich qoldiq va kassa amallari bo‘yicha.', cashUnknown: 'Boshlang‘ich qoldiq kiritilmagan, shuning uchun 0 dan hisoblandi.', enterOpening: 'Boshlang‘ich qoldiqni kiritish',
     },
+    daily: { title: 'Kunlik tushum', total: 'Tushgan', average: 'Kuniga o‘rtacha', best: 'Eng yaxshi kun', payments: 'To‘lovlar', activeDays: (a, n) => `${n} kundan ${a} tasida`, paymentsN: (n) => `${n} ta to‘lov`, showTable: 'Kunlar bo‘yicha ko‘rsatish', hideTable: 'Jadvalni yashirish', day: 'Kun', none: 'Bu davrda hali kunlar yo‘q.' },
     obl: { kind: 'To‘lov turi', calculated: 'Hisoblangan', given: 'Berilgan', salaries: 'Maoshlar', expenses: 'Xarajatlar', addCategory: '+ Kategoriya qo‘shish', addExpense: '+ Yangi xarajat qo‘shish', due: 'To‘lanishi kerak', usually: (a) => `odatda to‘laymiz · oyiga ${a}`, kpiMissing: 'KPI hisoblanmagan', settingsMissing: 'Maosh belgilanmagan', recurringTag: 'oyiga' },
     menu: { edit: 'Tahrirlash', recurring: 'Odatda to‘laymiz', remove: 'O‘chirish', confirmRemove: 'Hisobotdan olib tashlansinmi?', yes: 'Ha', no: 'Yo‘q', removeNote: 'Xodim akkaunti o‘chirilmaydi. Qayta qo‘shilganda KPI bog‘lanishi saqlanadi, oldingi xarajatlar qaytmaydi.' },
     result: {

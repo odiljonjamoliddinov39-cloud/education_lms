@@ -410,6 +410,19 @@ export function closeMonth(month, by, cfg = loadConfig()) {
   return { closed: { at: cfg.closed[month].at, by } };
 }
 
+// Money received from students, day by day, for every day of the period up to today (days without a payment show 0).
+export function dailyIncome(data, period) {
+  const last = period.to > todayIso() ? todayIso() : period.to;
+  const rows = new Map();
+  for (let d = period.from, n = 0; d <= last && n < 800; d = addDays(d, 1), n += 1) rows.set(d, { date: d, total: 0, cash: 0, card: 0, terminal: 0, count: 0 });
+  for (const t of data.income) {
+    const row = rows.get(t.date);
+    if (!row) continue;
+    row.total += t.amount; row[t.account] += t.amount; row.count += 1;
+  }
+  return [...rows.values()];
+}
+
 // ============================================================ the report
 export function buildReport(period, cfg = loadConfig()) {
   const data = readData();
@@ -444,7 +457,7 @@ export function buildReport(period, cfg = loadConfig()) {
   const free = cash.known ? cash.total - un.amount : null;
   return {
     period: { from: period.from, to: period.to, interim: period.interim, wholeMonth: period.wholeMonth, month: period.month, asOf: period.asOf },
-    revenue: { expected, collected, discounts, byAccount },
+    revenue: { expected, collected, discounts, byAccount, daily: dailyIncome(data, period) },
     cash,
     salaries: { calculated: sum(catRows, (c) => c.calculated), given: sum(catRows, (c) => c.given), due: sum(catRows, (c) => c.due), cats: catRows },
     expenses: { given: sum(expenseRows, (e) => e.given), due: sum(expenseRows, (e) => e.due), items: expenseRows },
