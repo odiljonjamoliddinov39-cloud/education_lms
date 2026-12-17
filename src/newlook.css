@@ -1,0 +1,114 @@
+/* New look: warm paper, white rounded cards, a lime accent, a dark sidebar with a lime active item, Space Grotesk headings.
+   Loaded after the other sheets so it only has to restate what changes. The light theme gets the new palette; the dark theme
+   keeps its own colours and only takes the lime accent and the shapes. */
+:root { --lime: #c8f032; --lime-ink: #111212; --card-radius: 20px; }
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+    --paper: #f3f3ee; --surface: #ffffff; --surface-2: #f1f1ea; --line: #e7e7df; --muted: #6c6c64; --ink: #111212;
+    --accent: #111212; --accent-soft: #ededE6; --shadow: 0 1px 2px rgba(17, 18, 18, 0.03);
+    --rail-bg: #111212; --rail-line: #222424; --rail-active: #1c1e1e; --rail-muted: #9a9c98;
+    --btn-primary-bg: #111212; --btn-primary-glow: none;
+  }
+}
+:root[data-theme='light'] {
+  --paper: #f3f3ee; --surface: #ffffff; --surface-2: #f1f1ea; --line: #e7e7df; --muted: #6c6c64; --ink: #111212;
+  --accent: #111212; --accent-soft: #ededE6; --shadow: 0 1px 2px rgba(17, 18, 18, 0.03);
+  --rail-bg: #111212; --rail-line: #222424; --rail-active: #1c1e1e; --rail-muted: #9a9c98;
+  --btn-primary-bg: #111212; --btn-primary-glow: none;
+}
+
+/* shapes */
+.card, .stat-card, .group-card, .table-wrap, .panel-form, .session-row { border-radius: var(--card-radius); }
+.topbar { border-bottom: 0; }
+.search__field { border-radius: 14px; background: var(--surface); }
+.iconbtn { border-radius: 14px; }
+
+/* sidebar: lime active item, brand tile */
+.rail__item { border-radius: 12px; font-weight: 500; }
+.rail__item[data-current='true'] { background: var(--lime); color: var(--lime-ink); box-shadow: none; font-weight: 600; }
+.rail__item[data-current='true'] svg { color: var(--lime-ink); }
+.rail__mark { border-radius: 10px; }
+.rail__word { font: 700 15px/1.15 'Space Grotesk', sans-serif; letter-spacing: 0; text-transform: none; }
+.rail__avatar { background: #242626; color: #fff; }
+
+/* top bar: date in plain words, big title */
+.topbar__eyebrow { font: 500 13px 'Inter', sans-serif; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.topbar__title { font: 700 30px/1.1 'Space Grotesk', sans-serif; letter-spacing: -0.01em; }
+
+/* stat cards: label and icon on top, big number, a small line under it */
+.stat-grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
+.stat-card { padding: 20px 22px; gap: 14px; }
+.stat-card__top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.stat-card__label { margin: 0; font: 500 14px 'Inter', sans-serif; color: var(--muted); }
+.stat-card__icon { width: 38px; height: 38px; border-radius: 12px; flex-shrink: 0; }
+.stat-card__icon svg { width: 18px; height: 18px; }
+.stat-card__icon[data-tone='accent'] { background: #e9ebff; color: #4a55c9; }
+.stat-card__icon[data-tone='good'] { background: #e4f5ea; color: #1f8a4c; }
+.stat-card__icon[data-tone='bad'] { background: #fde7e4; color: #c0392b; }
+.stat-card__value { font: 700 40px/1 'Space Grotesk', sans-serif; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stat-card__value[data-long='true'] { font-size: 28px; }
+.stat-card__meta { margin: 0; font: 500 13px 'Inter', sans-serif; color: var(--muted); }
+
+/* ---------- Overview home ---------- */
+.dash { display: grid; gap: 16px; margin: 16px 0 20px; }
+.dash__row { display: grid; gap: 16px; align-items: stretch; }
+.dash__row--a { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+.dash__row--b { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+.dash__row > :only-child { grid-column: 1 / -1; }
+.dash-card, .dash > .dash__row > section { margin-top: 0 !important; }
+.dash-card { background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 24px 26px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.dash-card header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.dash-card h3 { font: 700 19px/1.2 'Space Grotesk', sans-serif; letter-spacing: -0.005em; }
+.dash-card header p { margin: 4px 0 0; font-size: 13px; opacity: 0.65; }
+.dash-link { background: none; border: 0; padding: 0; font: 600 13px 'Inter', sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; color: var(--ink); white-space: nowrap; }
+.dash-empty { margin: 0; color: var(--muted); font-size: 13px; }
+.dash-card--dark { background: #111212; border-color: #111212; color: #f4f4ef; min-height: 340px; }
+.dash-card--dark h3 { color: #fff; }
+.dash-lime { font: 700 30px/1 'Space Grotesk', sans-serif; color: var(--lime); letter-spacing: -0.01em; }
+.dash-bars { flex: 1; display: flex; align-items: flex-end; gap: 6px; min-height: 160px; padding-top: 12px; }
+.dash-bars span { flex: 1 1 0; min-width: 4px; background: #343a3f; border-radius: 6px; }
+.dash-bars span[data-last='true'] { background: var(--lime); }
+.dash-card--dark footer { display: flex; justify-content: space-between; font-size: 12px; color: #9aa0a4; }
+.dash-lessons { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.dash-lessons li { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; align-items: center; gap: 12px; background: var(--surface-2); border-radius: 16px; padding: 12px 16px; }
+.dash-lessons b { font: 600 15px 'Space Grotesk', sans-serif; }
+.dash-lessons strong { display: block; font: 600 14px 'Inter', sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-lessons small { color: var(--muted); font-size: 12.5px; }
+.dash-lessons em { font-style: normal; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 999px; background: #e9e9e2; color: #4a4a44; }
+.dash-lessons em[data-online='true'] { background: #e5e9ff; color: #3f4bb8; }
+.dash-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.dash-table th { text-align: left; font: 600 11px 'Inter', sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding: 4px 8px 10px; }
+.dash-table td { padding: 12px 8px; border-top: 1px solid var(--line); vertical-align: middle; }
+.dash-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dash-table td:nth-child(2) { color: var(--muted); }
+.dash-av { width: 34px; height: 34px; border-radius: 50%; background: #ededE6; display: inline-flex; align-items: center; justify-content: center; font: 600 11px 'Inter', sans-serif; flex-shrink: 0; }
+.dash-pill { font-style: normal; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 999px; white-space: nowrap; }
+.dash-pill[data-tone='bad'] { background: #fde7e4; color: #b0361f; }
+.dash-pill[data-tone='warn'] { background: #fbefd2; color: #8f5a0a; }
+.dash-hw { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.dash-hw span { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.dash-hw em { font-style: normal; color: var(--muted); }
+.dash-meter { height: 8px; border-radius: 999px; background: #e9e9e2; margin-top: 7px; overflow: hidden; }
+.dash-meter i { display: block; height: 100%; background: #111212; border-radius: 999px; }
+
+@media (max-width: 1000px) { .dash__row--a, .dash__row--b { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) {
+  .topbar__title { font-size: 20px; white-space: normal; overflow: visible; }
+  .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .stat-card { padding: 16px; }
+  .stat-card__value { font-size: 28px; }
+  .stat-card__value[data-long='true'] { font-size: 22px; }
+  .dash-card { padding: 18px; border-radius: 20px; }
+  .dash-table th:nth-child(2), .dash-table td:nth-child(2) { display: none; }
+  .dash-table th, .dash-table td { padding-left: 4px; padding-right: 4px; }
+  .dash-av { display: none; }
+  .dash-pill { padding: 3px 8px; }
+}
+
+/* dark theme: the same blocks on dark surfaces, lime kept */
+:root[data-theme='dark'] .dash-lessons li, :root[data-theme='dark'] .dash-av { background: rgba(255, 255, 255, 0.07); }
+:root[data-theme='dark'] .dash-lessons em, :root[data-theme='dark'] .dash-meter { background: rgba(255, 255, 255, 0.12); color: inherit; }
+:root[data-theme='dark'] .dash-meter i { background: var(--lime); }
+:root[data-theme='dark'] .dash-card--dark { background: #060607; border-color: rgba(255, 255, 255, 0.1); }
+.dash-scroll { overflow-x: auto; max-width: 100%; }

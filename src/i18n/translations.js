@@ -7,6 +7,7 @@ import { financeStrings } from './financeStrings.js';
 import { attendanceStrings } from './attendanceStrings.js';
 import { salesStrings } from './salesStrings.js';
 import { studentCardStrings } from './studentCardStrings.js';
+import { dashStrings } from './dashStrings.js';
 import { assistantStrings } from './assistantStrings.js';
 import { lessonDayStrings } from './lessonDayStrings.js';
 import { breakStrings } from './breakStrings.js';
@@ -260,6 +261,7 @@ export const translations = {
     attendance: attendanceStrings.en,
     sales: salesStrings.en,
     studentCard: studentCardStrings.en,
+    dash: dashStrings.en,
     assistant: assistantStrings.en,
     lessonDay: lessonDayStrings.en,
     online: { start: 'Start online lesson', join: 'Join online lesson', end: 'End the lesson', leave: 'Leave', openBrowser: 'Open in browser', scriptFailed: 'The video service could not be reached.' },
@@ -576,6 +578,7 @@ export const translations = {
     attendance: attendanceStrings.ru,
     sales: salesStrings.ru,
     studentCard: studentCardStrings.ru,
+    dash: dashStrings.ru,
     assistant: assistantStrings.ru,
     lessonDay: lessonDayStrings.ru,
     online: { start: 'Начать онлайн-урок', join: 'Войти в онлайн-урок', end: 'Завершить урок', leave: 'Выйти', openBrowser: 'Открыть в браузере', scriptFailed: 'Не удалось подключиться к видеосервису.' },
@@ -889,6 +892,7 @@ export const translations = {
     attendance: attendanceStrings.uz,
     sales: salesStrings.uz,
     studentCard: studentCardStrings.uz,
+    dash: dashStrings.uz,
     assistant: assistantStrings.uz,
     lessonDay: lessonDayStrings.uz,
     online: { start: 'Onlayn darsni boshlash', join: 'Onlayn darsga kirish', end: 'Darsni tugatish', leave: 'Chiqish', openBrowser: 'Brauzerda ochish', scriptFailed: 'Video xizmatiga ulanib bo‘lmadi.' },

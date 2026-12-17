@@ -11,6 +11,7 @@ import { canAccess } from '../roles.js';
 import { IconUsers, IconWallet, IconAlertTriangle, IconGrid, IconCheckCircle, IconGlobe, IconBook, IconCalendar, IconX, IconLink } from '../components/icons.jsx';
 import Tag from '../components/Tag.jsx';
 import Modal from '../components/Modal.jsx';
+import OverviewDashboard from '../components/overview/OverviewDashboard.jsx';
 
 const DAY_CODES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -399,16 +400,18 @@ export default function Overview({ openStudentsFilter, onNavigate }) {
               onClick={s.onClick}
               key={i}
             >
-              <div className="stat-card__icon" data-tone={s.tone}><s.Icon /></div>
-              <div>
-                <div className="stat-card__value mono">{s.value}</div>
-                <div className="stat-card__label">{s.label}</div>
-                <div className="stat-card__meta">{s.meta}</div>
+              <div className="stat-card__top">
+                <span className="stat-card__label">{s.label}</span>
+                <div className="stat-card__icon" data-tone={s.tone}><s.Icon /></div>
               </div>
+              <div className="stat-card__value" data-long={String(s.value).length > 7}>{s.value}</div>
+              <div className="stat-card__meta">{s.meta}</div>
             </Tile>
           );
         })}
       </div>
+
+      <OverviewDashboard students={students} allStudents={allStudents} groups={groups} homework={homework} canSeeBilling={canSeeBilling} canSeeSchedule={canSeeGroupsPage} onNavigate={onNavigate} openStudentsFilter={goStudents} />
 
       {showBoard ? (
         <ScheduleBoard canEdit={canSchedule} canSetup={Boolean(role?.unscoped) && canSchedule} />

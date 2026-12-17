@@ -94,6 +94,7 @@ export const translations = {
     student: {
       title: 'My progress',
       group: 'Group',
+      goodMorning: 'Good morning', goodAfternoon: 'Good afternoon', goodEvening: 'Good evening',
       joinGroup: 'Join your Telegram group',
       joinGroupHint: "Tap below and confirm the join request — you're paid up, so it's approved automatically.",
     },
@@ -206,6 +207,7 @@ export const translations = {
     student: {
       title: 'Мой прогресс',
       group: 'Группа',
+      goodMorning: 'Доброе утро', goodAfternoon: 'Добрый день', goodEvening: 'Добрый вечер',
       joinGroup: 'Вступить в группу Telegram',
       joinGroupHint: 'Нажмите ниже и подтвердите заявку — оплата внесена, поэтому она одобрится автоматически.',
     },
@@ -318,6 +320,7 @@ export const translations = {
     student: {
       title: 'Mening natijalarim',
       group: 'Guruh',
+      goodMorning: 'Xayrli tong', goodAfternoon: 'Xayrli kun', goodEvening: 'Xayrli kech',
       joinGroup: 'Telegram guruhingizga qo\'shiling',
       joinGroupHint: "Pastdagi tugmani bosing va so'rovni tasdiqlang — to'lovingiz qilingan, shuning uchun avtomatik tasdiqlanadi.",
     },

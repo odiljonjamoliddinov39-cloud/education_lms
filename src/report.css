@@ -8,7 +8,7 @@
 @media(max-width:640px){
 .report-price{gap:8px}
 }
-.report-line{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:61px;padding:17px 20px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:600 14px 'IBM Plex Sans',sans-serif;text-align:left;gap:16px}
+.report-line{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:61px;padding:17px 20px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:600 14px 'Inter',sans-serif;text-align:left;gap:16px}
 button.report-line{cursor:pointer}
 .report-line:last-child{border-bottom:0}
 .report-line:hover{background:var(--surface-2)}
@@ -21,7 +21,7 @@ button.report-line{cursor:pointer}
 .report-arrow{width:16px;height:16px;color:var(--muted)}
 .report-form{display:grid;gap:14px}
 .report-form input{width:100%}
-.copy-label{font:10px 'IBM Plex Sans',sans-serif;color:var(--rail-muted);padding:8px 20px;border-top:1px solid var(--rail-line)}
+.copy-label{font:10px 'Inter',sans-serif;color:var(--rail-muted);padding:8px 20px;border-top:1px solid var(--rail-line)}
 .report-error{color:var(--bad);font-size:12px;min-height:16px}
 .editor-tariff-button{width:100%;justify-content:space-between;min-height:44px}
 .editor-options{border:1px solid var(--line,#333);background:var(--panel,#171717);border-radius:12px;padding:6px}

@@ -53,10 +53,10 @@ function useTodayLabel(lang) {
   return formatDateLabel(now, lang);
 }
 
-export default function Topbar({ title, onMenuClick, openConversation, onNavigate, onSearchSelect }) {
+export default function Topbar({ title, home, onMenuClick, openConversation, onNavigate, onSearchSelect }) {
   const { t, tr, lang } = useLanguage();
   const { theme, toggleTheme } = useTheme();
-  const { role } = useAuth();
+  const { role, user } = useAuth();
   const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   const dateLabel = useTodayLabel(lang);
 
@@ -110,7 +110,7 @@ export default function Topbar({ title, onMenuClick, openConversation, onNavigat
       </button>
       <div className="topbar__heading">
         <p className="topbar__eyebrow">{dateLabel}</p>
-        <h1 className="topbar__title">{title}</h1>
+        <h1 className="topbar__title">{home && user?.name ? tr.dash.greeting(new Date().getHours(), user.name.split(/\s+/)[0]) : title}</h1>
       </div>
       <div className="topbar__spacer" />
       <div className="search" ref={searchRef}>
