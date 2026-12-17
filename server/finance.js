@@ -44,6 +44,7 @@ const prevMonth = (m) => { const [y, mm] = m.split('-').map(Number); return new 
 const nextMonth = (m) => { const [y, mm] = m.split('-').map(Number); return new Date(Date.UTC(y, mm, 1)).toISOString().slice(0, 7); };
 const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 const lessonDate = (l) => l.date || (l.createdAt ? tashkentDay(l.createdAt) : '');
+const WEEKDAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const cashDate = (t) => t.createdDate || (t.createdAt ? tashkentDay(t.createdAt) : '');
 const sum = (list, f = (x) => x) => list.reduce((n, x) => n + f(x), 0);
 
@@ -1110,6 +1111,10 @@ export function registerFinanceRoutes(app) {
         { k: 'Net profit', v: r.result.profit ?? '' }, { k: 'Withdrawn', v: r.result.withdraw }, { k: 'Profit left', v: r.result.left ?? '' },
       ] },
       { name: 'Salaries', columns: [{ header: 'Category', key: 'cat', width: 20 }, { header: 'Name', key: 'name', width: 30 }, { header: 'Calculated', key: 'calculated', width: 18 }, { header: 'Given', key: 'given', width: 18 }], rows },
+      { name: 'Daily income', columns: [{ header: 'Date', key: 'date', width: 14 }, { header: 'Day', key: 'day', width: 8 }, { header: 'Payments', key: 'count', width: 11 }, { header: 'Cash', key: 'cash', width: 16 }, { header: 'Card', key: 'card', width: 16 }, { header: 'Terminal', key: 'terminal', width: 16 }, { header: 'Received', key: 'total', width: 18 }], rows: [
+        ...r.revenue.daily.map((d) => ({ date: d.date, day: WEEKDAYS_EN[new Date(`${d.date}T00:00:00Z`).getUTCDay()], count: d.count, cash: d.cash, card: d.card, terminal: d.terminal, total: d.total })),
+        { date: 'Total', day: '', count: sum(r.revenue.daily, (d) => d.count), cash: sum(r.revenue.daily, (d) => d.cash), card: sum(r.revenue.daily, (d) => d.card), terminal: sum(r.revenue.daily, (d) => d.terminal), total: sum(r.revenue.daily, (d) => d.total) },
+      ] },
     ]);
   });
 }
