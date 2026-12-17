@@ -10,15 +10,19 @@ import { fmtMoney, newKey } from '../lib/money.js';
 // student's "paid until" date; the dialog shows where it will land before
 // anything is saved. The idempotency key is made once per opened dialog, so
 // a double click or a retry can't take the same money twice.
+// What the older single "method" field is for a payment into one cash.
+const METHOD_OF = { cash: 'cash', card: 'transfer', terminal: 'card' };
+const HOW = ['cash', 'card', 'terminal', 'cash+card', 'cash+terminal', 'card+terminal'];
+
 export default function CashModal({ student, account, settings, onClose, onSaved }) {
   const { tr } = useLanguage();
   const c = tr.payments.cash;
   const status = tr.payments.status;
   const key = useRef(newKey());
-  const [form, setForm] = useState({ amount: '', method: 'cash', account: '', receiptUrl: '', note: '' });
-  // Which cash the money goes into; until chosen it follows the method (transfer → card, card → terminal).
-  const autoAccount = form.method === 'transfer' ? 'card' : form.method === 'card' ? 'terminal' : 'cash';
-  const accountValue = form.account || autoAccount;
+  // One choice says how it was paid and which cash it went into: a single cash, or a split between two (cash + card, ...).
+  const [form, setForm] = useState({ amount: '', how: 'cash', first: '', receiptUrl: '', note: '' });
+  const accs = form.how.split('+');
+  const split = accs.length > 1;
   const [plan, setPlan] = useState(null);
   const [history, setHistory] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -28,6 +32,9 @@ export default function CashModal({ student, account, settings, onClose, onSaved
   const closed = !account || account.status === 'undetermined' || account.status === 'break' || account.tuition === 0;
   const amount = Number(form.amount);
   const validAmount = Number.isSafeInteger(amount) && amount > 0;
+  const first = Number(form.first);
+  const rest = amount - first;
+  const validSplit = !split || (Number.isSafeInteger(first) && first > 0 && validAmount && rest > 0);
 
   async function loadHistory() {
     try { setHistory((await api(`/payments/students/${student.id}/transactions`)).items); } catch { /* optional */ }
@@ -53,7 +60,10 @@ export default function CashModal({ student, account, settings, onClose, onSaved
     if (busy) return;
     setError(''); setBusy(true);
     try {
-      await api('/payments/transactions', { method: 'POST', body: { ...form, account: accountValue, amount, studentId: student.id, idempotencyKey: key.current } });
+      const how = split
+        ? { method: 'split', parts: [{ account: accs[0], amount: first }, { account: accs[1], amount: rest }] }
+        : { method: METHOD_OF[accs[0]], account: accs[0] };
+      await api('/payments/transactions', { method: 'POST', body: { ...how, amount, receiptUrl: form.receiptUrl, note: form.note, studentId: student.id, idempotencyKey: key.current } });
       await onSaved?.();
       onClose();
     } catch (err) {
@@ -101,16 +111,22 @@ export default function CashModal({ student, account, settings, onClose, onSaved
               </label>
               <label className="field">
                 <span>{c.method}</span>
-                <select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}>
-                  {Object.entries(c.methods).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                <select data-testid="cash-how" value={form.how} onChange={(e) => setForm({ ...form, how: e.target.value, first: '' })}>
+                  {HOW.map((k) => <option key={k} value={k}>{k.split('+').map((a) => tr.finance.accounts[a]).join(' + ')}</option>)}
                 </select>
               </label>
-              <label className="field">
-                <span>{c.account}</span>
-                <select data-testid="cash-account" value={accountValue} onChange={(e) => setForm({ ...form, account: e.target.value })}>
-                  {['cash', 'card', 'terminal'].map((a) => <option key={a} value={a}>{tr.finance.accounts[a]}</option>)}
-                </select>
-              </label>
+              {split && (
+                <>
+                  <label className="field">
+                    <span>{tr.finance.accounts[accs[0]]} ({cur})</span>
+                    <input data-testid="cash-part-first" type="number" min="1" step="1" value={form.first} onChange={(e) => setForm({ ...form, first: e.target.value })} required />
+                  </label>
+                  <label className="field">
+                    <span>{tr.finance.accounts[accs[1]]} ({cur})</span>
+                    <input data-testid="cash-part-rest" type="number" value={validAmount && form.first !== '' && rest > 0 ? rest : ''} readOnly tabIndex={-1} placeholder={c.splitRest} />
+                  </label>
+                </>
+              )}
               <label className="field" style={{ gridColumn: 'span 2' }}>
                 <span>{c.receipt}{settings?.requireReceipt ? ' *' : ''}</span>
                 <input type="url" value={form.receiptUrl} onChange={(e) => setForm({ ...form, receiptUrl: e.target.value })} placeholder={c.receiptPlaceholder} required={Boolean(settings?.requireReceipt)} />
@@ -131,7 +147,7 @@ export default function CashModal({ student, account, settings, onClose, onSaved
         {error && <div className="login__error">{error}</div>}
         <div className="panel-form__actions">
           <button type="button" className="btn btn--ghost btn--sm" onClick={onClose}>{tr.common.cancel}</button>
-          {!closed && <button type="submit" className="btn btn--primary btn--sm" disabled={busy || !validAmount}>{busy ? c.saving : c.record}</button>}
+          {!closed && <button type="submit" className="btn btn--primary btn--sm" disabled={busy || !validAmount || !validSplit}>{busy ? c.saving : c.record}</button>}
         </div>
         {history.length > 0 && (
           <div style={{ marginTop: 6 }}>

@@ -26,7 +26,7 @@ export default function FinanceHistory({ period, onPeriod, onBack }) {
     const id = ask; setAsk(null);
     try { await api(`/finance/transactions/${id}/cancel`, { method: 'POST' }); await load(); } catch (err) { alert(err instanceof ApiError ? err.message : f.errorGeneric); }
   }
-  const acct = (t) => (t.to ? `${f.accounts[t.from] || t.from} → ${f.accounts[t.to] || t.to}` : f.accounts[t.from] || t.from || '');
+  const acct = (t) => (t.parts?.length ? t.parts.map((x) => `${f.accounts[x.account] || x.account} ${money(x.amount)}`).join(' + ') : t.to ? `${f.accounts[t.from] || t.from} → ${f.accounts[t.to] || t.to}` : f.accounts[t.from] || t.from || '');
 
   return (
     <div className="report-wrap" data-testid="history-page">

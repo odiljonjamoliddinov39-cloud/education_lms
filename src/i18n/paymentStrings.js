@@ -16,6 +16,7 @@ export const paymentStrings = {
     openCash: 'Open cash', hasAdvance: (a) => `+${a}`,
     cash: {
       title: (n) => `Cash — ${n}`, amount: 'Amount', method: 'Method', methods: { cash: 'Cash', card: 'Card', transfer: 'Bank transfer', other: 'Other' },
+      splitRest: 'the rest',
       account: 'Which cash it went into', receipt: 'Receipt link', receiptPlaceholder: 'https://… link to the receipt photo or file', note: 'Note (optional)',
       owed: 'Amount due now', paidUntil: 'Paid until', afterPayment: 'After this payment',
       covers: (n, d) => `Covers ${n} lesson${n === 1 ? '' : 's'}, paid until ${d}`, coversNone: 'Less than one lesson: kept as credit, the date does not move',
@@ -59,6 +60,7 @@ export const paymentStrings = {
     openCash: 'Открыть кассу', hasAdvance: (a) => `+${a}`,
     cash: {
       title: (n) => `Касса — ${n}`, amount: 'Сумма', method: 'Способ', methods: { cash: 'Наличные', card: 'Карта', transfer: 'Перевод', other: 'Другое' },
+      splitRest: 'остаток',
       account: 'В какую кассу', receipt: 'Ссылка на чек', receiptPlaceholder: 'https://… ссылка на фото или файл чека', note: 'Примечание (необязательно)',
       owed: 'К оплате сейчас', paidUntil: 'Оплачено до', afterPayment: 'После платежа',
       covers: (n, d) => `Покрывает занятий: ${n}, оплачено до ${d}`, coversNone: 'Меньше одного занятия: останется кредитом, дата не сдвинется',
@@ -102,6 +104,7 @@ export const paymentStrings = {
     openCash: 'Kassani ochish', hasAdvance: (a) => `+${a}`,
     cash: {
       title: (n) => `Kassa — ${n}`, amount: 'Summa', method: 'Usul', methods: { cash: 'Naqd', card: 'Karta', transfer: "Bank o'tkazmasi", other: 'Boshqa' },
+      splitRest: 'qolgani',
       account: 'Qaysi kassaga', receipt: 'Chek havolasi', receiptPlaceholder: 'https://… chek rasmi yoki fayliga havola', note: 'Izoh (ixtiyoriy)',
       owed: "Hozir to'lanishi kerak", paidUntil: "Qachongacha to'langan", afterPayment: "To'lovdan keyin",
       covers: (n, d) => `${n} ta darsni qoplaydi, ${d} gacha to'langan`, coversNone: "Bitta darsdan kam: kredit bo'lib qoladi, sana surilmaydi",

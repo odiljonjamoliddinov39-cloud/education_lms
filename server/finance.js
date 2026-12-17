@@ -157,6 +157,8 @@ export const supportTeachersOf = (g) => (g?.teacherIds || []).filter((id) => (g?
 export const mainTeachersOf = (g) => (g?.teacherIds || []).filter((id) => id !== g?.assistant?.staffId && !(g?.supportTeacherIds || []).includes(id));
 
 // ============================================================ data from the rest of the system
+// The cashes a student payment went into: its split parts, or the whole amount into one cash.
+export const incomeParts = (t) => (Array.isArray(t.parts) && t.parts.length ? t.parts.filter((x) => ACCOUNTS.includes(x.account)) : [{ account: t.account, amount: t.amount }]);
 export function methodAccount(method) {
   if (method === 'transfer') return 'card';
   if (method === 'card') return 'terminal';
@@ -246,7 +248,7 @@ export function cashBalances(data, cfg = loadConfig()) {
   const known = Boolean(op?.date && op.date <= today && ACCOUNTS.every((a) => Number.isSafeInteger(op.balances?.[a])));
   const balances = Object.fromEntries(ACCOUNTS.map((a) => [a, known ? op.balances[a] : 0]));
   const counts = (date) => date <= today && !(known && date < op.date);
-  for (const t of data.income) if (counts(t.date)) balances[t.account] += t.amount;
+  for (const t of data.income) if (counts(t.date)) for (const x of incomeParts(t)) balances[x.account] += x.amount;
   for (const t of liveTx()) {
     if (!counts(t.date) || !ACCOUNTS.includes(t.from)) continue;
     if (t.type === 'transfer' && ACCOUNTS.includes(t.to)) { balances[t.from] -= t.amount; balances[t.to] += t.amount; }
@@ -419,7 +421,7 @@ export function dailyIncome(data, period) {
   for (const t of data.income) {
     const row = rows.get(t.date);
     if (!row) continue;
-    row.total += t.amount; row[t.account] += t.amount; row.count += 1;
+    row.total += t.amount; for (const x of incomeParts(t)) row[x.account] += x.amount; row.count += 1;
   }
   return [...rows.values()];
 }
@@ -431,7 +433,7 @@ export function buildReport(period, cfg = loadConfig()) {
   const { expected, discounts } = expectedRevenue(data, period);
   const collectedRows = data.income.filter((t) => period.has(t.date));
   const collected = sum(collectedRows, (t) => t.amount);
-  const byAccount = Object.fromEntries(ACCOUNTS.map((a) => [a, sum(collectedRows.filter((t) => t.account === a), (t) => t.amount)]));
+  const byAccount = Object.fromEntries(ACCOUNTS.map((a) => [a, sum(collectedRows.flatMap(incomeParts).filter((x) => x.account === a), (x) => x.amount)]));
   const cash = cashBalances(data, cfg);
   const un = K.unearned(f.ledger);
   const tx = liveTx().filter((t) => period.has(t.date));
@@ -1044,7 +1046,7 @@ export function registerFinanceRoutes(app) {
     const data = readData();
     let items = bookTx.list().filter((t) => period.has(t.date) && Boolean(t.cancelledAt) === cancelled && (!type || type === 'all' || t.type === type));
     const students_ = type === 'income' || type === 'all' || !type ? data.income.filter((t) => !cancelled && period.has(t.date)).map((t) => ({
-      id: `income:${t.id}`, type: 'income', date: t.date, time: t.createdAt ? new Date(Date.parse(t.createdAt) + 5 * 3600 * 1000).toISOString().slice(11, 16) : '', amount: t.amount, payee: t.studentName || '', from: t.account, to: '', note: t.note || '', actor: t.actorName || '', readonly: true,
+      id: `income:${t.id}`, type: 'income', date: t.date, time: t.createdAt ? new Date(Date.parse(t.createdAt) + 5 * 3600 * 1000).toISOString().slice(11, 16) : '', amount: t.amount, payee: t.studentName || '', from: t.account, parts: Array.isArray(t.parts) && t.parts.length ? t.parts : undefined, to: '', note: t.note || '', actor: t.actorName || '', readonly: true,
     })) : [];
     if (type === 'income') items = [];
     res.json({ items: [...items, ...students_].sort((a, b) => `${b.date}${b.time || ''}`.localeCompare(`${a.date}${a.time || ''}`)) });

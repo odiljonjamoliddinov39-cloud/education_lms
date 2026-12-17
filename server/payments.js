@@ -46,7 +46,7 @@ export function paymentDueDateHeal(student) {
 }
 
 const CURRENCIES = ['UZS', 'USD', 'RUB'];
-const METHODS = ['cash', 'card', 'transfer', 'other'];
+const METHODS = ['cash', 'card', 'transfer', 'other', 'split'];
 const CASH_ACCOUNTS = ['cash', 'card', 'terminal'];
 const MODES = ['legacy', 'new'];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -559,7 +559,7 @@ export function registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupI
   });
 
   app.post('/api/payments/transactions', requireAuth, writeGuard, async (req, res) => {
-    const { studentId, amount, method, receiptUrl, note, idempotencyKey, account } = req.body || {};
+    const { studentId, amount, method, receiptUrl, note, idempotencyKey, account, parts: rawParts } = req.body || {};
     const key = String(idempotencyKey || '').trim();
     if (!key || key.length > 100) return res.status(400).json({ error: 'idempotencyKey is required' });
     // A repeated request (double click, retry) returns the first entry
@@ -576,7 +576,18 @@ export function registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupI
     if (!METHODS.includes(how)) return res.status(400).json({ error: `method must be one of: ${METHODS.join(', ')}` });
     // Which cash the money went into: cash, card or terminal. Not said: worked out from the method.
     if (account !== undefined && account !== '' && !CASH_ACCOUNTS.includes(account)) return res.status(400).json({ error: `account must be one of: ${CASH_ACCOUNTS.join(', ')}` });
-    const cashAccount = CASH_ACCOUNTS.includes(account) ? account : how === 'transfer' ? 'card' : how === 'card' ? 'terminal' : 'cash';
+    let cashAccount = CASH_ACCOUNTS.includes(account) ? account : how === 'transfer' ? 'card' : how === 'card' ? 'terminal' : 'cash';
+    // One payment split between cashes (cash + card, ...): every part names its cash, the parts add up to the amount.
+    let parts = null;
+    if (rawParts !== undefined && rawParts !== null) {
+      const list = Array.isArray(rawParts) ? rawParts.map((x) => ({ account: x?.account, amount: Number(x?.amount) })) : [];
+      if (list.length < 2 || list.length > CASH_ACCOUNTS.length || new Set(list.map((x) => x.account)).size !== list.length || list.some((x) => !CASH_ACCOUNTS.includes(x.account) || !Number.isSafeInteger(x.amount) || x.amount < 1)) {
+        return res.status(400).json({ error: 'Split the payment between 2 or 3 different cashes, each part a whole number greater than 0' });
+      }
+      if (list.reduce((n, x) => n + x.amount, 0) !== sum) return res.status(400).json({ error: 'The parts must add up to the payment amount' });
+      parts = list; cashAccount = list[0].account;
+    }
+    if (how === 'split' && !parts) return res.status(400).json({ error: 'A split payment needs its parts' });
     const url = String(receiptUrl || '').trim();
     if (url ? !isHttpUrl(url) : paymentSettings().requireReceipt) return res.status(400).json({ error: url ? 'Enter a valid receipt link' : 'A receipt link is required' });
 
@@ -588,7 +599,7 @@ export function registerPaymentRoutes(app, { isScopedToOwnGroups, assignedGroupI
 
     const row = cashTx.create({
       studentId: student.id, studentName: student.name, groupId: student.groupId,
-      amount: sum, currency: block.acc.currency, method: how, account: cashAccount, receiptUrl: url,
+      amount: sum, currency: block.acc.currency, method: parts ? 'split' : how, account: cashAccount, ...(parts ? { parts } : {}), receiptUrl: url,
       note: String(note || '').trim().slice(0, 300),
       actorId: req.auth.sub, actorName: actorName(req), idempotencyKey: key, createdDate: ctx.today,
       lessons: plan.lessons, dueBefore: student.dueDate, dueAfter: plan.newDue,
