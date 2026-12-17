@@ -8,6 +8,7 @@ import { groupLessonsLeft } from './finance.js';
 import { getConfig, parseTimeRange, overlaps, DAYS } from './schedule.js';
 import { isHoliday } from './holidays.js';
 import { raterOf } from './studentCard.js';
+import { notifyLessonChanged, notifyAbsences, newlyAbsent } from './lessonAlerts.js';
 
 // Attendance of a group, day by day.
 //   * It is marked only on the group's lesson days, and never ahead of time.
@@ -232,6 +233,7 @@ export function registerAttendanceRoutes(app, { canManageGroup, sendMessage }) {
     const when = toStart ? ` ${toStart}–${toEnd}` : '';
     const row = moves.create({ groupId: group.id, from, to, toStart, toEnd, shifted, by: actor(req), at: new Date().toISOString(), text: text.replace(`${from} → ${to}`, `${from} → ${to}${when}`) });
     if (group.tgChatId) { try { sendMessage?.(group.tgChatId, row.text); } catch { /* best effort */ } }
+    notifyLessonChanged('moved', group, { from, to, start: toStart, end: toEnd, actorId: req.auth.sub, by: actor(req) });
     res.status(201).json({ item: row });
   });
 
@@ -316,7 +318,9 @@ export function registerAttendanceRoutes(app, { canManageGroup, sendMessage }) {
     const attendance = Object.fromEntries(roster.map((s) => [s.id, { present: att[s.id], markedAt: now }]));
     const ratings = { ...(lesson.ratings || {}) };
     for (const [id, v] of Object.entries(rates)) { ratings[id] = { stars: Number(v), ratedAt: now, by: raterOf(group, req.auth.sub) }; students.update(id, { rating: Number(v), ratedAt: now }); }
+    const absentNow = newlyAbsent(lesson.attendance, attendance);
     lessons.update(lesson.id, { attendance, ratings });
+    notifyAbsences(group, date, absentNow, req.auth.sub);
     for (const m of misses.list().filter((x) => x.groupId === group.id && x.date === date)) misses.remove(m.id);
     res.json(dayView(group, date, req));
   });
@@ -355,6 +359,7 @@ export function registerAttendanceRoutes(app, { canManageGroup, sendMessage }) {
     const text = `#dars_bekor_qilindi\nGuruh: ${group.name}\nUstoz: ${teacherNames(group).join(', ') || '—'}\n${from} → ${to}${when}\nBekor qilgan: ${actor(req)}`;
     const row = moves.create({ groupId: group.id, from, to, toStart: pick.start, toEnd: pick.end, reason: 'cancelled', previousAttendance: previous, shifted, by: actor(req), at: new Date().toISOString(), text });
     if (group.tgChatId) { try { sendMessage?.(group.tgChatId, text); } catch { /* best effort */ } }
+    notifyLessonChanged('cancelled', group, { from, to, start: pick.start, end: pick.end, actorId: req.auth.sub, by: actor(req) });
     res.status(201).json({ item: row, next: pick, shifted: shifted.length, view: dayView(groups.get(group.id), from, req) });
   });
 }

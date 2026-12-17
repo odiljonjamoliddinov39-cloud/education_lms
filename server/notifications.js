@@ -29,8 +29,11 @@ export function createNotification({ type, meta = {}, actorId = null, audience =
   return row;
 }
 
-export function listNotificationsFor(userId, isUnscopedUser) {
-  const visible = notifications.list().filter((n) => n.audience === 'all'
+// The Administrator role sees every notification, whoever it was addressed to. Everyone else sees what is for all staff, the
+// kinds that go to every full-access role, and what was addressed to their own account (their lessons, their groups).
+export function listNotificationsFor(userId, isUnscopedUser, isAdministrator = false) {
+  const visible = notifications.list().filter((n) => isAdministrator
+    || n.audience === 'all'
     || (n.audience === 'unscoped' && isUnscopedUser)
     || (n.audience === 'users' && (n.userIds || []).includes(userId)));
   const items = [...visible]
@@ -48,8 +51,10 @@ export function markNotificationRead(id, userId) {
   return notifications.update(id, { readBy: [...n.readBy, userId] });
 }
 
-export function markAllNotificationsRead(userId) {
+// Only the ones this account can see (what it cannot see must not be touched).
+export function markAllNotificationsRead(userId, isUnscopedUser = false, isAdministrator = false) {
   for (const n of notifications.list()) {
-    if (!n.readBy.includes(userId)) notifications.update(n.id, { readBy: [...n.readBy, userId] });
+    const mine = isAdministrator || n.audience === 'all' || (n.audience === 'unscoped' && isUnscopedUser) || (n.audience === 'users' && (n.userIds || []).includes(userId));
+    if (mine && !n.readBy.includes(userId)) notifications.update(n.id, { readBy: [...n.readBy, userId] });
   }
 }

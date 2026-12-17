@@ -38,6 +38,7 @@ import { handleJoinRequest, handleMyChatMember, handleAddGroupCommand, handleGro
 import { handleHomeworkMessage } from './telegram/groupHomework.js';
 import { isUtelConfigured, requestCallback, getUtelStatus, connectUtel, disconnectUtel, diagnoseOutboundCalling, getSocketInfo, findFreeExtensions, createExtension } from './utel.js';
 import { applyOverduePayments } from './paymentSweep.js';
+import { notifyAbsences, newlyAbsent, sweepUnmarkedLessons } from './lessonAlerts.js';
 import { runFixedLessonsMigrationOnce, recalcPayments, lastRecalcReport } from './paymentRecalc.js';
 import { installConsoleCapture, getLogs, clearLogs, rawConsole } from './logStore.js';
 import { sendXlsx } from './exportXlsx.js';
@@ -1431,8 +1432,12 @@ app.patch('/api/lessons/:id/attendance/:studentId', requireAuth, requirePermissi
   const attendance = { ...(lesson.attendance || {}) };
   const present = Boolean(req.body?.present);
   attendance[req.params.studentId] = { present, markedAt: new Date().toISOString() };
+  const absentNow = newlyAbsent(lesson.attendance, { [req.params.studentId]: attendance[req.params.studentId] });
 
-  res.json({ item: lessons.update(req.params.id, { attendance }) });
+  const item = lessons.update(req.params.id, { attendance });
+  const grp = groups.get(lesson.groupId);
+  if (grp && absentNow.length) notifyAbsences(grp, lesson.date || todayIso(), absentNow, req.auth.sub);
+  res.json({ item });
 });
 
 // Rated per lesson, right alongside attendance, so every student gets a
@@ -1802,7 +1807,7 @@ app.patch('/api/events/:id/status', requireAuth, (req, res) => {
 // listNotificationsFor does that filtering, so this route itself is
 // just requireAuth.
 app.get('/api/notifications', requireAuth, (req, res) => {
-  res.json(listNotificationsFor(req.auth.sub, isUnscopedRole(req.auth.role)));
+  res.json(listNotificationsFor(req.auth.sub, isUnscopedRole(req.auth.role), req.auth.role === 'administrator'));
 });
 
 app.post('/api/notifications/:id/read', requireAuth, (req, res) => {
@@ -1811,7 +1816,7 @@ app.post('/api/notifications/:id/read', requireAuth, (req, res) => {
 });
 
 app.post('/api/notifications/read-all', requireAuth, (req, res) => {
-  markAllNotificationsRead(req.auth.sub);
+  markAllNotificationsRead(req.auth.sub, isUnscopedRole(req.auth.role), req.auth.role === 'administrator');
   res.status(204).end();
 });
 
@@ -1836,6 +1841,9 @@ startBot(app, { onChatJoinRequest: handleJoinRequest, onMyChatMember: handleMyCh
 runFixedLessonsMigrationOnce();
 applyOverduePayments();
 setInterval(applyOverduePayments, 60 * 60 * 1000);
+// Lessons that ended with no attendance: managers hear about each one once (checked every few minutes).
+sweepUnmarkedLessons();
+setInterval(() => { try { sweepUnmarkedLessons(); } catch (err) { console.error('Lesson alert sweep failed:', err.message); } }, 5 * 60 * 1000);
 
 // Telegram group-access daily sweep — 09:00 Asia/Tashkent, only while a
 // bot is actually configured (nothing to sweep otherwise) and only once

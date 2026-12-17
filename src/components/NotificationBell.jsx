@@ -18,6 +18,14 @@ function describe(n, no) {
       return no.telegramAccessError(n.meta.groupName);
     case 'telegram_group_added':
       return no.telegramGroupAdded(n.meta.groupName);
+    case 'lesson_cancelled':
+      return no.lessonCancelled(n.meta.groupName, n.meta.from, n.meta.to, n.meta.by);
+    case 'lesson_moved':
+      return no.lessonMoved(n.meta.groupName, n.meta.from, n.meta.to, n.meta.by);
+    case 'attendance_missing':
+      return no.attendanceMissing(n.meta.groupName, n.meta.date, n.meta.start ? `${n.meta.start}–${n.meta.end}` : '');
+    case 'student_absent':
+      return no.studentAbsent(n.meta.studentName, n.meta.groupName, n.meta.date);
     default:
       return '';
   }
@@ -33,10 +41,9 @@ function timeAgo(iso, no) {
   return no.daysAgo(Math.floor(hr / 24));
 }
 
-// Rendered for every signed-in staff account — the backend itself
-// decides what each account actually sees (admin-only types vs. the
-// 'all'-audience event announcements), so an empty feed here for a
-// non-admin account is expected, not a bug.
+// Rendered for every signed-in staff account — the backend decides what each account sees: the Administrator gets everything,
+// managers get cancelled/moved lessons and lessons left without attendance, teachers get the cancelled/moved lessons of their
+// own groups, and everyone gets event announcements.
 export default function NotificationBell({ openConversation, onNavigate }) {
   const { tr } = useLanguage();
   const no = tr.notifications;
@@ -86,8 +93,10 @@ export default function NotificationBell({ openConversation, onNavigate }) {
       openConversation(n.meta.conversationId);
     } else if (n.type === 'event_created' && onNavigate) {
       onNavigate('events');
-    } else if (n.type === 'telegram_group_added' && onNavigate) {
+    } else if ((n.type === 'telegram_group_added' || n.type === 'lesson_cancelled' || n.type === 'lesson_moved' || n.type === 'attendance_missing') && onNavigate) {
       onNavigate('groups');
+    } else if (n.type === 'student_absent' && onNavigate) {
+      onNavigate('students');
     }
     setOpen(false);
   }
