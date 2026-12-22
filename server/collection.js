@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { readJsonFile, writeJsonFile } from './safeJson.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -24,16 +25,12 @@ export function createCollection(name) {
 
   function readAll() {
     ensureFile(file);
-    try {
-      return JSON.parse(readFileSync(file, 'utf8'));
-    } catch {
-      return [];
-    }
+    return readJsonFile(file); // a damaged file throws (and is kept) instead of reading as empty
   }
 
   function writeAll(rows) {
     ensureFile(file);
-    writeFileSync(file, JSON.stringify(rows, null, 2), 'utf8');
+    writeJsonFile(file, rows);
   }
 
   return {

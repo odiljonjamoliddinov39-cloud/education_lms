@@ -15,7 +15,7 @@ import 'dotenv/config';
 import cors from 'cors';
 import express from 'express';
 import bcrypt from 'bcryptjs';
-import { requireAuth, requirePermission, requireAnyPermission, signToken } from './auth.js';
+import { requireAuth, requirePermission, requireAnyPermission, signToken, keepStudentsInTheirArea, loginLocked, loginFailed, loginSucceeded } from './auth.js';
 import { countUnscopedActive, createUser, deleteUser, findByEmail, findById, listUsers, updateUser } from './store.js';
 import { groups, students, lessons, homework, topics, isArchived, isOnBreak, STUDY_STATUSES, groupStatus, inactiveGroupIds } from './entities.js';
 import { seedDefaultRoles, listRoles, getRole, createRole, updateRole, deleteRole, normalizePermissions, hasPermission, isUnscopedRole, countUnscopedRoles } from './roles.js';
@@ -100,6 +100,7 @@ const app = express();
 const allowedOrigins = (process.env.CORS_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean);
 app.use(cors(allowedOrigins.length ? { origin: allowedOrigins } : {}));
 app.use(express.json());
+app.use('/api', keepStudentsInTheirArea);
 app.use(express.urlencoded({ extended: true, limit: '200kb' })); // Bitrix24 / amoCRM webhooks
 
 // Every request, logged after it finishes (by then req.auth is set if the
@@ -174,10 +175,14 @@ app.post('/api/auth/login', (req, res) => {
   const { email, password } = req.body || {};
   if (!email || !password) return res.status(400).json({ error: 'Email and password are required' });
 
+  const wait = loginLocked(email);
+  if (wait) return res.status(429).json({ error: `Too many wrong attempts. Try again in ${Math.ceil(wait / 60)} minute(s).` });
   const user = findByEmail(email);
   if (!user || !user.active || !bcrypt.compareSync(password, user.passwordHash)) {
+    loginFailed(email);
     return res.status(401).json({ error: 'Incorrect email or password' });
   }
+  loginSucceeded(email);
   const token = signToken(user);
   res.json({ token, user: publicUser(user), role: effectiveRole(user) });
 });
@@ -1858,6 +1863,13 @@ if (process.env.TELEGRAM_BOT_TOKEN) {
     runDailyAccessSweep().catch((err) => console.error('Telegram access sweep failed:', err.message));
   }, { timezone: 'Asia/Tashkent' });
 }
+
+// Anything a route throws (a damaged data file, for one) answers as JSON without a stack trace; the details stay in the log.
+app.use((err, req, res, next) => {
+  console.error(`[error] ${req.method} ${req.path}:`, err.message);
+  if (res.headersSent) return next(err);
+  res.status(err.status && err.status < 600 ? err.status : 500).json({ error: err.status && err.status < 500 ? err.message : 'Something went wrong on the server' });
+});
 
 app.listen(PORT, () => {
   startSalesSync();

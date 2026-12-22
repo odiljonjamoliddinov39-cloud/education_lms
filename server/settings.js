@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { readJsonFile, writeJsonFile } from './safeJson.js';
 import path from 'node:path';
 import { DATA_DIR } from './collection.js';
 
@@ -10,16 +11,12 @@ const FILE = path.join(DATA_DIR, 'settings.json');
 function readAll() {
   if (!existsSync(DATA_DIR)) mkdirSync(DATA_DIR, { recursive: true });
   if (!existsSync(FILE)) writeFileSync(FILE, '{}', 'utf8');
-  try {
-    return JSON.parse(readFileSync(FILE, 'utf8'));
-  } catch {
-    return {};
-  }
+  return readJsonFile(FILE); // a damaged file throws (and is kept) instead of reading as empty
 }
 
 function writeAll(data) {
   if (!existsSync(DATA_DIR)) mkdirSync(DATA_DIR, { recursive: true });
-  writeFileSync(FILE, JSON.stringify(data, null, 2), 'utf8');
+  writeJsonFile(FILE, data);
 }
 
 export function getSetting(key) {

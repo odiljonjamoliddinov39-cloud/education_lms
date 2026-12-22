@@ -1,6 +1,6 @@
 import path from 'node:path';
 import bcrypt from 'bcryptjs';
-import { requireAuth, requireRole, signPortalToken } from '../auth.js';
+import { requireAuth, requireRole, signPortalToken, loginLocked, loginFailed, loginSucceeded } from '../auth.js';
 import { groups, students, lessons, homework, tgAccessLog, inactiveGroupIds } from '../entities.js';
 import { UPLOAD_DIR, upload, handleUploadError, buildFileMeta } from '../uploads.js';
 import { verifyInitData } from './initData.js';
@@ -156,26 +156,21 @@ function addSubmissionFile(hw, studentId, file) {
 }
 
 export function registerTelegramRoutes(app) {
-  // TEMP diagnostic — exposes only whether TELEGRAM_BOT_TOKEN is set and
-  // its first 6 characters (never the full secret), to check from a
-  // browser whether production's token matches the bot actually issuing
-  // initData. Remove once the chat-linking issue is diagnosed.
-  app.get('/api/telegram/debug-token', (req, res) => {
-    const token = process.env.TELEGRAM_BOT_TOKEN || '';
-    res.json({ tokenSet: Boolean(token), tokenPrefix: token ? token.slice(0, 6) : null, tokenLength: token.length });
-  });
-
   // ---------- Auth: email + password, for students ----------
   app.post('/api/telegram/login', (req, res) => {
     const { email, password } = req.body || {};
     if (!email || !password) return res.status(400).json({ error: 'Email and password are required' });
 
+    const wait = loginLocked(email);
+    if (wait) return res.status(429).json({ error: `Too many wrong attempts. Try again in ${Math.ceil(wait / 60)} minute(s).`, code: 'too_many_attempts' });
     const student = verifyStudentLogin(email, password);
     if (student) {
+      loginSucceeded(email);
       const token = signPortalToken({ id: student.id, role: 'student' });
       return res.json({ token, role: 'student', profile: publicStudent(student) });
     }
 
+    loginFailed(email);
     res.status(401).json({ error: 'Incorrect email or password' });
   });
 
