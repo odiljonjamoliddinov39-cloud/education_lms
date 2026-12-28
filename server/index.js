@@ -38,6 +38,7 @@ import { handleJoinRequest, handleMyChatMember, handleAddGroupCommand, handleGro
 import { handleHomeworkMessage } from './telegram/groupHomework.js';
 import { isUtelConfigured, requestCallback, getUtelStatus, connectUtel, disconnectUtel, diagnoseOutboundCalling, getSocketInfo, findFreeExtensions, createExtension } from './utel.js';
 import { applyOverduePayments } from './paymentSweep.js';
+import { registerBackupRoute } from './backup.js';
 import { notifyAbsences, newlyAbsent, sweepUnmarkedLessons } from './lessonAlerts.js';
 import { runFixedLessonsMigrationOnce, recalcPayments, lastRecalcReport } from './paymentRecalc.js';
 import { installConsoleCapture, getLogs, clearLogs, rawConsole } from './logStore.js';
@@ -1826,6 +1827,7 @@ app.post('/api/notifications/read-all', requireAuth, (req, res) => {
 });
 
 registerTelegramRoutes(app);
+registerBackupRoute(app);
 registerOnlineRoutes(app, { canManageGroup });
 
 // What the one-time recalculation of old payments did (and, with ?dryRun=1, what it would do now). Payments permission.

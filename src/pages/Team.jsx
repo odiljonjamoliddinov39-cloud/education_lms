@@ -1,6 +1,6 @@
 import { useLiveRefresh } from '../lib/dataSync.js';
 import { useEffect, useRef, useState } from 'react';
-import { api, ApiError } from '../api.js';
+import { api, ApiError, downloadFile } from '../api.js';
 import ReportSettingsBoxes from '../components/finance/ReportSettingsBoxes.jsx';
 import { useApiList } from '../hooks/useApiList.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -498,9 +498,12 @@ function TeamInner() {
     <div className="content">
       <div className="section__head">
         <span className="section__title">{tm.title}</span>
-        <button className="btn btn--primary btn--sm" onClick={() => (showForm ? setShowForm(false) : startCreate())}>
-          <IconPlus /> {tm.createAccount}
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <BackupButton />
+          <button className="btn btn--primary btn--sm" onClick={() => (showForm ? setShowForm(false) : startCreate())}>
+            <IconPlus /> {tm.createAccount}
+          </button>
+        </div>
       </div>
 
       {editingUser && (
@@ -720,6 +723,23 @@ function TeamInner() {
       <TelegramAccessPanel tm={tm} />
     </div>
   );
+}
+
+// The Administrator's full backup: all the system's data in one file (.dt, a .tar.gz inside).
+function BackupButton() {
+  const { user } = useAuth();
+  const { tr } = useLanguage();
+  const b = tr.dash.backup;
+  const [busy, setBusy] = useState(false);
+  if (user?.role !== 'administrator') return null;
+  async function run() {
+    const withUploads = confirm(b.askUploads);
+    if (!confirm(b.warn)) return;
+    setBusy(true);
+    try { await downloadFile(`/admin/backup${withUploads ? '?uploads=1' : ''}`, `toshqondiy-backup-${new Date().toISOString().slice(0, 10)}.dt`); }
+    catch (err) { alert(err.message); } finally { setBusy(false); }
+  }
+  return <button type="button" className="btn btn--ghost btn--sm" data-testid="backup-button" onClick={run} disabled={busy}>{busy ? b.busy : b.button}</button>;
 }
 
 export default function Team() {

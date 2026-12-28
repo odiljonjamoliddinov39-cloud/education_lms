@@ -10,6 +10,7 @@ export const dashStrings = {
     overdue: 'Overdue', dueSoon: 'Due soon',
     hwByGroup: 'Homework by group', noHomework: 'No homework yet.',
     offline: 'Offline', online: 'Online', addStudent: 'Add student',
+    backup: { button: 'Download full backup', busy: 'Preparing…', askUploads: 'Include the uploaded files too (lesson materials, voice messages)? OK = yes, Cancel = data only.', warn: 'The backup holds all personal data, password hashes and integration settings. Keep the file safe and private. Download it now?' },
   },
   ru: {
     greeting: (h, name) => `${h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер'}, ${name}`,
@@ -20,6 +21,7 @@ export const dashStrings = {
     overdue: 'Просрочен', dueSoon: 'Скоро срок',
     hwByGroup: 'Домашние задания по группам', noHomework: 'Домашних заданий пока нет.',
     offline: 'Офлайн', online: 'Онлайн', addStudent: 'Добавить студента',
+    backup: { button: 'Скачать полную копию', busy: 'Готовим…', askUploads: 'Добавить и загруженные файлы (материалы уроков, голосовые)? OK = да, Отмена = только данные.', warn: 'В копии все личные данные, хеши паролей и настройки интеграций. Храните файл в безопасном месте. Скачать сейчас?' },
   },
   uz: {
     greeting: (h, name) => `${h < 12 ? 'Xayrli tong' : h < 18 ? 'Xayrli kun' : 'Xayrli kech'}, ${name}`,
@@ -30,5 +32,6 @@ export const dashStrings = {
     overdue: 'Muddati o‘tgan', dueSoon: 'Yaqinda',
     hwByGroup: 'Guruhlar bo‘yicha uy vazifasi', noHomework: 'Hali uy vazifasi yo‘q.',
     offline: 'Offlayn', online: 'Onlayn', addStudent: 'O‘quvchi qo‘shish',
+    backup: { button: 'To‘liq nusxani yuklab olish', busy: 'Tayyorlanmoqda…', askUploads: 'Yuklangan fayllar (dars materiallari, ovozli xabarlar) ham kiritilsinmi? OK = ha, Cancel = faqat ma’lumotlar.', warn: 'Nusxada barcha shaxsiy ma’lumotlar, parol xeshlari va integratsiya sozlamalari bor. Faylni xavfsiz saqlang. Hozir yuklab olinsinmi?' },
   },
 };
